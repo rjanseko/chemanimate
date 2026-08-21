@@ -8,6 +8,7 @@ from chemanimate.molecule_styles import (
     list_molecule_render_styles,
     resolve_molecule_render_style,
 )
+from chemanimate.process import ChemTex, Process, Step, mescaline_citrate_basing
 
 _LAZY = {
     "Molecule": ("chemanimate.molecule", "Molecule"),
@@ -31,6 +32,8 @@ _LAZY = {
     "THEMES": ("chemanimate.themes", "THEMES"),
     "list_themes": ("chemanimate.themes", "list_themes"),
     "style_from_theme": ("chemanimate.themes", "style_from_theme"),
+    "ProcessGraph": ("chemanimate.process.flowchart", "ProcessGraph"),
+    "ProcessNode": ("chemanimate.process.flowchart", "ProcessNode"),
     "MescalineMoleculeStylesDemo": (
         "chemanimate.demos.molecule_styles",
         "MescalineMoleculeStylesDemo",
@@ -70,6 +73,12 @@ __all__ = [
     "THEMES",
     "list_themes",
     "style_from_theme",
+    "ChemTex",
+    "Process",
+    "Step",
+    "ProcessGraph",
+    "ProcessNode",
+    "mescaline_citrate_basing",
     "MescalineMoleculeStylesDemo",
     "__version__",
 ]

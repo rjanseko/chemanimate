@@ -10,6 +10,7 @@ from chemanimate.demos import hydrate as _hydrate
 from chemanimate.demos import meter as _meter
 from chemanimate.demos import molecule_styles as _molecule_styles
 from chemanimate.demos import partition as _partition
+from chemanimate.demos import process_graph as _process
 from chemanimate.demos import reclaim as _reclaim
 from chemanimate.demos import solubility as _solubility
 from chemanimate.demos import vessel as _vessel
@@ -77,6 +78,14 @@ class MescalineMoleculeStylesDemo(_molecule_styles.MescalineMoleculeStylesDemo):
     """Compare four render styles over identical mescaline geometry."""
 
 
+class MescalineCitrateBasingFlowchart(_process.MescalineCitrateBasingFlowchart):
+    """Process graph: dissolution → lime → citrate buffers → freebase."""
+
+
+class ProcessStepCardDemo(_process.ProcessStepCardDemo):
+    """Single step cards with RDKit structures."""
+
+
 __all__ = [
     "ExampleVideo",
     "CieloVideo",
@@ -94,4 +103,6 @@ __all__ = [
     "CitrateSaltDemo",
     "ReclaimDemo",
     "MescalineMoleculeStylesDemo",
+    "MescalineCitrateBasingFlowchart",
+    "ProcessStepCardDemo",
 ]

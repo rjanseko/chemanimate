@@ -57,3 +57,26 @@ manim -pql src/chemanimate/scenes.py MescalineMoleculeStylesDemo
 ```
 
 List available scenes with `chemanimate --list-scenes`.
+
+## Process graphs
+
+Model a multi-step chemical process as a Manim-free RDKit DAG, then render it
+as a layered flowchart:
+
+```python
+from chemanimate.process import Process, Step, Term, reagent
+from chemanimate.process.flowchart import ProcessGraph
+
+oh = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-", phase="aq")
+mes = reagent("mes", "mescaline", "COc1cc(CCN)cc(OC)c1OC", phase="aq")
+```
+
+`Reagent` exposes canonical SMILES, formula, mass and charge. `Step` checks atom
+and charge balance, while `Process` validates edges, topological order and
+layers. `ChemTex` uses mhchem when available and includes a plain-LaTeX
+fallback.
+
+```bash
+manim -pql src/chemanimate/scenes.py MescalineCitrateBasingFlowchart
+manim -pql src/chemanimate/scenes.py ProcessStepCardDemo
+```
