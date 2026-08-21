@@ -108,3 +108,19 @@ presenter.
 manim -pql src/chemanimate/scenes.py MescalineCitrateStateDiagram
 manim -pql src/chemanimate/scenes.py CIELO_new
 ```
+
+## State-driven molecular videos
+
+`compile_molecular_video()` turns the same selected state traversal into a
+Manim-free presentation specification. It selects principal species, supports
+ordered state overrides, and records scaffold, association and phase-movement
+continuity for every segment.
+
+`StateMoleculePresenter` renders that specification with RDKit-derived
+structures while the state diagram remains visible as a navigation minimap.
+Water is suppressed, simple ions use compact glyphs, and inorganic association
+remains explicitly schematic.
+
+```bash
+manim -pql --disable_caching src/chemanimate/scenes.py CIELO_molecules
+```
