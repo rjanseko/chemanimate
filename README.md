@@ -80,3 +80,31 @@ fallback.
 manim -pql src/chemanimate/scenes.py MescalineCitrateBasingFlowchart
 manim -pql src/chemanimate/scenes.py ProcessStepCardDemo
 ```
+
+## Chemical state diagrams
+
+State diagrams model possible species populations, protonation and phase
+states. Unlike process DAGs, their transitions may be reversible, reciprocal,
+self-looping or cyclic.
+
+```python
+from chemanimate.process import (
+    compile_state_video,
+    mescaline_citrate_state_diagram,
+)
+
+model = mescaline_citrate_state_diagram()
+model.shortest_path("acidic", "oil")
+model.strongly_connected_components
+plan = compile_state_video(model, source="acidic", target="oil")
+```
+
+`ChemicalStateDiagram` provides reachability, shortest paths, SCC detection and
+equilibrium-pair lookup. `compile_state_video()` selects a deterministic
+traversal while retaining exact state and transition objects for the Manim
+presenter.
+
+```bash
+manim -pql src/chemanimate/scenes.py MescalineCitrateStateDiagram
+manim -pql src/chemanimate/scenes.py CIELO_new
+```

@@ -13,8 +13,10 @@ from chemanimate.demos import partition as _partition
 from chemanimate.demos import process_graph as _process
 from chemanimate.demos import reclaim as _reclaim
 from chemanimate.demos import solubility as _solubility
+from chemanimate.demos import state_diagram as _state_diagram
 from chemanimate.demos import vessel as _vessel
 from chemanimate.videos import cielo as _cielo
+from chemanimate.videos import cielo_new as _cielo_new
 from chemanimate.videos import example as _example
 
 
@@ -24,6 +26,13 @@ class ExampleVideo(_example.ExampleVideo):
 
 class CieloVideo(_cielo.CieloVideo):
     """CIELO citrate path: lime → EtOAc → sesquihydrate → reclaim."""
+
+
+class CIELO_new(_cielo_new.CIELO_new):
+    """State map first, then a traversal compiled from that same map."""
+
+
+CIELONew = CIELO_new
 
 
 ExampleProgram = ExampleVideo
@@ -86,9 +95,15 @@ class ProcessStepCardDemo(_process.ProcessStepCardDemo):
     """Single step cards with RDKit structures."""
 
 
+class MescalineCitrateStateDiagram(_state_diagram.MescalineCitrateStateDiagram):
+    """Chemical state space: equilibria, cycles, precipitation and phase exchange."""
+
+
 __all__ = [
     "ExampleVideo",
     "CieloVideo",
+    "CIELO_new",
+    "CIELONew",
     "ExampleProgram",
     "CieloProgram",
     "PHMeterDemo",
@@ -105,4 +120,5 @@ __all__ = [
     "MescalineMoleculeStylesDemo",
     "MescalineCitrateBasingFlowchart",
     "ProcessStepCardDemo",
+    "MescalineCitrateStateDiagram",
 ]
