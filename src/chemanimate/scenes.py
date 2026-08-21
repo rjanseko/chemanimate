@@ -1,0 +1,97 @@
+"""Manim CLI entry: dial-in demos + videos."""
+
+from __future__ import annotations
+
+from chemanimate.demos import bowl_magnify as _bowl
+from chemanimate.demos import citrate_salt as _citrate
+from chemanimate.demos import deprotonation as _deprot
+from chemanimate.demos import dissolution as _dissolution
+from chemanimate.demos import hydrate as _hydrate
+from chemanimate.demos import meter as _meter
+from chemanimate.demos import molecule_styles as _molecule_styles
+from chemanimate.demos import partition as _partition
+from chemanimate.demos import reclaim as _reclaim
+from chemanimate.demos import solubility as _solubility
+from chemanimate.demos import vessel as _vessel
+from chemanimate.videos import cielo as _cielo
+from chemanimate.videos import example as _example
+
+
+class ExampleVideo(_example.ExampleVideo):
+    """Toy Video: outline introduce → scenes → finish with focus frames."""
+
+
+class CieloVideo(_cielo.CieloVideo):
+    """CIELO citrate path: lime → EtOAc → sesquihydrate → reclaim."""
+
+
+ExampleProgram = ExampleVideo
+CieloProgram = CieloVideo
+
+
+class PHMeterDemo(_meter.PHMeterDemo):
+    """Rise/climb, universal-indicator color, marker stays in bounds."""
+
+
+class LimeDissolutionDemo(_dissolution.LimeDissolutionDemo):
+    """Ionic dissolution of picking lime in water."""
+
+
+class CalciumHydroxideInWater(LimeDissolutionDemo):
+    """Alias for :class:`LimeDissolutionDemo`."""
+
+
+class MixingBowlMagnifyDemo(_bowl.MixingBowlMagnifyDemo):
+    """Bowl far right + magnify; lime dissoc in the lens."""
+
+
+class SolubilityChartDemo(_solubility.SolubilityChartDemo):
+    """Chart marker tracks pH with the meter."""
+
+
+class VesselTransferDemo(_vessel.VesselTransferDemo):
+    """Biphasic jar: admit into aqueous, then transfer to organic."""
+
+
+class CitrateHydrateDemo(_hydrate.CitrateHydrateDemo):
+    """Sesquihydrate crystallize beat."""
+
+
+class FreebaseDeprotonationDemo(_deprot.FreebaseDeprotonationDemo):
+    """MesH⁺ + OH⁻ → Mes + H₂O."""
+
+
+class PartitionDemo(_partition.PartitionDemo):
+    """Mes(aq) ⇌ Mes(EA) and MesH⁺ contrast."""
+
+
+class CitrateSaltDemo(_citrate.CitrateSaltDemo):
+    """Citric salting + sesquihydrate lattice."""
+
+
+class ReclaimDemo(_reclaim.ReclaimDemo):
+    """Neutralize excess citric with Na₂CO₃."""
+
+
+class MescalineMoleculeStylesDemo(_molecule_styles.MescalineMoleculeStylesDemo):
+    """Compare four render styles over identical mescaline geometry."""
+
+
+__all__ = [
+    "ExampleVideo",
+    "CieloVideo",
+    "ExampleProgram",
+    "CieloProgram",
+    "PHMeterDemo",
+    "LimeDissolutionDemo",
+    "CalciumHydroxideInWater",
+    "MixingBowlMagnifyDemo",
+    "SolubilityChartDemo",
+    "VesselTransferDemo",
+    "CitrateHydrateDemo",
+    "FreebaseDeprotonationDemo",
+    "PartitionDemo",
+    "CitrateSaltDemo",
+    "ReclaimDemo",
+    "MescalineMoleculeStylesDemo",
+]
