@@ -38,7 +38,7 @@ from chemanimate import Molecule, list_molecule_render_styles
 
 list_molecule_render_styles()
 mol = Molecule("COc1cc(CCN)cc(OC)c1OC")
-balls = Molecule("COc1cc(CCN)cc(OC)c1OC", render_style="ball-and-stick")
+balls = mol.with_style("ball-and-stick")
 ```
 
 ## Composition model
@@ -52,11 +52,42 @@ Three layers:
 | **Video** | Ordered scenes driven by `VideoScene` and `OutlineGuide` |
 
 ```bash
-manim -pql src/chemanimate/scenes.py CieloVideo
+manim -pql src/chemanimate/scenes.py CieloFromWater
+manim -pql src/chemanimate/scenes.py SesquihydrateLattice
 manim -pql src/chemanimate/scenes.py MescalineMoleculeStylesDemo
+manim -pql src/chemanimate/scenes.py CieloVideo
 ```
 
 List available scenes with `chemanimate --list-scenes`.
+
+## Slide layouts
+
+PowerPoint-like frames, not the legacy CIELO step-list dual pane.
+`TitleContent` is a title plus one stage. `TwoContent` is a title plus two
+side-by-side media wells. `FullMedia` is content only.
+
+```python
+from chemanimate.slides import FullMedia, SlideScene, TitleContent, TwoContent
+
+class Ions(SlideScene):
+    def construct(self):
+        self.present(TwoContent("Salt ions", left_label="MesH+", right_label="H2Cit-"))
+        self.fill("left", cation)
+        self.fill("right", anion)
+        self.say("Two media wells under one title")
+```
+
+```bash
+manim -pql src/chemanimate/scenes.py SlideLayoutDemo
+```
+
+`CieloFromWater` is the preferred conceptual CIELO animation: water on crumbs,
+lime, freebase, partition, citrate salt, then a schematic sesquihydrate
+lattice. `SesquihydrateLattice` is the crystallization beat on its own:
+mescalinium and hydrogen citrate combine with 1.5 water per formula unit
+(`2 × 1.5 = 3` waters in the repeat cell) and tile into a lattice. Both use
+the dark presentation canvas; they are schematic packing, not a solved
+crystal structure.
 
 ## Process graphs
 

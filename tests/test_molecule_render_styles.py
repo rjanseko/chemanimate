@@ -124,11 +124,30 @@ def test_style_registry_imports_with_manim_blocked():
     assert done.returncode == 0, done.stderr
 
 
+def test_with_style_preserves_geometry_and_highlight_rings():
+    molecule = Molecule(MESCALINE)
+    alternate = molecule.with_style("presentation")
+    assert alternate.render_style.name == "presentation"
+    for index, position in molecule.atom_positions.items():
+        assert np.allclose(position, alternate.atom_positions[index])
+    rings = molecule.highlight_atoms([0, 1])
+    assert len(rings) == 2
+
+
 def test_demo_scene_is_exported_and_listed():
-    from chemanimate import MescalineMoleculeStylesDemo
+    from chemanimate import CieloFromWater, MescalineMoleculeStylesDemo, SesquihydrateLattice
     from chemanimate.cli import DEMO_SCENES
+    from chemanimate.scenes import CieloFromWater as CieloExport
     from chemanimate.scenes import MescalineMoleculeStylesDemo as SceneExport
+    from chemanimate.scenes import SesquihydrateLattice as LatticeExport
 
     assert MescalineMoleculeStylesDemo is not None
     assert SceneExport is not None
+    assert CieloFromWater is not None
+    assert CieloExport is not None
+    assert SesquihydrateLattice is not None
+    assert LatticeExport is not None
     assert "MescalineMoleculeStylesDemo" in DEMO_SCENES
+    assert "SesquihydrateLattice" in DEMO_SCENES
+    assert "CieloFromWater" in DEMO_SCENES
+    assert "SlideLayoutDemo" in DEMO_SCENES

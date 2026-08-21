@@ -15,6 +15,12 @@ from chemanimate.process.layered import (
     place,
 )
 from chemanimate.process.mescaline import mescaline_citrate_basing
+from chemanimate.process.cactus_crystallization import (
+    CACTUS_TO_CRYSTALS_ACTS,
+    CACTUS_TO_CRYSTALS_TRANSITION_PATH,
+    cactus_to_citrate_state_diagram,
+    cactus_to_citrate_video_plan,
+)
 from chemanimate.process.mescaline_states import (
     MESCALINE_CITRATE_TRANSITION_PATH,
     mescaline_citrate_state_diagram,
@@ -80,6 +86,10 @@ __all__ = [
     "apply_smarts",
     "assign_layers",
     "assign_slots",
+    "CACTUS_TO_CRYSTALS_ACTS",
+    "CACTUS_TO_CRYSTALS_TRANSITION_PATH",
+    "cactus_to_citrate_state_diagram",
+    "cactus_to_citrate_video_plan",
     "chem_tex_template",
     "crossings",
     "compile_state_video",

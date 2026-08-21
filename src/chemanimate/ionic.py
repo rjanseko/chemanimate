@@ -100,8 +100,10 @@ class WaterMolecule(VGroup):
             stroke_width=1,
         )
         h2 = h1.copy()
-        h1.move_to(np.array([-0.28, 0.18, 0.0]))
-        h2.move_to(np.array([0.28, 0.18, 0.0]))
+        theta = np.deg2rad(52.25)
+        bond = 0.38
+        h1.move_to(np.array([-bond * np.sin(theta), bond * np.cos(theta), 0.0]))
+        h2.move_to(np.array([bond * np.sin(theta), bond * np.cos(theta), 0.0]))
         b1 = Line(o.get_center(), h1.get_center(), color=hydrogen_color, stroke_width=2)
         b2 = Line(o.get_center(), h2.get_center(), color=hydrogen_color, stroke_width=2)
         self.oxygen = o

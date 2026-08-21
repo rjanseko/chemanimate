@@ -12,10 +12,13 @@ from chemanimate.demos import molecule_styles as _molecule_styles
 from chemanimate.demos import partition as _partition
 from chemanimate.demos import process_graph as _process
 from chemanimate.demos import reclaim as _reclaim
+from chemanimate.demos import slide_layouts as _slides
 from chemanimate.demos import solubility as _solubility
 from chemanimate.demos import state_diagram as _state_diagram
 from chemanimate.demos import vessel as _vessel
+from chemanimate.videos import cactus_to_citrate as _cactus
 from chemanimate.videos import cielo as _cielo
+from chemanimate.videos import cielo_from_water as _cielo_from_water
 from chemanimate.videos import cielo_molecules as _cielo_molecules
 from chemanimate.videos import cielo_new as _cielo_new
 from chemanimate.videos import example as _example
@@ -71,6 +74,14 @@ class VesselTransferDemo(_vessel.VesselTransferDemo):
     """Biphasic jar: admit into aqueous, then transfer to organic."""
 
 
+class CieloFromWater(_cielo_from_water.CieloFromWater):
+    """Conceptual water-on-crumbs path to a schematic sesquihydrate lattice."""
+
+
+class CactusToCitrateCrystals(_cactus.CactusToCitrateCrystals):
+    """Roadmap-driven water-addition-to-crystal traversal."""
+
+
 class CitrateHydrateDemo(_hydrate.CitrateHydrateDemo):
     """Sesquihydrate crystallize beat."""
 
@@ -83,6 +94,10 @@ class PartitionDemo(_partition.PartitionDemo):
     """Mes(aq) ⇌ Mes(EA) and MesH⁺ contrast."""
 
 
+class SesquihydrateLattice(CitrateHydrateDemo):
+    """MesH+ and H2Cit- combine with 1.5 H2O per salt and pack into a lattice."""
+
+
 class CitrateSaltDemo(_citrate.CitrateSaltDemo):
     """Citric salting + sesquihydrate lattice."""
 
@@ -93,6 +108,10 @@ class ReclaimDemo(_reclaim.ReclaimDemo):
 
 class MescalineMoleculeStylesDemo(_molecule_styles.MescalineMoleculeStylesDemo):
     """Compare four render styles over identical mescaline geometry."""
+
+
+class SlideLayoutDemo(_slides.SlideLayoutDemo):
+    """PowerPoint-like layouts: title+content, two-content, full media."""
 
 
 class MescalineCitrateBasingFlowchart(_process.MescalineCitrateBasingFlowchart):
@@ -110,6 +129,8 @@ class MescalineCitrateStateDiagram(_state_diagram.MescalineCitrateStateDiagram):
 __all__ = [
     "ExampleVideo",
     "CieloVideo",
+    "CieloFromWater",
+    "CactusToCitrateCrystals",
     "CIELO_new",
     "CIELONew",
     "CIELO_molecules",
@@ -123,11 +144,13 @@ __all__ = [
     "SolubilityChartDemo",
     "VesselTransferDemo",
     "CitrateHydrateDemo",
+    "SesquihydrateLattice",
     "FreebaseDeprotonationDemo",
     "PartitionDemo",
     "CitrateSaltDemo",
     "ReclaimDemo",
     "MescalineMoleculeStylesDemo",
+    "SlideLayoutDemo",
     "MescalineCitrateBasingFlowchart",
     "ProcessStepCardDemo",
     "MescalineCitrateStateDiagram",

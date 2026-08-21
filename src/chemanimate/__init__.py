@@ -80,6 +80,23 @@ _LAZY = {
         "chemanimate.demos.molecule_styles",
         "MescalineMoleculeStylesDemo",
     ),
+    "SesquihydrateLattice": (
+        "chemanimate.demos.sesquihydrate_lattice",
+        "SesquihydrateLattice",
+    ),
+    "SlideLayoutDemo": (
+        "chemanimate.demos.slide_layouts",
+        "SlideLayoutDemo",
+    ),
+    "TitleContent": ("chemanimate.slides", "TitleContent"),
+    "TwoContent": ("chemanimate.slides", "TwoContent"),
+    "FullMedia": ("chemanimate.slides", "FullMedia"),
+    "SlideScene": ("chemanimate.slides", "SlideScene"),
+    "CieloFromWater": (
+        "chemanimate.videos.cielo_from_water",
+        "CieloFromWater",
+    ),
+    "chemistry_label": ("chemanimate.labels", "chemistry_label"),
 }
 
 
@@ -143,7 +160,15 @@ __all__ = [
     "select_principal_species",
     "CIELO_molecules",
     "CIELOMolecules",
+    "CieloFromWater",
     "MescalineMoleculeStylesDemo",
+    "SesquihydrateLattice",
+    "SlideLayoutDemo",
+    "TitleContent",
+    "TwoContent",
+    "FullMedia",
+    "SlideScene",
+    "chemistry_label",
     "__version__",
 ]
 
