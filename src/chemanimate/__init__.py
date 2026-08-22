@@ -17,7 +17,7 @@ from chemanimate.models import (
     formula_to_tex,
     transform,
 )
-from chemanimate.styles import PALETTE, charge_label_text
+from chemanimate.drawing.styles import PALETTE, charge_label_text
 
 _LAZY = {
     "Molecule": ("chemanimate.drawing", "Molecule"),
@@ -36,6 +36,14 @@ _LAZY = {
     "CieloFumarateFromWater": (
         "chemanimate.demos.cielo_fumarate",
         "CieloFumarateFromWater",
+    ),
+    "CieloFumarateRdkit": (
+        "chemanimate.demos.cielo_fumarate",
+        "CieloFumarateRdkit",
+    ),
+    "MescalineFumarateCrystallize": (
+        "chemanimate.demos.cielo_fumarate",
+        "MescalineFumarateCrystallize",
     ),
 }
 
@@ -74,6 +82,8 @@ __all__ = [
     "PathwayOverlay",
     "CieloFromWater",
     "CieloFumarateFromWater",
+    "CieloFumarateRdkit",
+    "MescalineFumarateCrystallize",
     "chemistry_label",
     "formula_to_tex",
     "__version__",

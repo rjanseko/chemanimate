@@ -26,7 +26,7 @@ from chemanimate.models.state import (
     ReactionNetwork,
     StateTransition,
 )
-from chemanimate.styles import PALETTE, Palette
+from chemanimate.drawing.styles import PALETTE, Palette
 
 
 def _wrapped_text(

@@ -8,7 +8,7 @@ from manim.animation.transform_matching_parts import TransformMatchingAbstractBa
 
 from chemanimate.drawing.molecule import Molecule
 from chemanimate.models.chemistry import AtomMap, Step
-from chemanimate.styles import PALETTE
+from chemanimate.drawing.styles import PALETTE
 
 _MORPH_KEY = "_chemanimate_morph_key"
 

@@ -14,7 +14,7 @@ from manim import (
 )
 
 from chemanimate.models.chemistry import Step, formula_to_tex
-from chemanimate.styles import PALETTE
+from chemanimate.drawing.styles import PALETTE
 
 
 def chem_tex_template() -> TexTemplate:

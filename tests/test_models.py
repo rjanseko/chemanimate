@@ -542,7 +542,7 @@ def test_ionic_contacts_align_cn_and_co_approaches():
 def test_skeleton_carbons_are_vertices_and_heteros_are_filled_disks():
     from manim import Circle, Text
 
-    from chemanimate.styles import element_color
+    from chemanimate.drawing.styles import element_color
 
     benzene = Molecule("c1ccccc1")
     for index in benzene.atom_indices:
@@ -560,7 +560,7 @@ def test_skeleton_carbons_are_vertices_and_heteros_are_filled_disks():
 
 def test_inorganic_ions_draw_explicit_hydrogens_and_all_salt_parts():
     from chemanimate.models.chemistry import mol_from_term
-    from chemanimate.styles import COMPACT_INORGANIC_BOND
+    from chemanimate.drawing.styles import COMPACT_INORGANIC_BOND
 
     hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
     lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
@@ -677,11 +677,37 @@ def test_atoms_by_symbol_and_caption():
 
 
 def test_formal_charges():
+    from manim import Circle, Text
+
+    from chemanimate.drawing.styles import charge_color, charge_label_text
+
     m = Molecule("COc1cc(CC[NH3+])cc(OC)c1OC")
     assert m.net_charge == 1
     assert len(m.charged_atoms()) == 1
     badges = [m.charge_badge(index) for index in m.atom_positions]
     assert sum(badge is not None for badge in badges) == 1
+    badge = next(item for item in badges if item is not None)
+    disk = next(mob for mob in badge.submobjects if type(mob) is Circle)
+    assert disk.get_fill_color().to_hex().upper() == charge_color(1).upper()
+    assert any(isinstance(mob, Text) and mob.text == "+" for mob in badge.submobjects)
+    nitrogen = next(atom for atom in m._atom_records if atom.formal_charge > 0)
+    n_disk = m._atom_disks[nitrogen.index]
+    ring_offset = float(np.linalg.norm(m.atom_center(nitrogen.index)[:2] - n_disk.get_center()[:2]))
+    group_offset = float(
+        np.linalg.norm(m.atom(nitrogen.index).get_center()[:2] - n_disk.get_center()[:2])
+    )
+    assert ring_offset < 1e-6
+    assert group_offset > ring_offset
+
+    hydroxide = Molecule(Term("hydroxide", "[OH-]", tex="OH-"))
+    minus = hydroxide.charge_badge(0)
+    assert minus is not None
+    minus_disk = next(mob for mob in minus.submobjects if type(mob) is Circle)
+    assert minus_disk.get_fill_color().to_hex().upper() == charge_color(-1).upper()
+    assert any(
+        isinstance(mob, Text) and mob.text == charge_label_text(-1)
+        for mob in minus.submobjects
+    )
 
 
 def test_molecule_exposes_atom_and_bond_lookups():
@@ -725,7 +751,7 @@ def test_chemical_equation_is_exported():
 
 
 def test_palette_is_the_only_color_scheme():
-    from chemanimate.styles import ELEMENT_COLOR, PALETTE, element_color
+    from chemanimate.drawing.styles import ELEMENT_COLOR, PALETTE, element_color
 
     assert element_color("O") == PALETTE.anion
     assert element_color("N") == PALETTE.cation
@@ -737,10 +763,140 @@ def test_palette_is_the_only_color_scheme():
 
 
 def test_charge_label_text():
-    from chemanimate.styles import charge_label_text
+    from chemanimate.drawing.styles import charge_label_text
 
     assert charge_label_text(0) == ""
     assert charge_label_text(1) == "+"
     assert charge_label_text(-1) == "−"
     assert charge_label_text(2) == "2+"
     assert charge_label_text(-3) == "3−"
+
+
+def test_pair_by_axis_matches_stacked_donors_without_crossing():
+    from chemanimate.models.chemistry import pair_by_axis
+
+    donors = [np.array([-2.0, 1.0]), np.array([-2.0, -1.0])]
+    receivers = [np.array([2.0, -0.8]), np.array([2.0, 0.9])]
+    assert pair_by_axis(donors, receivers) == (1, 0)
+    with pytest.raises(ValueError, match="equally many"):
+        pair_by_axis(donors, receivers[:1])
+
+
+def test_fumarate_has_two_receiver_oxygens():
+    from chemanimate.demos.cielo_fumarate_chemistry import FUMARATE
+    from chemanimate.models.chemistry import (
+        ensure_2d_coords,
+        extract_atoms,
+        mol_from_term,
+        receiver_oxygen_indices,
+    )
+
+    atoms = extract_atoms(ensure_2d_coords(mol_from_term(FUMARATE)))
+    oxygens = receiver_oxygen_indices(atoms)
+    assert len(oxygens) == 2
+    by_index = {atom.index: atom for atom in atoms}
+    assert all(by_index[index].formal_charge < 0 for index in oxygens)
+
+
+def test_hemifumarate_dock_assigns_and_aligns_each_oxygen():
+    from chemanimate.demos.cielo_chemistry import MESCALINIUM
+    from chemanimate.demos.cielo_fumarate_chemistry import FUMARATE
+    from chemanimate.drawing.dock import (
+        apply_dock_motion,
+        cation_dock_motion,
+        dock_assignments,
+        layout_salt_dock,
+        live_approach,
+        live_atom_point,
+        live_charge_point,
+    )
+    from chemanimate.drawing.molecule import Molecule
+    from chemanimate.drawing.styles import IONIC_DOCK_DISTANCE
+
+    cations = [Molecule(MESCALINIUM, target_span=2.0) for _ in range(2)]
+    anion = Molecule(FUMARATE, target_span=2.2)
+    layout_salt_dock(cations, anion)
+    oxygens = [
+        live_atom_point(anion, atom.index)
+        for atom in anion._atom_records
+        if atom.formal_charge < 0
+    ]
+    axis = oxygens[1] - oxygens[0]
+    assert abs(float(axis[0])) > abs(float(axis[1]))
+    pairs = dock_assignments(cations, anion)
+    assert len(pairs) == 2
+    assert {pair.oxygen_index for pair in pairs} == {
+        atom.index for atom in anion._atom_records if atom.formal_charge < 0
+    }
+    for cation in cations:
+        assert cation.get_center()[0] < anion.get_center()[0]
+    starts = []
+    ends = []
+    for pair in pairs:
+        motion = cation_dock_motion(pair.cation, anion, pair.oxygen_index)
+        apply_dock_motion(pair.cation, motion)
+        plus = live_charge_point(pair.cation, pair.site_index)
+        minus = live_charge_point(anion, pair.oxygen_index)
+        cation_dir = live_approach(pair.cation, pair.site_index)
+        anion_dir = live_approach(anion, pair.oxygen_index)
+        assert float(np.dot(cation_dir[:2], anion_dir[:2])) < -0.85
+        toward = minus - plus
+        toward[2] = 0.0
+        toward /= np.linalg.norm(toward)
+        assert float(np.dot(cation_dir[:2], toward[:2])) > 0.85
+        span = float(np.linalg.norm(plus - minus))
+        assert abs(span - IONIC_DOCK_DISTANCE) < 0.08
+        starts.append(plus[:2])
+        ends.append(minus[:2])
+    a, b = starts
+    c, d = ends
+    def orient(p, q, r):
+        value = (r[1] - p[1]) * (q[0] - p[0]) - (r[0] - p[0]) * (q[1] - p[1])
+        if abs(value) < 1e-9:
+            return 0
+        return 1 if value > 0 else 2
+    crossed = orient(a, c, b) != orient(a, c, d) and orient(b, d, a) != orient(b, d, c)
+    assert not crossed
+
+
+def test_hemifumarate_intro_is_raised_and_tilted():
+    from chemanimate.demos.cielo_chemistry import MESCALINIUM
+    from chemanimate.demos.cielo_fumarate_chemistry import FUMARATE
+    from chemanimate.drawing.dock import (
+        HemifumarateDock,
+        anion_settled_copy,
+        cation_dock_motion,
+        center_docked_targets,
+        live_atom_point,
+    )
+    from chemanimate.drawing.molecule import Molecule
+
+    cations = [Molecule(MESCALINIUM, target_span=2.0) for _ in range(2)]
+    anion = Molecule(FUMARATE, target_span=2.2)
+    dock = HemifumarateDock(cations, anion)
+    dock.build()
+    oxygens = [
+        live_atom_point(anion, atom.index)
+        for atom in anion._atom_records
+        if atom.formal_charge < 0
+    ]
+    intro_axis = oxygens[1] - oxygens[0]
+    assert abs(float(intro_axis[1])) > abs(float(intro_axis[0]))
+    assert float(anion.get_center()[1]) > 0.3
+    settled = anion_settled_copy(anion)
+    packed = [
+        live_atom_point(settled, atom.index)
+        for atom in settled._atom_records
+        if atom.formal_charge < 0
+    ]
+    packed_axis = packed[1] - packed[0]
+    assert abs(float(packed_axis[0])) > abs(float(packed_axis[1]))
+    assert float(settled.get_center()[1]) < float(anion.get_center()[1])
+    motions = [
+        cation_dock_motion(pair.cation, settled, pair.oxygen_index)
+        for pair in dock.assignments
+    ]
+    settled, motions = center_docked_targets(dock.cations, settled, motions)
+    assert abs(float(settled.get_center()[0])) < 0.9
+    assert abs(float(settled.get_center()[1])) < 0.6
+    assert float(anion.get_center()[0]) > 2.0

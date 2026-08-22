@@ -22,17 +22,20 @@ from chemanimate.models.chemistry import (
     mol_from_smiles,
     mol_from_term,
 )
-from chemanimate.styles import (
+from chemanimate.drawing.styles import (
     BOND_GAP,
     BOND_WIDTH,
     CHARGE_FONT_SIZE,
+    CHARGE_RADIUS,
     COMPACT_INORGANIC_BOND,
     HETERO_RADIUS,
+    HYDROGEN_FONT_SIZE,
     HYDROGEN_RADIUS,
     IONIC_DOT_RADIUS,
     IONIC_DOT_SPACING,
     LABEL_FONT_SIZE,
     PALETTE,
+    charge_color,
     charge_label_text,
     element_color,
 )
@@ -230,9 +233,10 @@ def _charge_offset(atom: Atom, atoms: list[Atom], bonds: list[Bond]) -> np.ndarr
     toward[2] = 0.0
     norm = float(np.linalg.norm(toward))
     radius = atom_radius(atom)
+    gap = radius + CHARGE_RADIUS + 0.05
     if norm < 1e-6:
-        return np.array([radius + 0.22, radius + 0.18, 0.0])
-    return -toward / norm * (radius + 0.26)
+        return np.array([gap, gap * 0.7, 0.0])
+    return -toward / norm * gap
 
 
 def face_charge_along(molecule: Molecule, direction) -> None:
@@ -254,13 +258,13 @@ def face_charge_along(molecule: Molecule, direction) -> None:
     site = max(
         charged,
         key=lambda atom: float(
-            np.dot(molecule.atom(atom.index).get_center()[:2] - origin[:2], target[:2])
+            np.dot(molecule.atom_center(atom.index)[:2] - origin[:2], target[:2])
         ),
     )
     support = contact_support(molecule._atom_records, molecule._bond_records, site.index)
-    site_point = molecule.atom(site.index).get_center()
+    site_point = molecule.atom_center(site.index)
     if support is not None and molecule.has_atom(support):
-        vec = np.asarray(site_point - molecule.atom(support).get_center(), dtype=float)
+        vec = np.asarray(site_point - molecule.atom_center(support), dtype=float)
     else:
         vec = np.asarray(site_point - origin, dtype=float)
     vec[2] = 0.0
@@ -379,7 +383,8 @@ class Molecule(VGroup):
         self._atom_records = atoms
         self._bond_records = bonds
         self._atom_mobjects: dict[int, VGroup] = {}
-        self._charge_mobjects: dict[int, Text] = {}
+        self._atom_disks: dict[int, Circle] = {}
+        self._charge_mobjects: dict[int, VGroup] = {}
         self._bond_mobjects: dict[tuple[int, int], VGroup] = {}
 
         self._ionic_pairs = ionic_contact_pairs(atoms, bonds)
@@ -475,8 +480,15 @@ class Molecule(VGroup):
             )
         )
 
-    def charge_badge(self, index: int) -> Text | None:
-        """Formal-charge badge on atom ``index``, or ``None``."""
+    def atom_center(self, index: int):
+        """Center of the element disk, not the atom group (which includes the charge)."""
+        disk = self._atom_disks.get(index)
+        if disk is not None:
+            return disk.get_center()
+        return self.atom(index).get_center()
+
+    def charge_badge(self, index: int) -> VGroup | None:
+        """Formal-charge disk on atom ``index``, or ``None``."""
         return self._charge_mobjects.get(index)
 
     def has_bond(self, begin: int, end: int) -> bool:
@@ -511,10 +523,11 @@ class Molecule(VGroup):
                     stroke_width=1.4,
                 ).move_to(atom.position)
                 parts.add(disk)
+                self._atom_disks[atom.index] = disk
                 parts.add(
                     Text(
                         atom.symbol,
-                        font_size=LABEL_FONT_SIZE if atom.symbol != "H" else 15,
+                        font_size=LABEL_FONT_SIZE if atom.symbol != "H" else HYDROGEN_FONT_SIZE,
                         color=_label_on_fill(fill),
                         weight="BOLD",
                     ).move_to(atom.position)
@@ -523,14 +536,21 @@ class Molecule(VGroup):
                 parts.add(Dot(point=atom.position, radius=0.01, fill_opacity=0))
 
             if charged:
-                badge_color = (
-                    PALETTE.cation if atom.formal_charge > 0 else PALETTE.anion
-                )
-                badge = Text(
-                    charge_label_text(atom.formal_charge),
-                    font_size=CHARGE_FONT_SIZE,
-                    color=badge_color,
-                    weight="BOLD",
+                badge_fill = charge_color(atom.formal_charge)
+                badge = VGroup(
+                    Circle(
+                        radius=CHARGE_RADIUS,
+                        color=badge_fill,
+                        fill_color=badge_fill,
+                        fill_opacity=1.0,
+                        stroke_width=1.4,
+                    ),
+                    Text(
+                        charge_label_text(atom.formal_charge),
+                        font_size=CHARGE_FONT_SIZE,
+                        color=_label_on_fill(badge_fill),
+                        weight="BOLD",
+                    ),
                 )
                 badge.move_to(
                     atom.position + _charge_offset(atom, atoms, self._bond_records)

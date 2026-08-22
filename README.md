@@ -41,19 +41,18 @@ Molecules draw as a skeletal formula on one dark-canvas palette. Heteroatoms use
 
 ```
 src/chemanimate/
-├── styles.py     One palette and skeletal drawing constants
 ├── models/       Term, Step, reaction networks (Manim-free)
 │   ├── chemistry.py
 │   └── state.py
-├── drawing/      Molecule, equations, network layout, PathwayPlayer
+├── drawing/      Molecule, equations, palette, PathwayPlayer
+│   └── styles.py One scene palette (Manim-free)
 └── demos/        Cielo chemistry (headless) + CieloFromWater Scene
 ```
 
 | Package | Role |
 | --- | --- |
 | **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork` |
-| **`chemanimate.drawing`** | Manim mobjects, graph layout, plus `PathwayPlayer` |
-| **`chemanimate.styles`** | One scene palette (Manim-free) |
+| **`chemanimate.drawing`** | Manim mobjects, graph layout, palette, plus `PathwayPlayer` |
 | **`chemanimate.demos`** | Headless Cielo network plus one Scene |
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
@@ -136,6 +135,12 @@ Indicates. `show_graph=False` hides the network mobject when the Scene is
 molecules-and-equation only. The Scene owns camera and optional scenery.
 Substrate is the Term with `role="substrate"`, else `step.reactants[0]`.
 
+Pass `depict="rdkit"` to draw each hop with RDKit's `MolDraw2DSVG` /
+`DrawReaction` instead of per-atom Manim `Molecule`s. That is a static
+scheme: fades between reaction drawings, no mapped morph and no ionic dock.
+`RdkitMolecule` and `RdkitTransition` wrap those SVGs as `SVGMobject`s so
+they stay in a `VGroup` stage. Dock motion still uses Manim `Molecule`.
+
 ```python
 from manim import Scene
 from chemanimate import PathwayPlayer
@@ -164,6 +169,8 @@ different subset.
 manim -pql src/chemanimate/demos/cielo.py CieloFromWater
 manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 manim -pql src/chemanimate/demos/cielo_fumarate.py CieloFumarateFromWater
+manim -pql src/chemanimate/demos/cielo_fumarate.py MescalineFumarateCrystallize
+manim -pql src/chemanimate/demos/cielo_fumarate.py CieloFumarateRdkit
 ```
 
 **`CieloFromWater`** is the citrate Scene. **`CieloFumarateFromWater`** is the
@@ -171,7 +178,13 @@ same walk with fumaric acid. Both start from cactus powder as an unknown
 mescaline salt `(MesH)X` (the counterion is not identified). Citrate ends as
 the sesquihydrate; fumarate ends as anhydrous hemifumarate `(MesH)2Fum`.
 `PathwayPlayer` walks the pathway and, for each step, draws every species as a
-`Molecule` plus that step's chemical equation. Chemistry data lives in
+`Molecule` plus that step's chemical equation. **`CieloFumarateRdkit`** is the
+same fumarate walk with `depict="rdkit"`: one RDKit reaction drawing per hop
+and the mhchem equation. **`MescalineFumarateCrystallize`**
+is the salt-forming cartoon: two `MesH+` on the left, a tilted `Fum^2-` on
+the right that drops, levels, and gathers to the center while the cations
+start docking onto each carboxylate oxygen.
+Chemistry data lives in
 `demos/cielo_chemistry.py` and `demos/cielo_fumarate_chemistry.py`. The
 acidic-to-oil basing networks stay available as headless data; they are not
 the demo opening.
@@ -182,4 +195,4 @@ the demo opening.
 pytest
 ```
 
-Coverage is four files: public exports and mhchem (`test_api`), terms/steps/styles/Molecule (`test_models`), reaction-network algorithms plus the demo integration check (`test_state`), and `PathwayPlayer` beats (`test_playback`).
+Coverage is five files: public exports and mhchem (`test_api`), terms/steps/styles/Molecule (`test_models`), reaction-network algorithms plus the demo integration check (`test_state`), `PathwayPlayer` beats (`test_playback`), and RDKit SVG drawings (`test_rdkit_draw`).

@@ -7,6 +7,8 @@ Render::
 
     manim -pql src/chemanimate/demos/cielo_fumarate.py CieloFumarateFromWater
     manim -pqh src/chemanimate/demos/cielo_fumarate.py CieloFumarateFromWater
+    manim -pql src/chemanimate/demos/cielo_fumarate.py MescalineFumarateCrystallize
+    manim -pql src/chemanimate/demos/cielo_fumarate.py CieloFumarateRdkit
 """
 
 from __future__ import annotations
@@ -18,7 +20,8 @@ from chemanimate.demos.cielo_fumarate_chemistry import (
     cielo_fumarate_from_water_pathway,
 )
 from chemanimate.drawing import PathwayPlayer
-from chemanimate.styles import PALETTE
+from chemanimate.drawing.dock import HemifumarateDock
+from chemanimate.drawing.styles import PALETTE
 
 
 class CieloFumarateFromWater(Scene):
@@ -43,4 +46,39 @@ class CieloFumarateFromWater(Scene):
         self.wait(2.0)
 
 
-__all__ = ["CieloFumarateFromWater"]
+class CieloFumarateRdkit(Scene):
+    """Same walk as CieloFumarateFromWater, drawn with RDKit reaction SVGs."""
+
+    def construct(self) -> None:
+        self.camera.background_color = PALETTE.canvas
+        PathwayPlayer(
+            cielo_fumarate_from_water_network(),
+            cielo_fumarate_from_water_pathway(),
+            include_phase=True,
+            equation_font_size=32,
+            depict="rdkit",
+        ).play(
+            self,
+            show_graph=False,
+            run_time=1.8,
+            stage_time=0.7,
+            intro_time=1.2,
+            hold_time=0.6,
+        )
+        self.wait(2.0)
+
+
+class MescalineFumarateCrystallize(Scene):
+    """Two MesH⁺ dock onto Fum²⁻ as it drops, levels, and gathers to center."""
+
+    def construct(self) -> None:
+        self.camera.background_color = PALETTE.canvas
+        HemifumarateDock().play(self)
+        self.wait(2.0)
+
+
+__all__ = [
+    "CieloFumarateFromWater",
+    "CieloFumarateRdkit",
+    "MescalineFumarateCrystallize",
+]

@@ -570,6 +570,10 @@ def test_cielo_fumarate_scene_plays_molecules_and_equations():
     assert "citrate" not in source
     assert "step_animations" not in source
     assert "ChemicalEquation" not in source
+    assert "MescalineFumarateCrystallize" in source
+    assert "CieloFumarateRdkit" in source
+    assert 'depict="rdkit"' in source
+    assert "HemifumarateDock" in source
 
 
 def test_cielo_player_keeps_one_stage_root_on_a_real_scene():
@@ -605,6 +609,160 @@ def test_cielo_player_keeps_one_stage_root_on_a_real_scene():
                         "groups": sum(
                             type(mob) is Group for mob in self.mobjects
                         ),
+                    }
+                )
+
+            self.play = play
+            player.play(self, show_graph=False, hold_time=0)
+
+    with tempconfig(
+        {
+            "dry_run": True,
+            "write_to_movie": False,
+            "disable_caching": True,
+            "verbosity": "ERROR",
+            "pixel_height": 180,
+            "pixel_width": 320,
+            "frame_rate": 5,
+        }
+    ):
+        Probe().render()
+
+    assert records
+    for row in records:
+        assert row["n"] == 1, row
+        assert row["stage"], row
+        assert row["root_mols"] == 0, row
+        assert row["groups"] == 0, row
+
+
+def test_hemifumarate_dock_keeps_one_stage_root_on_a_real_scene():
+    from manim import Group, Scene, tempconfig
+
+    from chemanimate.drawing.dock import HemifumarateDock
+    from chemanimate.drawing.molecule import Molecule
+
+    records = []
+
+    class Probe(Scene):
+        def construct(self) -> None:
+            dock = HemifumarateDock()
+            orig = Scene.play.__get__(self, Scene)
+
+            def play(*anims, **kwargs):
+                orig(*anims, **kwargs)
+                records.append(
+                    {
+                        "n": len(self.mobjects),
+                        "stage": dock.stage in self.mobjects,
+                        "root_mols": sum(
+                            isinstance(mob, Molecule) for mob in self.mobjects
+                        ),
+                        "groups": sum(type(mob) is Group for mob in self.mobjects),
+                    }
+                )
+
+            self.play = play
+            dock.play(self, hold_time=0)
+
+    with tempconfig(
+        {
+            "dry_run": True,
+            "write_to_movie": False,
+            "disable_caching": True,
+            "verbosity": "ERROR",
+            "pixel_height": 180,
+            "pixel_width": 320,
+            "frame_rate": 5,
+        }
+    ):
+        Probe().render()
+
+    assert records
+    for row in records:
+        assert row["n"] == 1, row
+        assert row["stage"], row
+        assert row["root_mols"] == 0, row
+        assert row["groups"] == 0, row
+
+
+def test_player_rejects_unknown_depict():
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    with pytest.raises(ValueError, match="depict"):
+        PathwayPlayer(network, pathway, depict="cairo")
+
+
+def test_rdkit_player_fades_schemes_without_molecule_morph():
+    from chemanimate.drawing import RdkitTransition
+
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    player = PathwayPlayer(network, pathway, depict="rdkit")
+    scene = FakeScene()
+    player.play(scene, show_graph=False, run_time=0.2, intro_time=0.1, outro=True)
+
+    kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
+    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert player.molecule is None
+    assert player._slot_product is None
+    assert isinstance(player.gallery, RdkitTransition)
+    assert player.stage is not None
+    assert player.equation is not None
+    assert player.gallery in player.stage.get_family()
+
+
+def test_rdkit_transition_is_a_vmobject():
+    from manim import VGroup, VMobject
+
+    from chemanimate.drawing import RdkitMolecule, RdkitTransition
+
+    ammonia = Term("ammonia", "N", tex="NH3")
+    step = transform(ammonia, "[N:1]>>[N+:1]", key="ammonium", tex="NH4+")
+    molecule = RdkitMolecule(ammonia)
+    scheme = RdkitTransition(step)
+    assert isinstance(molecule, VMobject)
+    assert isinstance(scheme, VMobject)
+    packed = VGroup(scheme)
+    assert scheme in packed.submobjects
+    assert molecule.width > 0
+    assert scheme.width > molecule.width
+
+
+def test_rdkit_player_keeps_one_stage_root_on_a_real_scene():
+    from manim import Group, Scene, tempconfig
+
+    from chemanimate.demos.cielo_fumarate_chemistry import (
+        cielo_fumarate_from_water_network,
+        cielo_fumarate_from_water_pathway,
+    )
+
+    records = []
+
+    class Probe(Scene):
+        def construct(self) -> None:
+            player = PathwayPlayer(
+                cielo_fumarate_from_water_network(),
+                cielo_fumarate_from_water_pathway(),
+                include_phase=True,
+                depict="rdkit",
+            )
+            orig = Scene.play.__get__(self, Scene)
+
+            def play(*anims, **kwargs):
+                orig(*anims, **kwargs)
+                records.append(
+                    {
+                        "n": len(self.mobjects),
+                        "stage": player.stage in self.mobjects,
+                        "root_mols": sum(
+                            isinstance(mob, Molecule) for mob in self.mobjects
+                        ),
+                        "groups": sum(type(mob) is Group for mob in self.mobjects),
                     }
                 )
 

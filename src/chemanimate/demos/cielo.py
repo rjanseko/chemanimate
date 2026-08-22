@@ -18,7 +18,7 @@ from chemanimate.demos.cielo_chemistry import (
     cielo_from_water_pathway,
 )
 from chemanimate.drawing import PathwayPlayer
-from chemanimate.styles import PALETTE
+from chemanimate.drawing.styles import PALETTE
 
 
 class CieloFromWater(Scene):

@@ -7,7 +7,18 @@ off a :class:`~chemanimate.models.chemistry.Step`.
 from __future__ import annotations
 
 import numpy as np
-from manim import DOWN, FadeIn, FadeOut, LEFT, Restore, RIGHT, Text, Transform, VGroup
+from manim import (
+    DOWN,
+    FadeIn,
+    FadeOut,
+    LEFT,
+    Restore,
+    RIGHT,
+    Text,
+    Transform,
+    VGroup,
+    VMobject,
+)
 
 from chemanimate.drawing.equation import ChemicalEquation
 from chemanimate.drawing.molecule import Molecule, draw_ionic_contact, orient_ions_in_row
@@ -25,7 +36,7 @@ from chemanimate.models.state import (
     ReactionNetwork,
     compile_pathway_beats,
 )
-from chemanimate.styles import PALETTE, Palette
+from chemanimate.drawing.styles import PALETTE, Palette
 
 
 def _same_graph(drawn: Term | None, term: Term) -> bool:
@@ -198,13 +209,15 @@ class PathwayPlayer:
     Pass ``overlay=`` so scenery rides those clocks without authoring
     chemistry Indicates. ``show_graph=False`` hides the network mobject
     when the Scene is scenery-first. The graph draws only the compiled
-    walk. When an equation is staged, every reactant and product is also
+    walk.     When an equation is staged, every reactant and product is also
     drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Chemistry
     lives in one ``stage`` group; hops fade that group, never its children.
     Mapped hops Restore a product already parented in the substrate slot;
     phase hops only fade the right-hand products. Dissolution fades ionic
     contacts on the solid, then Restores the free ions. Opposite-charge
     product ions get a dotted contact that Restores with those products.
+    Pass ``depict="rdkit"`` to swap the gallery for one RDKit reaction
+    SVG per hop (static scheme, no per-atom morph or dock).
     """
 
     def __init__(
@@ -219,11 +232,14 @@ class PathwayPlayer:
         molecule_center=None,
         gallery_span: float = 1.55,
         equation_font_size: int = 32,
+        depict: str = "manim",
     ) -> None:
         for state in pathway.states:
             network.state(state.key)
         for transition in pathway.transitions:
             network.transition(transition.key)
+        if depict not in ("manim", "rdkit"):
+            raise ValueError(f"depict must be 'manim' or 'rdkit', got {depict!r}")
         self.network = network
         self.pathway = pathway
         self.palette = palette or PALETTE
@@ -231,12 +247,13 @@ class PathwayPlayer:
         self.molecule_span = molecule_span
         self.gallery_span = gallery_span
         self.equation_font_size = equation_font_size
+        self.depict = depict
         self.beats = compile_pathway_beats(pathway)
         self._layout = layout
         self._graph: ReactionNetworkMobject | None = None
         self.equation: ChemicalEquation | None = None
         self.molecule: Molecule | None = None
-        self.gallery: VGroup | None = None
+        self.gallery: VMobject | None = None
         self._product_items: list = []
         self._reactant_mobs: list = []
         self._reactant_molecules: list = []
@@ -291,9 +308,21 @@ class PathwayPlayer:
         self._intro(scene, hooks, show_graph=show_graph, intro_time=intro_time)
         for beat in self.beats:
             self._present(scene, beat, stage_time=stage_time)
+            if self.stage is None:
+                raise RuntimeError("PathwayPlayer hop is missing a stage")
+            hooks.present(scene, self, beat)
+            if self.depict == "rdkit":
+                self._play_rdkit_hop(
+                    scene,
+                    beat,
+                    hooks,
+                    show_graph=show_graph,
+                    run_time=run_time,
+                    hold_time=hold_time,
+                )
+                continue
             if self.equation is None or self.molecule is None:
                 raise RuntimeError("PathwayPlayer hop is missing an equation or molecule")
-            hooks.present(scene, self, beat)
             mapped = beat.mapped
             partners = (
                 tuple(
@@ -344,6 +373,33 @@ class PathwayPlayer:
         if outro and self._graph is not None:
             scene.play(*self.graph.unfocus(), run_time=0.35)
 
+    def _play_rdkit_hop(
+        self,
+        scene,
+        beat: PathwayBeat,
+        overlay: PathwayOverlay,
+        *,
+        show_graph: bool,
+        run_time: float,
+        hold_time: float,
+    ) -> None:
+        """Fade already swapped the scheme. Ride overlay/graph clocks only."""
+        clocks = [*overlay.reactants(self, beat)]
+        if show_graph:
+            clocks = [
+                *self.graph.focus_state(beat.target.key),
+                self.graph.animate_transition(beat.transition.key, run_time=run_time),
+                *clocks,
+            ]
+        if clocks:
+            scene.play(*clocks, run_time=run_time)
+        products = list(overlay.products(self, beat))
+        if products:
+            scene.play(*products, run_time=run_time)
+        wait = getattr(scene, "wait", None)
+        if hold_time and callable(wait):
+            wait(hold_time)
+
     def _intro(
         self,
         scene,
@@ -369,10 +425,12 @@ class PathwayPlayer:
             )
 
     def _present(self, scene, beat: PathwayBeat, *, stage_time: float) -> None:
-        restage = self._step_key != beat.step.key or not _same_graph(
-            self.molecule.term if self.molecule is not None else None,
-            beat.substrate,
-        )
+        restage = self._step_key != beat.step.key
+        if self.depict != "rdkit" and not restage:
+            restage = not _same_graph(
+                self.molecule.term if self.molecule is not None else None,
+                beat.substrate,
+            )
         if not restage:
             return
         outgoing = self.stage
@@ -388,6 +446,9 @@ class PathwayPlayer:
 
     def _stage_step(self, step: Step) -> None:
         self.equation = self._make_equation(step)
+        if self.depict == "rdkit":
+            self._stage_rdkit_step(step)
+            return
         self.gallery, self.molecule, self._reactant_mobs, self._product_items = (
             self._make_gallery(step)
         )
@@ -407,6 +468,30 @@ class PathwayPlayer:
         for item in self._ionic_items:
             item.save_state()
             item.fade(1)
+        self._step_key = step.key
+
+    def _stage_rdkit_step(self, step: Step) -> None:
+        from chemanimate.drawing.rdkit_scheme import RdkitTransition
+
+        scheme = RdkitTransition(step)
+        max_width = 12.6 if self._graph is None else 6.6
+        if scheme.width > max_width:
+            scheme.scale_to_fit_width(max_width)
+        if scheme.height > 5.4:
+            scheme.scale_to_fit_height(5.4)
+        packed = VGroup(scheme, self.equation).arrange(DOWN, buff=0.32)
+        if packed.height > 7.2:
+            packed.scale_to_fit_height(7.2)
+        packed.move_to([0.0, 0.7, 0.0])
+        self.gallery = scheme
+        self.molecule = None
+        self._reactant_mobs = []
+        self._product_items = []
+        self._reactant_molecules = []
+        self._product_molecules = []
+        self._slot_product = None
+        self._ionic_items = []
+        self.stage = packed
         self._step_key = step.key
 
     def _host_of(self, molecule: Molecule) -> VGroup:

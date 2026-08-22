@@ -27,6 +27,14 @@ _LAZY = {
         "chemanimate.demos.cielo_fumarate",
         "CieloFumarateFromWater",
     ),
+    "CieloFumarateRdkit": (
+        "chemanimate.demos.cielo_fumarate",
+        "CieloFumarateRdkit",
+    ),
+    "MescalineFumarateCrystallize": (
+        "chemanimate.demos.cielo_fumarate",
+        "MescalineFumarateCrystallize",
+    ),
 }
 
 
@@ -42,6 +50,8 @@ def __getattr__(name: str):
 __all__ = [
     "CieloFromWater",
     "CieloFumarateFromWater",
+    "CieloFumarateRdkit",
+    "MescalineFumarateCrystallize",
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
     "MESCALINE_FUMARATE_FORMULA",

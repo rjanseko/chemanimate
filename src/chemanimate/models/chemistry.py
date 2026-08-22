@@ -88,6 +88,56 @@ def contact_approach(
     return vec / norm
 
 
+def receiver_oxygen_indices(atoms: list[Atom]) -> tuple[int, ...]:
+    """Carboxylate oxygens that accept an ionic contact (formal O⁻)."""
+    return tuple(
+        atom.index
+        for atom in atoms
+        if atom.symbol == "O" and atom.formal_charge < 0
+    )
+
+
+def pair_by_axis(
+    donors: list[np.ndarray],
+    receivers: list[np.ndarray],
+    *,
+    axis: int = 1,
+    receiver_axis: int | None = None,
+    reverse: bool = True,
+    receiver_reverse: bool | None = None,
+) -> tuple[int, ...]:
+    """Match each donor to a receiver by sorting along an axis.
+
+    Default: both along *y*, high to high, so stacked cations dock onto
+    stacked oxygens without crossing. For a horizontal fumarate, pass
+    ``receiver_axis=0`` and ``receiver_reverse=False`` so the upper cation
+    takes the left-hand O⁻.
+    """
+    if len(donors) != len(receivers):
+        raise ValueError(
+            f"Need equally many donors and receivers; got {len(donors)} and "
+            f"{len(receivers)}"
+        )
+    if not donors:
+        return ()
+    rec_axis = axis if receiver_axis is None else receiver_axis
+    rec_reverse = reverse if receiver_reverse is None else receiver_reverse
+    donor_order = sorted(
+        range(len(donors)),
+        key=lambda index: float(donors[index][axis]),
+        reverse=reverse,
+    )
+    receiver_order = sorted(
+        range(len(receivers)),
+        key=lambda index: float(receivers[index][rec_axis]),
+        reverse=rec_reverse,
+    )
+    assigned = [0] * len(donors)
+    for donor, receiver in zip(donor_order, receiver_order):
+        assigned[donor] = receiver
+    return tuple(assigned)
+
+
 def mol_from_smiles(smiles: str, *, add_hs: bool = False) -> Chem.Mol:
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
@@ -1891,6 +1941,8 @@ __all__ = [
     "center_and_scale",
     "contact_approach",
     "contact_support",
+    "pair_by_axis",
+    "receiver_oxygen_indices",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",
