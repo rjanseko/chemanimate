@@ -20,6 +20,7 @@ import numpy as np
 
 from chemanimate.models.chemistry import (
     BALANCE_TOL,
+    Step,
     Term,
     _term_totals,
     format_terms,
@@ -76,67 +77,52 @@ class ChemicalState:
 
 @dataclass(frozen=True)
 class StateTransition:
-    """Directed reaction or operation connecting two system states."""
+    """Directed hop between two system states, carrying a :class:`Step`."""
 
     key: str
     source: str
     target: str
-    reactants: tuple[Term, ...]
-    products: tuple[Term, ...]
-    reversible: bool = False
-    conditions: str | None = None
+    step: Step
 
     def __post_init__(self) -> None:
         if not self.key:
             raise ValueError("StateTransition key cannot be empty")
-        if not self.reactants or not self.products:
-            raise ValueError(f"Transition {self.key!r} needs reactants and products")
+
+    @property
+    def reactants(self) -> tuple[Term, ...]:
+        return self.step.reactants
+
+    @property
+    def products(self) -> tuple[Term, ...]:
+        return self.step.products
+
+    @property
+    def reversible(self) -> bool:
+        return self.step.reversible
+
+    @property
+    def conditions(self):
+        return self.step.conditions
 
     @property
     def arrow(self) -> str:
-        return "<=>" if self.reversible else "->"
+        return self.step.arrow
 
     @property
     def equation_arrow(self) -> str:
-        """mhchem arrow, with optional conditions in brackets."""
-        return f"{self.arrow}[{self.conditions}]" if self.conditions else self.arrow
+        return self.step.equation_arrow
 
     def equation_tex(self, *, include_phase: bool = False) -> str:
-        """Compact mhchem equation; phase tags default off (shown on state cards)."""
-        reactants = format_terms(self.reactants, include_phase=include_phase)
-        products = format_terms(self.products, include_phase=include_phase)
-        return formula_to_tex(f"{reactants} {self.equation_arrow} {products}")
+        return self.step.equation_tex(include_phase=include_phase)
 
     def atom_balance(self) -> dict[str, float]:
-        """Product minus reactant atom counts (all zero when balanced)."""
-        reactant_atoms, _ = _term_totals(self.reactants)
-        product_atoms, _ = _term_totals(self.products)
-        symbols = reactant_atoms.keys() | product_atoms.keys()
-        return {
-            symbol: delta
-            for symbol in symbols
-            if abs(
-                delta := product_atoms.get(symbol, 0.0)
-                - reactant_atoms.get(symbol, 0.0)
-            )
-            > BALANCE_TOL
-        }
+        return self.step.atom_balance()
 
     def charge_balance(self) -> float:
-        """Product minus reactant net charge (zero when balanced)."""
-        charge = _term_totals(self.products)[1] - _term_totals(self.reactants)[1]
-        return 0.0 if abs(charge) < BALANCE_TOL else charge
+        return self.step.charge_balance()
 
     def warnings(self) -> list[str]:
-        issues: list[str] = []
-        delta = self.atom_balance()
-        if delta:
-            detail = ", ".join(f"{s}{n:+g}" for s, n in sorted(delta.items()))
-            issues.append(f"{self.key}: atom imbalance ({detail})")
-        charge = self.charge_balance()
-        if charge:
-            issues.append(f"{self.key}: charge imbalance ({charge:+g})")
-        return issues
+        return self.step.warnings()
 
 
 @dataclass
@@ -480,6 +466,7 @@ def _install_drawing() -> None:
 
     from manim import (
         DOWN,
+        LEFT,
         MathTex,
         RoundedRectangle,
         ShowPassingFlash,

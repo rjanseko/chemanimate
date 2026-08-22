@@ -13,23 +13,25 @@ from chemanimate.models import (
     ChemicalState,
     ReactionNetwork,
     StateTransition,
+    Step,
     Term,
     compile_chemical_pathway,
-    reagent,
 )
 
 
 def _water():
-    return reagent("water", "O", tex="H2O", phase="l")
+    return Term("water", "O", tex="H2O", phase="l")
 
 
 def _hop(key: str, source: str, target: str, *, reversible: bool = False):
-    water = Term(_water())
-    return StateTransition(key, source, target, (water,), (water,), reversible=reversible)
+    water = _water()
+    return StateTransition(
+        key, source, target, Step(key, (water,), (water,), reversible=reversible)
+    )
 
 
 def _state(key: str, **kwargs):
-    return ChemicalState(key, key.replace("_", " "), (Term(_water()),), **kwargs)
+    return ChemicalState(key, key.replace("_", " "), (_water(),), **kwargs)
 
 
 @pytest.fixture(scope="module")
@@ -101,39 +103,36 @@ class TestReactionNetwork:
 
     def test_validate_reports_unbalanced_transition(self):
         water = _water()
-        hydrogen = reagent("hydrogen", "[H][H]", tex="H2", phase="g")
-        left = ChemicalState("left", "Water", (Term(water),))
-        right = ChemicalState("right", "Hydrogen", (Term(hydrogen),))
+        hydrogen = Term("hydrogen", "[H][H]", tex="H2", phase="g")
+        left = ChemicalState("left", "Water", (water,))
+        right = ChemicalState("right", "Hydrogen", (hydrogen,))
         transition = StateTransition(
             "unbalanced",
             "left",
             "right",
-            (Term(water),),
-            (Term(hydrogen),),
+            Step("unbalanced", (water,), (hydrogen,)),
         )
         model = ReactionNetwork("Invalid", (left, right), (transition,))
 
         assert model.validate() == ["unbalanced: atom imbalance (O-1)"]
 
     def test_transition_reports_atom_and_charge_balance(self):
-        ammonium = reagent("ammonium", "[NH4+]", tex="NH4+")
-        hydroxide = reagent("hydroxide", "[OH-]", tex="OH-")
-        ammonia = reagent("ammonia", "N", tex="NH3")
+        ammonium = Term("ammonium", "[NH4+]", tex="NH4+")
+        hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
+        ammonia = Term("ammonia", "N", tex="NH3")
         water = _water()
 
         balanced = StateTransition(
             "deprotonate",
             "ammonium",
             "ammonia",
-            (Term(ammonium), Term(hydroxide)),
-            (Term(ammonia), Term(water)),
+            Step("deprotonate", (ammonium, hydroxide), (ammonia, water)),
         )
         unbalanced = StateTransition(
             "missing_water",
             "ammonium",
             "ammonia",
-            (Term(ammonium), Term(hydroxide)),
-            (Term(ammonia),),
+            Step("missing_water", (ammonium, hydroxide), (ammonia,)),
         )
 
         assert balanced.atom_balance() == {}
@@ -191,11 +190,13 @@ class TestCompileChemicalPathway:
         assert [state.key for state in pathway.states] == ["d"]
 
     def test_parallel_transitions_use_stable_declared_order(self):
-        water = Term(_water())
+        water = _water()
         left = ChemicalState("left", "Left", (water,))
         right = ChemicalState("right", "Right", (water,))
-        first = StateTransition("first", "left", "right", (water,), (water,))
-        second = StateTransition("second", "left", "right", (water,), (water,))
+        first = StateTransition("first", "left", "right", Step("first", (water,), (water,)))
+        second = StateTransition(
+            "second", "left", "right", Step("second", (water,), (water,))
+        )
         model = ReactionNetwork("Parallel", (left, right), (first, second))
 
         automatic = compile_chemical_pathway(model, source="left", target="right")

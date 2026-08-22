@@ -11,6 +11,7 @@ from rdkit import Chem
 from chemanimate.models.chemistry import (
     Atom,
     Bond,
+    Term,
     center_and_scale,
     ensure_2d_coords,
     ensure_3d_coords,
@@ -31,7 +32,8 @@ class Molecule(VGroup):
     Parameters
     ----------
     smiles:
-        Input SMILES string (ignored if ``mol`` is provided).
+        Input SMILES string, or a :class:`~chemanimate.models.chemistry.Term`
+        (uses ``structure_smiles``). Ignored if ``mol`` is provided.
     mol:
         Pre-built RDKit molecule.
     render_style:
@@ -51,7 +53,7 @@ class Molecule(VGroup):
 
     def __init__(
         self,
-        smiles: str | None = None,
+        smiles: str | Term | None = None,
         *,
         mol: Chem.Mol | None = None,
         render_style: str | MoleculeRenderStyle | None = None,
@@ -66,6 +68,9 @@ class Molecule(VGroup):
         super().__init__(**kwargs)
         if mol is None and smiles is None:
             raise ValueError("Provide either smiles= or mol=")
+        self.term: Term | None = smiles if isinstance(smiles, Term) else None
+        if isinstance(smiles, Term):
+            smiles = smiles.structure_smiles
         if mol is None:
             mol = mol_from_smiles(smiles, add_hs=add_hs)  # type: ignore[arg-type]
 
@@ -372,6 +377,7 @@ class Molecule(VGroup):
         """Render the exact same RDKit coordinates with another public style."""
 
         return type(self)(
+            smiles=self.term,
             mol=self._rdkit_mol,
             render_style=render_style,
             embed_dim=self.embed_dim,

@@ -55,7 +55,7 @@ balls = mol.with_style("ball-and-stick")
 src/chemanimate/
 ├── styles.py     Element palettes, render treatments, scene colors
 ├── models/
-│   ├── chemistry.py  Reagents, SMARTS, mhchem strings; equation drawing (lazy)
+│   ├── chemistry.py  Term, Step, SMARTS transforms, mhchem; equation drawing (lazy)
 │   ├── state.py      Reaction networks, pathways; network drawing (lazy)
 │   └── molecule.py   Molecule mobject (lazy)
 └── demos/        CieloFromWater — styles, network, water-to-crystals
@@ -63,7 +63,7 @@ src/chemanimate/
 
 | Package | Role |
 | --- | --- |
-| **`chemanimate.models`** | RDKit helpers, reagents, `ReactionNetwork`, `Molecule`, `ReactionNetworkMobject` |
+| **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork`, `Molecule`, `ReactionNetworkMobject` |
 | **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
 | **`chemanimate.demos`** | One Scene: styles, basing network, conceptual CIELO path |
 
@@ -78,25 +78,26 @@ and hops. `compile_chemical_pathway()` selects one route through that network.
 `ReactionNetworkMobject` draws it:
 
 ```
-reagent() / Term  →  ReactionNetwork  →  compile_chemical_pathway()  →  Scene
-                           ↓
-                  ReactionNetworkMobject
+Term / transform() → Step → ReactionNetwork → compile_chemical_pathway() → Scene
+                                    ↓
+                           ReactionNetworkMobject
 ```
 
 Transitions may be reversible, reciprocal, self-looping, or cyclic. A pathway
 is always linear: `state → transition → state → …`.
 
 ```python
-from chemanimate.models import Term, reagent, compile_chemical_pathway
+from chemanimate.models import Term, compile_chemical_pathway, transform
 from chemanimate.demos import mescaline_citrate_network
 
-oh = reagent("hydroxide", "[OH-]", tex="OH-", phase="aq")
-mes = reagent(
-    "mes",
-    "COc1cc(CCN)cc(OC)c1OC",
-    tex="Mes",
-    phase="aq",
-)
+oh = Term("hydroxide", "[OH-]", tex="OH-", phase="aq")
+ammonium = Term("ammonium", "[NH4+]", tex="NH4+")
+deprotonate = transform(
+    ammonium,
+    "[NX4+;H3:1]>>[NX3+0;H2:1]",
+    key="ammonia",
+    tex="NH3",
+).around(reagents=(oh,), coproducts=(Term("water", "O", tex="H2O", phase="l"),))
 
 network = mescaline_citrate_network()
 network.shortest_path("acidic", "oil")
@@ -107,9 +108,13 @@ network.validate()  # [] when transitions balance
 pathway = compile_chemical_pathway(network, source="acidic", target="oil")
 ```
 
-`Reagent` exposes canonical SMILES, formula, mass, and charge.
-`StateTransition` is the single operation model and checks atom and charge
-balance directly. Labels use `mhchem` (`\ce{...}`).
+A `Term` is one formula unit (SMILES, coefficient, phase, optional role).
+`transform()` runs reaction SMARTS and returns a `Step` with atom mapping plus
+charge, hydrogen, and bond changes. `Step.around()` adds stoichiometric
+reagents and coproducts. Physical hops (phase change, precipitation) are
+editorial `Step`s with a `kind`. `StateTransition` is a network edge that
+carries a `Step` and checks atom and charge balance. Labels use `mhchem`
+(`\ce{...}`).
 
 `compile_chemical_pathway()` accepts explicit `transition_ids` or a `source` /
 `target` pair. Reversible edges may be traversed backwards; irreversible ones
@@ -140,4 +145,4 @@ The lattice is packing stoichiometry, not a solved crystal.
 pytest
 ```
 
-Coverage is three files: public exports and mhchem (`test_api`), reagents/styles/Molecule (`test_models`), and reaction-network algorithms plus the demo integration check (`test_state`).
+Coverage is three files: public exports and mhchem (`test_api`), terms/steps/styles/Molecule (`test_models`), and reaction-network algorithms plus the demo integration check (`test_state`).

@@ -5,10 +5,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemanimate.models import Molecule, derive, reagent
+from chemanimate.models import Molecule, Term, transform
 from chemanimate.models.chemistry import (
     Atom,
     Bond,
+    BondChange,
+    Conditions,
+    ElectronPush,
     center_and_scale,
     ensure_2d_coords,
     extract_atoms,
@@ -41,8 +44,11 @@ def test_invalid_smiles_raises():
         mol_from_smiles("not-a-molecule")
 
 
-def test_reagent_reports_rdkit_facts_and_hydrate_composition():
-    salt = reagent(
+def test_term_counts_formula_units_including_hydrates():
+    water = Term("water", "O", tex="H2O", phase="l")
+    hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
+    lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
+    hydrate = Term(
         "calcium_chloride",
         "[Ca+2].[Cl-].[Cl-]",
         tex="CaCl2 * 2 H2O",
@@ -50,47 +56,97 @@ def test_reagent_reports_rdkit_facts_and_hydrate_composition():
         hydrate=2,
     )
 
-    assert salt.formula == "CaCl2H4O2"
-    assert salt.charge == 0
-    assert salt.component_formulas == ("Ca+2", "Cl-", "Cl-", "H2O")
-    assert salt.average_mass == pytest.approx(147.01, abs=0.05)
+    assert water.structure_smiles == "O"
+    assert hydroxide.charge == -1
+    assert lime.part_formulas == ("Ca+2", "HO-", "HO-")
+    assert hydrate.formula == "CaCl2H4O2"
+    assert hydrate.charge == 0
+    assert hydrate.part_formulas == ("Ca+2", "Cl-", "Cl-", "H2O")
+    assert hydrate.average_mass == pytest.approx(147.01, abs=0.05)
+    assert (hydroxide * 2).count == 2
+    assert hydroxide.as_role("reagent").role == "reagent"
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "message"),
+    ("args", "kwargs", "message"),
     [
-        ({"smiles": "not-smiles"}, "Invalid SMILES"),
-        ({"smiles": "O", "phase": "plasma"}, "Unknown phase"),
-        ({"smiles": "..."}, "needs at least one SMILES component"),
+        (("not-smiles",), {}, "Invalid SMILES"),
+        (("O",), {"phase": "plasma"}, "Unknown phase"),
+        (("...",), {}, "needs at least one SMILES part"),
     ],
 )
-def test_reagent_rejects_invalid_inputs(kwargs, message):
+def test_term_rejects_invalid_inputs(args, kwargs, message):
     with pytest.raises(ValueError, match=message):
-        reagent("bad", tex="X", **kwargs)
+        Term("bad", *args, tex="X", **kwargs)
 
 
-def test_derive_runs_smarts():
-    ammonia = reagent("ammonia", "N", tex="NH3")
-    ammonium = derive(
-        ammonia,
-        "[N:1]>>[N+:1]",
-        key="ammonium",
-        tex="NH4+",
+def test_transform_records_atom_changes():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    step = transform(ammonia, "[N:1]>>[N+:1]", key="ammonium", tex="NH4+")
+
+    assert step.kind == "elementary"
+    assert step.product.canonical_smiles == "[NH4+]"
+    assert step.product.formula == "H4N+"
+    assert step.reactants[0].role == "substrate"
+    assert len(step.atom_changes) == 1
+    change = step.atom_changes[0]
+    assert change.charge_from == 0 and change.charge_to == 1
+    assert change.hydrogens_from == 3 and change.hydrogens_to == 4
+    assert step.bond_changes == ()
+    assert step.mapping[0].map_number == 1
+
+
+def test_transform_records_bond_order_changes():
+    step = transform(
+        Term("ethene", "C=C", tex="C2H4"),
+        "[C:1]=[C:2]>>[C:1]-[C:2]",
+        key="reduce",
+        tex="C2H6",
+    )
+    assert step.bond_changes == (
+        BondChange(action="change", begin=0, end=1, order_from=2.0, order_to=1.0),
     )
 
-    assert ammonium.canonical_smiles == "[NH4+]"
-    assert ammonium.formula == "H4N+"
 
-
-def test_derive_rejects_a_non_matching_transform():
-    water = reagent("water", "O", tex="H2O", phase="l")
+def test_transform_rejects_a_non_matching_smarts():
+    water = Term("water", "O", tex="H2O", phase="l")
     with pytest.raises(ValueError, match="does not apply"):
-        derive(
+        transform(
             water,
             "[N:1]>>[N+:1]",
             key="impossible",
             tex="X",
         )
+
+
+def test_step_around_adds_reagents_and_conditions():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    hydronium = Term("hydronium", "[OH3+]", tex="H3O+")
+    water = Term("water", "O", tex="H2O", phase="l")
+    step = transform(ammonia, "[N:1]>>[N+:1]", key="ammonium", tex="NH4+")
+    net = step.around(
+        reagents=(hydronium.as_role("reagent"),),
+        coproducts=(water,),
+        conditions=Conditions(note="H3O+"),
+    )
+
+    assert net.equation_arrow == "->[H3O+]"
+    assert [term.key for term in net.reactants] == ["ammonia", "hydronium"]
+    assert [term.key for term in net.products] == ["ammonium", "water"]
+    assert net.atom_changes == step.atom_changes
+
+
+def test_electron_push_is_stored_on_a_step():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    push = ElectronPush(source=(0,), target=(0,), electrons=2)
+    step = transform(
+        ammonia,
+        "[N:1]>>[N+:1]",
+        key="ammonium",
+        tex="NH4+",
+        pushes=(push,),
+    )
+    assert step.pushes == (push,)
 
 
 def test_center_and_scale_spans_target():
@@ -104,6 +160,15 @@ def test_molecule_builds():
     m = Molecule("c1ccccc1")  # benzene
     assert len(m._atom_records) == 6
     assert len(m._bond_records) == 6
+    assert m.term is None
+
+
+def test_drawing_molecule_accepts_a_term():
+    water = Term("water", "O", tex="H2O", phase="l")
+    drawn = Molecule(water)
+    assert drawn.term is water
+    assert len(drawn._atom_records) == 1
+    assert drawn.with_style("presentation").term is water
 
 
 def test_atoms_by_symbol_and_caption():
@@ -146,14 +211,14 @@ def test_with_style_preserves_geometry():
 
 
 def test_formula_to_tex_wraps_mhchem_source():
-    from chemanimate.models import formula_to_tex, format_terms, reagent, Term
+    from chemanimate.models import formula_to_tex, format_terms, Term
 
     assert formula_to_tex("H2O") == r"\ce{H2O}"
     assert formula_to_tex("NH4+") == r"\ce{NH4+}"
     assert formula_to_tex("(MesH)H2Cit * 1.5 H2O") == (
         r"\ce{(MesH)H2Cit * 1.5 H2O}"
     )
-    water = Term(reagent("water", "O", tex="H2O", phase="l"), count=2)
+    water = Term("water", "O", tex="H2O", phase="l", count=2)
     assert water.as_tex() == "2 H2O (l)"
     assert water.as_tex(include_phase=False) == "2 H2O"
     assert format_terms((water,)) == "2 H2O (l)"

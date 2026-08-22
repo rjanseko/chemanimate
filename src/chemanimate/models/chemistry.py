@@ -1,15 +1,14 @@
-"""Chemistry records, reagents, SMARTS derivation, and mhchem notation.
+"""Chemistry records, reaction steps, SMARTS transforms, and mhchem notation.
 
-Atom/Bond helpers feed :class:`~chemanimate.models.molecule.Molecule`.
-:class:`Reagent` is a multiset of RDKit components, so ions, salts and
-fractional hydrates (``1.5 H2O``) all describe one bench-level species.
-Reaction networks consume these models. mhchem string helpers are headless;
-:class:`ChemicalEquation` and :func:`chemistry_label` load Manim on first use.
+Atom/Bond helpers feed the drawable :class:`~chemanimate.models.molecule.Molecule`.
+A :class:`Term` is one formula unit in a mixture or equation. A :class:`Step`
+is what happens: mapped atoms, bond and atom changes, optional electron flow.
+mhchem string helpers are headless; equation drawing loads Manim on first use.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass, replace
 from functools import lru_cache
 
 import numpy as np
@@ -17,6 +16,16 @@ from rdkit import Chem
 from rdkit.Chem import AllChem, Descriptors, rdChemReactions, rdMolDescriptors
 
 PHASES = ("s", "l", "g", "aq")
+ROLES = (
+    "substrate",
+    "reagent",
+    "catalyst",
+    "solvent",
+    "leaving_group",
+    "spectator",
+)
+STEP_KINDS = ("elementary", "net", "phase", "association", "dissolution")
+BOND_ACTIONS = ("form", "break", "change")
 BALANCE_TOL = 1e-6
 
 
@@ -111,8 +120,8 @@ def center_and_scale(
 
 
 @dataclass(frozen=True)
-class MolFacts:
-    """Cached RDKit facts for one component SMILES."""
+class StructureFacts:
+    """Cached RDKit facts for one SMILES graph."""
 
     canonical: str
     formula: str
@@ -122,7 +131,7 @@ class MolFacts:
 
 
 @lru_cache(maxsize=None)
-def mol_facts(smiles: str) -> MolFacts:
+def structure_facts(smiles: str) -> StructureFacts:
     mol = mol_from_smiles(smiles)
     counts: dict[str, int] = {}
     for atom in mol.GetAtoms():
@@ -130,7 +139,7 @@ def mol_facts(smiles: str) -> MolFacts:
         hydrogens = atom.GetTotalNumHs()
         if hydrogens:
             counts["H"] = counts.get("H", 0) + hydrogens
-    return MolFacts(
+    return StructureFacts(
         canonical=Chem.MolToSmiles(mol),
         formula=rdMolDescriptors.CalcMolFormula(mol),
         charge=int(Chem.GetFormalCharge(mol)),
@@ -166,108 +175,128 @@ def hill_formula(counts: dict[str, float], charge: float = 0.0) -> str:
     return body + tail
 
 
-@dataclass(frozen=True)
-class Component:
-    """One RDKit-parseable piece of a reagent, with a fractional count."""
-
-    smiles: str
-    count: float = 1.0
-
-    @property
-    def facts(self) -> MolFacts:
-        return mol_facts(self.smiles)
-
-
-@dataclass(frozen=True)
-class Reagent:
-    """A bench-level species: ion, molecule, salt, or hydrate."""
-
-    key: str
-    components: tuple[Component, ...]
-    tex: str
-    phase: str = "aq"
-    structure_smiles: str | None = None
-
-    @property
-    def atom_counts(self) -> dict[str, float]:
-        totals: dict[str, float] = {}
-        for component in self.components:
-            for symbol, n in component.facts.atoms:
-                totals[symbol] = totals.get(symbol, 0.0) + n * component.count
-        return totals
-
-    @property
-    def charge(self) -> float:
-        return sum(c.facts.charge * c.count for c in self.components)
-
-    @property
-    def average_mass(self) -> float:
-        return sum(c.facts.average_mass * c.count for c in self.components)
-
-    @property
-    def formula(self) -> str:
-        """Empirical formula over all components (fractional hydrates included)."""
-        return hill_formula(self.atom_counts, self.charge)
-
-    @property
-    def component_formulas(self) -> tuple[str, ...]:
-        return tuple(c.facts.formula for c in self.components)
-
-    @property
-    def canonical_smiles(self) -> str:
-        """Dot-joined canonical SMILES. Fractional components appear once."""
-        parts: list[str] = []
-        for component in self.components:
-            count = component.count
-            reps = int(count) if float(count).is_integer() else 1
-            parts.extend([component.facts.canonical] * max(reps, 1))
-        return ".".join(parts)
-
-
-def reagent(
-    key: str,
-    smiles: str,
-    *,
-    tex: str,
-    phase: str = "aq",
-    hydrate: float = 0.0,
-    structure: str | None = None,
-) -> Reagent:
-    """Build a :class:`Reagent` from dot-separated SMILES plus optional hydrate."""
+def _require_phase(phase: str) -> str:
     if phase not in PHASES:
         raise ValueError(f"Unknown phase {phase!r}; use one of {PHASES}")
-    components = [Component(part) for part in smiles.split(".") if part]
-    if not components:
-        raise ValueError(f"Reagent {key!r} needs at least one SMILES component")
-    for component in components:
-        component.facts
+    return phase
+
+
+def _require_role(role: str | None) -> str | None:
+    if role is not None and role not in ROLES:
+        raise ValueError(f"Unknown role {role!r}; use one of {ROLES}")
+    return role
+
+
+def _unit_parts(smiles: str, hydrate: float = 0.0) -> tuple[tuple[str, float], ...]:
+    parts = [(piece, 1.0) for piece in smiles.split(".") if piece]
     if hydrate:
-        components.append(Component("O", float(hydrate)))
-    return Reagent(
-        key=key,
-        components=tuple(components),
-        tex=tex,
-        phase=phase,
-        structure_smiles=structure or components[0].smiles,
-    )
+        parts.append(("O", float(hydrate)))
+    return tuple(parts)
+
+
+def _int_prop(atom: Chem.Atom, name: str) -> int | None:
+    if not atom.HasProp(name):
+        return None
+    return int(atom.GetIntProp(name))
 
 
 @dataclass(frozen=True)
 class Term:
-    """A reagent with stoichiometry, optional phase override and state marker."""
+    """A formula unit as it appears in a mixture or equation."""
 
-    reagent: Reagent
+    key: str
+    smiles: str
+    _: KW_ONLY
+    tex: str
     count: float = 1.0
-    phase: str | None = None
+    phase: str = "aq"
+    role: str | None = None
     marker: str | None = None
+    hydrate: float = 0.0
+    graph: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_phase(self.phase)
+        _require_role(self.role)
+        parts = _unit_parts(self.smiles, self.hydrate)
+        if not parts:
+            raise ValueError(f"Term {self.key!r} needs at least one SMILES part")
+        for smiles, _count in parts:
+            structure_facts(smiles)
+
+    def _parts(self) -> tuple[tuple[str, float], ...]:
+        return _unit_parts(self.smiles, self.hydrate)
+
+    def _totals(self) -> tuple[dict[str, float], float, float]:
+        atoms: dict[str, float] = {}
+        charge = 0.0
+        mass = 0.0
+        for smiles, count in self._parts():
+            facts = structure_facts(smiles)
+            for symbol, n in facts.atoms:
+                atoms[symbol] = atoms.get(symbol, 0.0) + n * count
+            charge += facts.charge * count
+            mass += facts.average_mass * count
+        return atoms, charge, mass
+
+    @property
+    def atom_counts(self) -> dict[str, float]:
+        return self._totals()[0]
+
+    @property
+    def charge(self) -> float:
+        return self._totals()[1]
+
+    @property
+    def average_mass(self) -> float:
+        return self._totals()[2]
+
+    @property
+    def formula(self) -> str:
+        return hill_formula(self.atom_counts, self.charge)
+
+    @property
+    def part_formulas(self) -> tuple[str, ...]:
+        return tuple(structure_facts(smiles).formula for smiles, _count in self._parts())
+
+    @property
+    def canonical_smiles(self) -> str:
+        pieces: list[str] = []
+        for smiles, count in self._parts():
+            reps = int(count) if float(count).is_integer() else 1
+            pieces.extend([structure_facts(smiles).canonical] * max(reps, 1))
+        return ".".join(pieces)
+
+    @property
+    def structure_smiles(self) -> str:
+        return self.graph or self._parts()[0][0]
+
+    def scaled(self, count: float | None = None) -> tuple[dict[str, float], float]:
+        """Atom counts and charge multiplied by a stoichiometric coefficient."""
+        n = self.count if count is None else count
+        atoms = {symbol: value * n for symbol, value in self.atom_counts.items()}
+        return atoms, self.charge * n
+
+    def as_role(self, role: str) -> Term:
+        return replace(self, role=_require_role(role))
+
+    def marked(self, marker: str) -> Term:
+        return replace(self, marker=marker)
+
+    def __mul__(self, count: float) -> Term:
+        if not isinstance(count, (int, float)):
+            return NotImplemented
+        return replace(self, count=float(count))
+
+    def __rmul__(self, count: float) -> Term:
+        return self.__mul__(count)
 
     def as_tex(self, *, include_phase: bool = True) -> str:
-        """mhchem fragment for this term (coefficient, formula, optional phase)."""
+        """mhchem fragment (coefficient, formula, optional phase)."""
         coefficient = "" if abs(self.count - 1.0) < BALANCE_TOL else f"{self.count:g}"
-        body = " ".join(part for part in (coefficient, self.reagent.tex) if part)
-        phase = (self.phase or self.reagent.phase) if include_phase else None
-        if phase:
-            body += f" ({phase})"
+        body = " ".join(part for part in (coefficient, self.tex) if part)
+        if include_phase and self.phase:
+            body += f" ({self.phase})"
         if self.marker:
             body += f" {self.marker}"
         return body
@@ -283,60 +312,317 @@ def formula_to_tex(formula: str) -> str:
     return rf"\ce{{{formula}}}"
 
 
-@lru_cache(maxsize=None)
-def _apply_smarts(smarts: str, smiles: str) -> tuple[str, ...]:
-    """Run a one-reactant reaction SMARTS; return unique canonical products."""
-    rxn = rdChemReactions.ReactionFromSmarts(smarts)
-    if rxn is None:
-        raise ValueError(f"Invalid reaction SMARTS: {smarts!r}")
-    mol = mol_from_smiles(smiles)
-    products: set[str] = set()
-    for group in rxn.RunReactants((mol,)):
-        for product in group:
-            try:
-                Chem.SanitizeMol(product)
-            except (Chem.AtomValenceException, Chem.KekulizeException, ValueError):
-                continue
-            products.add(Chem.MolToSmiles(product))
-    return tuple(sorted(products))
-
-
-def _substrate_smiles(reagent: Reagent) -> str:
-    return reagent.structure_smiles or reagent.components[0].smiles
-
-
 def _term_totals(terms: tuple[Term, ...]) -> tuple[dict[str, float], float]:
     """Aggregate atom counts and charge for stoichiometric terms."""
     atoms: dict[str, float] = {}
     charge = 0.0
     for term in terms:
-        for symbol, count in term.reagent.atom_counts.items():
-            atoms[symbol] = atoms.get(symbol, 0.0) + count * term.count
-        charge += term.reagent.charge * term.count
+        part_atoms, part_charge = term.scaled()
+        for symbol, n in part_atoms.items():
+            atoms[symbol] = atoms.get(symbol, 0.0) + n
+        charge += part_charge
     return atoms, charge
 
 
-def derive(
-    source: Reagent,
+@dataclass(frozen=True)
+class AtomMap:
+    """One atom traced from a reactant graph into a product graph."""
+
+    reactant_index: int
+    product_index: int
+    symbol: str
+    map_number: int | None = None
+
+
+@dataclass(frozen=True)
+class AtomChange:
+    """Charge or hydrogen-count change on a mapped atom."""
+
+    atom: int
+    charge_from: int
+    charge_to: int
+    hydrogens_from: int
+    hydrogens_to: int
+    map_number: int | None = None
+
+
+@dataclass(frozen=True)
+class BondChange:
+    """A bond that forms, breaks, or changes order. Atom indices are reactant indices."""
+
+    action: str
+    begin: int
+    end: int
+    order_from: float
+    order_to: float
+
+    def __post_init__(self) -> None:
+        if self.action not in BOND_ACTIONS:
+            raise ValueError(f"Unknown bond action {self.action!r}; use one of {BOND_ACTIONS}")
+
+
+@dataclass(frozen=True)
+class ElectronPush:
+    """Curved-arrow electron flow. A 1-tuple is an atom; a 2-tuple is a bond."""
+
+    source: tuple[int, ...]
+    target: tuple[int, ...]
+    electrons: int = 2
+
+    def __post_init__(self) -> None:
+        if not self.source or not self.target:
+            raise ValueError("ElectronPush needs a source and a target")
+        if self.electrons not in (1, 2):
+            raise ValueError("ElectronPush.electrons must be 1 or 2")
+
+
+@dataclass(frozen=True)
+class Conditions:
+    """Structured reaction conditions. ``note`` is the mhchem arrow caption."""
+
+    note: str | None = None
+    solvent: str | None = None
+    temperature: str | None = None
+    catalyst: str | None = None
+    light: bool = False
+
+
+@dataclass(frozen=True)
+class Step:
+    """A transformation: reactants to products, with optional mapping and changes."""
+
+    key: str
+    reactants: tuple[Term, ...]
+    products: tuple[Term, ...]
+    kind: str = "net"
+    reversible: bool = False
+    smarts: str | None = None
+    mapping: tuple[AtomMap, ...] = ()
+    atom_changes: tuple[AtomChange, ...] = ()
+    bond_changes: tuple[BondChange, ...] = ()
+    pushes: tuple[ElectronPush, ...] = ()
+    conditions: Conditions | None = None
+
+    def __post_init__(self) -> None:
+        if not self.key:
+            raise ValueError("Step key cannot be empty")
+        if not self.reactants or not self.products:
+            raise ValueError(f"Step {self.key!r} needs reactants and products")
+        if self.kind not in STEP_KINDS:
+            raise ValueError(f"Unknown step kind {self.kind!r}; use one of {STEP_KINDS}")
+
+    @property
+    def product(self) -> Term:
+        return self.products[0]
+
+    @property
+    def arrow(self) -> str:
+        return "<=>" if self.reversible else "->"
+
+    @property
+    def equation_arrow(self) -> str:
+        note = self.conditions.note if self.conditions else None
+        return f"{self.arrow}[{note}]" if note else self.arrow
+
+    def equation_tex(self, *, include_phase: bool = False) -> str:
+        reactants = format_terms(self.reactants, include_phase=include_phase)
+        products = format_terms(self.products, include_phase=include_phase)
+        return formula_to_tex(f"{reactants} {self.equation_arrow} {products}")
+
+    def atom_balance(self) -> dict[str, float]:
+        """Product minus reactant atom counts (all zero when balanced)."""
+        reactant_atoms, _ = _term_totals(self.reactants)
+        product_atoms, _ = _term_totals(self.products)
+        symbols = reactant_atoms.keys() | product_atoms.keys()
+        return {
+            symbol: delta
+            for symbol in symbols
+            if abs(
+                delta := product_atoms.get(symbol, 0.0)
+                - reactant_atoms.get(symbol, 0.0)
+            )
+            > BALANCE_TOL
+        }
+
+    def charge_balance(self) -> float:
+        """Product minus reactant net charge (zero when balanced)."""
+        charge = _term_totals(self.products)[1] - _term_totals(self.reactants)[1]
+        return 0.0 if abs(charge) < BALANCE_TOL else charge
+
+    def warnings(self) -> list[str]:
+        issues: list[str] = []
+        delta = self.atom_balance()
+        if delta:
+            detail = ", ".join(f"{s}{n:+g}" for s, n in sorted(delta.items()))
+            issues.append(f"{self.key}: atom imbalance ({detail})")
+        charge = self.charge_balance()
+        if charge:
+            issues.append(f"{self.key}: charge imbalance ({charge:+g})")
+        return issues
+
+    def around(
+        self,
+        *,
+        key: str | None = None,
+        reagents: tuple[Term, ...] = (),
+        coproducts: tuple[Term, ...] = (),
+        reversible: bool | None = None,
+        conditions: Conditions | None = None,
+    ) -> Step:
+        """Expand a unimolecular transform with stoichiometric reagents and coproducts."""
+        return replace(
+            self,
+            key=key or self.key,
+            reactants=(self.reactants[0], *reagents),
+            products=(self.products[0], *coproducts),
+            reversible=self.reversible if reversible is None else reversible,
+            conditions=self.conditions if conditions is None else conditions,
+        )
+
+
+def _run_unimolecular(smarts: str, smiles: str) -> dict[str, tuple[Chem.Mol, Chem.Mol]]:
+    """Run one-reactant SMARTS; map canonical product SMILES to (reactant, product) mols."""
+    rxn = rdChemReactions.ReactionFromSmarts(smarts)
+    if rxn is None:
+        raise ValueError(f"Invalid reaction SMARTS: {smarts!r}")
+    reactant = mol_from_smiles(smiles)
+    unique: dict[str, tuple[Chem.Mol, Chem.Mol]] = {}
+    for group in rxn.RunReactants((reactant,)):
+        if len(group) != 1:
+            raise ValueError(
+                f"SMARTS {smarts!r} produced {len(group)} fragments; expected one"
+            )
+        product = Chem.Mol(group[0])
+        try:
+            Chem.SanitizeMol(product)
+        except (Chem.AtomValenceException, Chem.KekulizeException, ValueError):
+            continue
+        unique.setdefault(Chem.MolToSmiles(product), (reactant, product))
+    return unique
+
+
+def _infer_changes(
+    reactant: Chem.Mol, product: Chem.Mol
+) -> tuple[tuple[AtomMap, ...], tuple[AtomChange, ...], tuple[BondChange, ...]]:
+    mapping: list[AtomMap] = []
+    product_of: dict[int, Chem.Atom] = {}
+    for atom in product.GetAtoms():
+        reactant_index = _int_prop(atom, "react_atom_idx")
+        if reactant_index is None:
+            continue
+        product_of[reactant_index] = atom
+        mapping.append(
+            AtomMap(
+                reactant_index=reactant_index,
+                product_index=atom.GetIdx(),
+                symbol=atom.GetSymbol(),
+                map_number=_int_prop(atom, "old_mapno"),
+            )
+        )
+
+    atom_changes: list[AtomChange] = []
+    for reactant_index, product_atom in product_of.items():
+        reactant_atom = reactant.GetAtomWithIdx(reactant_index)
+        charge_from = int(reactant_atom.GetFormalCharge())
+        charge_to = int(product_atom.GetFormalCharge())
+        hydrogens_from = int(reactant_atom.GetTotalNumHs())
+        hydrogens_to = int(product_atom.GetTotalNumHs())
+        if charge_from == charge_to and hydrogens_from == hydrogens_to:
+            continue
+        atom_changes.append(
+            AtomChange(
+                atom=reactant_index,
+                charge_from=charge_from,
+                charge_to=charge_to,
+                hydrogens_from=hydrogens_from,
+                hydrogens_to=hydrogens_to,
+                map_number=_int_prop(product_atom, "old_mapno"),
+            )
+        )
+
+    before: dict[tuple[int, int], float] = {}
+    for bond in reactant.GetBonds():
+        pair = tuple(sorted((bond.GetBeginAtomIdx(), bond.GetEndAtomIdx())))
+        before[pair] = float(bond.GetBondTypeAsDouble())
+    after: dict[tuple[int, int], float] = {}
+    for bond in product.GetBonds():
+        begin = _int_prop(bond.GetBeginAtom(), "react_atom_idx")
+        end = _int_prop(bond.GetEndAtom(), "react_atom_idx")
+        if begin is None or end is None:
+            continue
+        after[tuple(sorted((begin, end)))] = float(bond.GetBondTypeAsDouble())
+
+    bond_changes: list[BondChange] = []
+    for pair in before.keys() | after.keys():
+        order_from = before.get(pair)
+        order_to = after.get(pair)
+        if order_from is None:
+            action, order_from, order_to = "form", 0.0, order_to or 0.0
+        elif order_to is None:
+            action, order_to = "break", 0.0
+        elif abs(order_from - order_to) > BALANCE_TOL:
+            action = "change"
+        else:
+            continue
+        bond_changes.append(
+            BondChange(
+                action=action,
+                begin=pair[0],
+                end=pair[1],
+                order_from=order_from,
+                order_to=order_to,
+            )
+        )
+
+    mapping.sort(key=lambda item: item.reactant_index)
+    atom_changes.sort(key=lambda item: item.atom)
+    bond_changes.sort(key=lambda item: (item.begin, item.end, item.action))
+    return tuple(mapping), tuple(atom_changes), tuple(bond_changes)
+
+
+def transform(
+    substrate: Term,
     smarts: str,
     *,
     key: str,
+    product_key: str | None = None,
     tex: str,
     phase: str | None = None,
-) -> Reagent:
-    """Build a product reagent by running ``smarts`` on ``source``."""
-    products = _apply_smarts(smarts, _substrate_smiles(source))
+    reagents: tuple[Term, ...] = (),
+    coproducts: tuple[Term, ...] = (),
+    reversible: bool = False,
+    conditions: Conditions | None = None,
+    pushes: tuple[ElectronPush, ...] = (),
+) -> Step:
+    """Run ``smarts`` on ``substrate`` and record mapping plus atom/bond changes."""
+    products = _run_unimolecular(smarts, substrate.structure_smiles)
     if not products:
-        raise ValueError(f"SMARTS {smarts!r} does not apply to {source.key!r}")
+        raise ValueError(f"SMARTS {smarts!r} does not apply to {substrate.key!r}")
     if len(products) > 1:
         raise ValueError(
-            f"SMARTS {smarts!r} on {source.key!r} is ambiguous: {products}"
+            f"SMARTS {smarts!r} on {substrate.key!r} is ambiguous: {tuple(products)}"
         )
-    return reagent(
-        key=key,
-        smiles=products[0],
+    canonical, (reactant_mol, product_mol) = next(iter(products.items()))
+    mapping, atom_changes, bond_changes = _infer_changes(reactant_mol, product_mol)
+    product = Term(
+        key=product_key or key,
+        smiles=canonical,
         tex=tex,
-        phase=phase or source.phase,
+        phase=phase or substrate.phase,
+    )
+    reactant = substrate if substrate.role else replace(substrate, role="substrate")
+    return Step(
+        key=key,
+        reactants=(reactant, *reagents),
+        products=(product, *coproducts),
+        kind="elementary",
+        reversible=reversible,
+        smarts=smarts,
+        mapping=mapping,
+        atom_changes=atom_changes,
+        bond_changes=bond_changes,
+        pushes=pushes,
+        conditions=conditions,
     )
 
 
@@ -479,14 +765,18 @@ def __dir__():
 
 __all__ = [
     "Atom",
+    "AtomChange",
+    "AtomMap",
     "Bond",
+    "BondChange",
     "ChemicalEquation",
-    "Reagent",
+    "Conditions",
+    "ElectronPush",
+    "Step",
     "Term",
     "center_and_scale",
     "chem_tex_template",
     "chemistry_label",
-    "derive",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",
@@ -494,5 +784,5 @@ __all__ = [
     "format_terms",
     "formula_to_tex",
     "mol_from_smiles",
-    "reagent",
+    "transform",
 ]

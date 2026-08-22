@@ -21,8 +21,8 @@ def test_headless_api_imports_with_manim_blocked():
         "from chemanimate.styles import "
         "list_molecule_render_styles, resolve_molecule_render_style, "
         "PRESENTATION_PALETTE, PRESENTATION_HEX, CPK_HEX; "
-        "from chemanimate.models import Term, reagent, ReactionNetwork, "
-        "compile_chemical_pathway, formula_to_tex, circular_layout; "
+        "from chemanimate.models import Term, Step, transform, Conditions, "
+        "ReactionNetwork, compile_chemical_pathway, formula_to_tex, circular_layout; "
         "from chemanimate.models.chemistry import Atom, Bond, mol_from_smiles; "
         "from chemanimate import ReactionNetwork as RootNetwork, formula_to_tex as RootTex; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
@@ -34,7 +34,14 @@ def test_headless_api_imports_with_manim_blocked():
         "assert RootTex is formula_to_tex; "
         "assert tuple(circular_layout(('a',))) == ('a',); "
         "assert RootNetwork is ReactionNetwork; "
-        "assert callable(compile_chemical_pathway) and callable(reagent)"
+        "assert callable(compile_chemical_pathway) and callable(transform); "
+        "water = Term('water', 'O', tex='H2O', phase='l'); "
+        "assert water.formula == 'H2O'; "
+        "lime = Term('lime', '[Ca+2].[OH-].[OH-]', tex='Ca(OH)2', phase='s'); "
+        "assert lime.charge == 0; "
+        "step = transform(Term('ammonia', 'N', tex='NH3'), '[N:1]>>[N+:1]', key='ammonium', tex='NH4+'); "
+        "assert isinstance(step, Step) and step.atom_changes; "
+        "assert Conditions(note='OH-').note == 'OH-'"
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(

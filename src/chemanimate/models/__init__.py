@@ -1,6 +1,6 @@
-"""Chemistry models: records, reagents, reaction networks, and drawing types.
+"""Chemistry models: records, reaction steps, networks, and drawing types.
 
-Manim-free records, reagents, and reaction networks import immediately.
+Manim-free records, steps, and reaction networks import immediately.
 Drawing types (``Molecule``, ``ChemicalEquation``, ``ReactionNetworkMobject``)
 load lazily so chemistry-only code can run when Manim is unavailable.
 """
@@ -9,11 +9,15 @@ from importlib import import_module
 
 from chemanimate.models.chemistry import (
     Atom,
+    AtomChange,
+    AtomMap,
     Bond,
-    Reagent,
+    BondChange,
+    Conditions,
+    ElectronPush,
+    Step,
     Term,
     center_and_scale,
-    derive,
     ensure_2d_coords,
     ensure_3d_coords,
     extract_atoms,
@@ -21,7 +25,7 @@ from chemanimate.models.chemistry import (
     format_terms,
     formula_to_tex,
     mol_from_smiles,
-    reagent,
+    transform,
 )
 from chemanimate.models.state import (
     ChemicalPathway,
@@ -55,22 +59,26 @@ def __getattr__(name: str):
 
 __all__ = [
     "Atom",
+    "AtomChange",
+    "AtomMap",
     "Bond",
+    "BondChange",
     "ChemicalEquation",
     "ChemicalPathway",
     "ChemicalState",
+    "Conditions",
+    "ElectronPush",
     "Molecule",
     "ReactionNetwork",
     "ReactionNetworkMobject",
-    "Reagent",
     "StateTransition",
+    "Step",
     "Term",
     "center_and_scale",
     "chem_tex_template",
     "chemistry_label",
     "circular_layout",
     "compile_chemical_pathway",
-    "derive",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",
@@ -78,5 +86,5 @@ __all__ = [
     "format_terms",
     "formula_to_tex",
     "mol_from_smiles",
-    "reagent",
+    "transform",
 ]
