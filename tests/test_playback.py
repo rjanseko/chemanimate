@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from manim import FadeIn, Indicate, ReplacementTransform, ShowPassingFlash
+from manim import FadeIn, Indicate, ReplacementTransform, Restore, ShowPassingFlash
 
 from chemanimate.drawing import ChemicalEquation, Molecule, PathwayOverlay, PathwayPlayer
 from chemanimate.drawing.playback import (
@@ -264,11 +264,16 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     assert FadeIn in kinds[0]
     assert ShowPassingFlash in kinds[2]
     assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert Restore in kinds[3]
     assert player.molecule is not None
     assert player.molecule.term is not None
     assert player.molecule.term.key == "ammonia"
     assert player.stage is not None
     assert player.molecule in player.stage.get_family()
+    assert player._slot_product is not None
+    assert player._slot_product.term is not None
+    assert player._slot_product.term.key == "ammonium"
+    assert player._slot_product in player.stage.get_family()
     assert player.gallery is not None
     assert any(
         isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonia"
@@ -338,6 +343,9 @@ def test_show_graph_false_skips_network_flashes():
     assert ShowPassingFlash not in {kind for group in kinds for kind in group}
     assert player._graph is None
     assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert Restore in kinds[-1]
+    assert player._slot_product is not None
+    assert player._slot_product.term.key == "ammonium"
     assert player.molecule in player.stage.get_family()
     assert player.molecule.term.key == "ammonia"
 
@@ -372,6 +380,7 @@ def test_phase_hop_play_fades_products_without_morphing():
     assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
     assert ReplacementTransform not in {kind for group in kinds for kind in group}
     assert player.molecule.term.key == "water"
+    assert player._slot_product is None
     assert player.molecule in player.gallery.get_family()
     assert any(
         isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "steam"
@@ -396,6 +405,7 @@ def test_gallery_draws_every_equation_term():
     ]
     assert drawn == ["lime", "calcium", "hydroxide"]
     assert player.molecule.term.key == "lime"
+    assert player._slot_product is None
     assert player._product_items
     lime = next(
         mob
@@ -416,7 +426,9 @@ def test_gallery_draws_every_equation_term():
         for mob in player.gallery.get_family()
         if isinstance(mob, Molecule) and mob.term is not None
     ]
-    assert drawn == ["mescalinium", "hydroxide", "mescaline", "water"]
+    assert drawn == ["mescalinium", "mescaline", "hydroxide", "mescaline", "water"]
+    assert player._slot_product is not None
+    assert player._slot_product.term.key == "mescaline"
     water = next(
         mob
         for mob in player.gallery.get_family()

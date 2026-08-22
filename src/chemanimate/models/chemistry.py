@@ -65,16 +65,46 @@ def _with_explicit_hs(mol: Chem.Mol, add_hs: bool | None) -> Chem.Mol:
     return mol
 
 
+def _fragment_span(mol: Chem.Mol) -> float:
+    conf = mol.GetConformer()
+    xs = [conf.GetAtomPosition(i).x for i in range(mol.GetNumAtoms())]
+    ys = [conf.GetAtomPosition(i).y for i in range(mol.GetNumAtoms())]
+    if not xs:
+        return 0.0
+    return max(max(xs) - min(xs), max(ys) - min(ys))
+
+
+def _scale_fragment(mol: Chem.Mol, factor: float) -> None:
+    if abs(factor - 1.0) < 1e-9:
+        return
+    conf = mol.GetConformer()
+    count = mol.GetNumAtoms()
+    cx = sum(conf.GetAtomPosition(i).x for i in range(count)) / count
+    cy = sum(conf.GetAtomPosition(i).y for i in range(count)) / count
+    for index in range(count):
+        pos = conf.GetAtomPosition(index)
+        conf.SetAtomPosition(
+            index,
+            (cx + (pos.x - cx) * factor, cy + (pos.y - cy) * factor, pos.z),
+        )
+
+
 def _place_fragments(mols: list[Chem.Mol], *, gap: float = 2.8) -> Chem.Mol:
     """Give each fragment its own 2D layout and sit them in a row.
 
     Combined salts otherwise share one RDKit canvas and pile on top of each
     other (mescalinium + citrate + water as one overlapping scribble).
+    Each connected piece is scaled to the largest fragment so hydrate water
+    stays readable next to an organic.
     """
-    laid: list[Chem.Mol] = []
+    laid = [ensure_2d_coords(mol) for mol in mols]
+    spans = [_fragment_span(piece) for piece in laid]
+    target = max(spans) if spans else 0.0
+    for piece, span in zip(laid, spans):
+        if span > 1e-6 and target > 1e-6:
+            _scale_fragment(piece, target / span)
     cursor = 0.0
-    for mol in mols:
-        piece = ensure_2d_coords(mol)
+    for piece in laid:
         conf = piece.GetConformer()
         xs = [conf.GetAtomPosition(i).x for i in range(piece.GetNumAtoms())]
         ys = [conf.GetAtomPosition(i).y for i in range(piece.GetNumAtoms())]
@@ -87,7 +117,6 @@ def _place_fragments(mols: list[Chem.Mol], *, gap: float = 2.8) -> Chem.Mol:
                 index, (pos.x - min_x + cursor, pos.y - mid_y, pos.z)
             )
         cursor += (max_x - min_x) + gap
-        laid.append(piece)
     combined = laid[0]
     for extra in laid[1:]:
         combined = Chem.CombineMols(combined, extra)

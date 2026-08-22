@@ -14,7 +14,12 @@ from manim import DOWN, FadeIn, FadeOut, Indicate, LEFT, Restore, RIGHT, Text, U
 from chemanimate.drawing.equation import ChemicalEquation
 from chemanimate.drawing.molecule import Molecule
 from chemanimate.drawing.network import ReactionNetworkMobject
-from chemanimate.drawing.step import mapped_morph, step_animations
+from chemanimate.drawing.step import (
+    _fade_child,
+    align_mapped,
+    mapped_morph,
+    step_animations,
+)
 from chemanimate.models.chemistry import Step, Term
 from chemanimate.models.state import (
     ChemicalPathway,
@@ -164,7 +169,8 @@ class PathwayPlayer:
     walk. When an equation is staged, every reactant and product is also
     drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Chemistry
     lives in one ``stage`` group; hops fade that group, never its children.
-    Mapped hops pulse the substrate in place; phase hops only fade products.
+    Mapped hops Restore a product already parented in the substrate slot;
+    phase hops only fade the right-hand products.
     """
 
     def __init__(
@@ -201,6 +207,7 @@ class PathwayPlayer:
         self._reactant_mobs: list = []
         self._reactant_molecules: list = []
         self.stage: VGroup | None = None
+        self._slot_product: Molecule | None = None
         self._step_key: str | None = None
         self._molecule_center = (
             np.array(molecule_center, dtype=float)
@@ -279,9 +286,15 @@ class PathwayPlayer:
                     *reactant_clock,
                 ]
             scene.play(*reactant_clock, run_time=run_time)
-            scene.play(
+            products = [
                 *self.equation.pulse(*self.equation.product_keys),
                 *[Restore(item) for item in self._product_items],
+            ]
+            if self._slot_product is not None:
+                products.append(Restore(self._slot_product))
+                products.append(_fade_child(self.molecule))
+            scene.play(
+                *products,
                 *hooks.products(self, beat),
                 run_time=run_time,
             )
@@ -342,10 +355,36 @@ class PathwayPlayer:
             packed.scale_to_fit_height(6.4)
         packed.move_to([0.0, 0.7, 0.0])
         self.stage = packed
+        self._install_slot_product(step)
         for item in self._product_items:
             item.save_state()
             item.fade(1)
+        if self._slot_product is not None:
+            self._slot_product.save_state()
+            self._slot_product.fade(1)
         self._step_key = step.key
+
+    def _host_of(self, molecule: Molecule) -> VGroup:
+        if self.gallery is None:
+            raise RuntimeError("PathwayPlayer gallery is missing")
+        for group in self.gallery.get_family():
+            children = getattr(group, "submobjects", None)
+            if children and molecule in children:
+                return group
+        raise RuntimeError("substrate is not in the gallery")
+
+    def _install_slot_product(self, step: Step) -> None:
+        """Parent the mapped product in the substrate slot before any ``play()``."""
+        self._slot_product = None
+        if not step.mapping or self.molecule is None:
+            return
+        overlay = self._make_species_molecule(step.product)
+        source = self.molecule
+        if overlay.width > 1e-6 and source.width > 1e-6:
+            overlay.scale(source.width / overlay.width)
+        align_mapped(overlay, source, step.mapping)
+        self._host_of(source).add(overlay)
+        self._slot_product = overlay
 
     def _make_equation(self, step: Step) -> ChemicalEquation:
         equation = ChemicalEquation.from_step(

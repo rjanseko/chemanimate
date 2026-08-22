@@ -287,6 +287,21 @@ def test_mol_from_term_spreads_disconnected_fragments():
     assert np.ptp(positions[:, 0]) > 12.0
 
 
+def test_mol_from_term_keeps_salt_fragments_comparable():
+    from rdkit import Chem
+
+    from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
+    from chemanimate.models.chemistry import extract_atoms, mol_from_term
+
+    mol = mol_from_term(MESCALINE_CITRATE)
+    positions = np.stack([atom.position for atom in extract_atoms(mol)])
+    spans = []
+    for fragment in Chem.GetMolFrags(mol):
+        xy = positions[list(fragment)][:, :2]
+        spans.append(float(np.ptp(xy, axis=0).max()) if xy.size else 0.0)
+    assert min(spans) > max(spans) * 0.35
+
+
 def test_inorganic_ions_draw_explicit_hydrogens_and_all_salt_parts():
     from chemanimate.models.chemistry import mol_from_term
 

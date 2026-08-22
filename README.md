@@ -126,8 +126,9 @@ explicit hydrogens so they render as H–O–H / H–O⁻ rather than a lone oxy
 One `scene.play()` flashes the graph edge and pulses the reactants; a second
 `scene.play()` pulses the products and fades them in beside the arrow.
 Chemistry is one `stage` group: the next hop fades that group instead of
-its children. Mapped hops Indicate the substrate in place (wrapping those
-atoms in a new VGroup would dissolve the gallery). Phase hops only fade.
+its children. Mapped hops Restore a product already parented in the
+substrate slot (never a new VGroup of existing atoms). Phase hops only
+fade the right-hand products.
 Pass `overlay=` so scenery can ride those clocks without authoring chemistry
 Indicates. `show_graph=False` hides the network mobject when the Scene is
 molecules-and-equation only. The Scene owns camera and optional scenery.
