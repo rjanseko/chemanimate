@@ -62,6 +62,7 @@ def step_animations(
     step: Step,
     *,
     color: str | None = None,
+    mutate: bool = True,
 ) -> list:
     """Animations that show ``step`` on a reactant :class:`Molecule`.
 
@@ -69,7 +70,8 @@ def step_animations(
     form, break, or change order, fades charge badges that disappear, and
     fades in electron-push arrows. Arrows are returned as their own mobjects;
     the caller plays the list and Manim introduces them. Timing stays in the
-    Scene.
+    Scene. Pass ``mutate=False`` to keep the reactant intact (Indicate only)
+    when the molecule lives in a gallery that must fade as a unit.
     """
     stroke = color or PALETTE.active
     anims: list = []
@@ -83,14 +85,15 @@ def step_animations(
     if len(targets):
         anims.append(Indicate(targets, color=stroke, scale_factor=1.12))
 
-    for change in step.atom_changes:
-        badge = molecule.charge_badge(change.atom)
-        if badge is None:
-            continue
-        if change.charge_to == 0:
-            anims.append(FadeOut(badge))
-        elif change.charge_from != change.charge_to:
-            anims.append(Indicate(badge, color=stroke))
+    if mutate:
+        for change in step.atom_changes:
+            badge = molecule.charge_badge(change.atom)
+            if badge is None:
+                continue
+            if change.charge_to == 0:
+                anims.append(FadeOut(badge))
+            elif change.charge_from != change.charge_to:
+                anims.append(Indicate(badge, color=stroke))
 
     for bond in step.bond_changes:
         if molecule.has_bond(bond.begin, bond.end):
@@ -102,9 +105,10 @@ def step_animations(
                 )
             )
 
-    arrows = electron_arrows(molecule, step, color=stroke)
-    if len(arrows):
-        anims.append(FadeIn(arrows))
+    if mutate:
+        arrows = electron_arrows(molecule, step, color=stroke)
+        if len(arrows):
+            anims.append(FadeIn(arrows))
     return anims
 
 

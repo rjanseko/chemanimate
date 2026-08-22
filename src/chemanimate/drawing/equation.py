@@ -130,7 +130,7 @@ class ChemicalEquation(VGroup):
 
     def to_edge_equation(self, *, buff: float | None = None):
         """Park the equation near the bottom with standard padding."""
-        self.to_edge(DOWN, buff=0.88 if buff is None else buff)
+        self.to_edge(DOWN, buff=1.45 if buff is None else buff)
         return self
 
 

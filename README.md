@@ -121,16 +121,15 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 
 `PathwayPlayer` turns that walk into synchronized beats. Each hop is one
 `StateTransition`. When the equation is staged, every reactant and product is
-also drawn as a `Molecule`. One `scene.play()` flashes the graph edge and
-pulses the reactants while `step_animations()` runs on the substrate; a second
-`scene.play()` pulses the products and morphs the substrate to the product.
-Mapped hops overlay the product using the Step's atom map so corresponding
-atoms interpolate; phase hops have no map, so the molecule
-`ReplacementTransform`s by identity. Pass `overlay=` so scenery (jars, bowls,
-lattices) rides those clocks without authoring chemistry Indicates.
-`show_graph=False` hides the network mobject when the Scene is scenery-first.
-The Scene owns camera and optional scenery. Substrate is the Term with
-`role="substrate"`, else `step.reactants[0]`.
+also drawn as a `Molecule`. Inorganic species such as water and hydroxide get
+explicit hydrogens so they render as H–O–H / H–O⁻ rather than a lone oxygen.
+One `scene.play()` flashes the graph edge and pulses the reactants; a second
+`scene.play()` pulses the products and fades them in beside the arrow.
+Molecules stay inside the gallery so the next hop can fade the whole row.
+Pass `overlay=` so scenery can ride those clocks without authoring chemistry
+Indicates. `show_graph=False` hides the network mobject when the Scene is
+molecules-and-equation only. The Scene owns camera and optional scenery.
+Substrate is the Term with `role="substrate"`, else `step.reactants[0]`.
 
 ```python
 from manim import Scene
@@ -160,15 +159,11 @@ manim -pql src/chemanimate/demos/cielo.py CieloFromWater
 manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 ```
 
-**`CieloFromWater`** is the single Scene. It opens with the water-to-crystals
-pathway graph, then water is mixed into lime and cactus powder. Lime
-dissociates, hydroxide deprotonates the mescalinium salts, and `PathwayPlayer`
-walks partition through a schematic `(MesH)H2Cit * 1.5 H2O` lattice. Each
-equation is drawn with every species as a `Molecule`. Scenery (bowl, jar,
-lattice) subscribes to beat index through `PathwayOverlay`. Chemistry data
-lives in `demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not
-a solved crystal. The acidic-to-oil basing network stays available as headless
-data; it is not the demo opening.
+**`CieloFromWater`** is the single Scene. `PathwayPlayer` walks the
+water-to-crystals pathway and, for each step, draws every species as a
+`Molecule` plus that step's chemical equation. Chemistry data lives in
+`demos/cielo_chemistry.py`. The acidic-to-oil basing network stays available
+as headless data; it is not the demo opening.
 
 ## Tests
 

@@ -53,6 +53,64 @@ def mol_from_smiles(smiles: str, *, add_hs: bool = False) -> Chem.Mol:
     return mol
 
 
+def _inorganic_fragment(mol: Chem.Mol) -> bool:
+    return all(atom.GetSymbol() != "C" for atom in mol.GetAtoms())
+
+
+def _with_explicit_hs(mol: Chem.Mol, add_hs: bool | None) -> Chem.Mol:
+    if add_hs is False:
+        return mol
+    if add_hs is True or _inorganic_fragment(mol):
+        return Chem.AddHs(mol)
+    return mol
+
+
+def _place_fragments(mols: list[Chem.Mol], *, gap: float = 2.8) -> Chem.Mol:
+    """Give each fragment its own 2D layout and sit them in a row.
+
+    Combined salts otherwise share one RDKit canvas and pile on top of each
+    other (mescalinium + citrate + water as one overlapping scribble).
+    """
+    laid: list[Chem.Mol] = []
+    cursor = 0.0
+    for mol in mols:
+        piece = ensure_2d_coords(mol)
+        conf = piece.GetConformer()
+        xs = [conf.GetAtomPosition(i).x for i in range(piece.GetNumAtoms())]
+        ys = [conf.GetAtomPosition(i).y for i in range(piece.GetNumAtoms())]
+        min_x = min(xs)
+        max_x = max(xs)
+        mid_y = 0.5 * (min(ys) + max(ys))
+        for index in range(piece.GetNumAtoms()):
+            pos = conf.GetAtomPosition(index)
+            conf.SetAtomPosition(
+                index, (pos.x - min_x + cursor, pos.y - mid_y, pos.z)
+            )
+        cursor += (max_x - min_x) + gap
+        laid.append(piece)
+    combined = laid[0]
+    for extra in laid[1:]:
+        combined = Chem.CombineMols(combined, extra)
+    return combined
+
+
+def mol_from_term(term: Term, *, add_hs: bool | None = None) -> Chem.Mol:
+    """RDKit mol for drawing every formula unit in ``term``.
+
+    Inorganic fragments get explicit hydrogens so water and hydroxide render
+    as H–O–H / H–O⁻ rather than a lone oxygen letter. Organic skeletons stay
+    skeletal. Mapping/SMARTS still use :attr:`Term.structure_smiles`.
+    """
+    pieces: list[Chem.Mol] = []
+    for smiles, count in term._parts():
+        fragment = _with_explicit_hs(mol_from_smiles(smiles), add_hs)
+        copies = max(1, int(count))
+        pieces.extend(Chem.Mol(fragment) for _ in range(copies))
+    if len(pieces) == 1:
+        return pieces[0]
+    return _place_fragments(pieces)
+
+
 def ensure_2d_coords(mol: Chem.Mol) -> Chem.Mol:
     """Return a copy with 2D coordinates present."""
     mol = Chem.Mol(mol)
@@ -107,16 +165,25 @@ def center_and_scale(
     positions: np.ndarray,
     *,
     target_span: float = 5.0,
+    min_source_span: float = 0.0,
+    scale_span: float | None = None,
 ) -> np.ndarray:
-    """Center at origin and scale so the largest XY span ≈ target_span."""
+    """Center at origin and scale so the largest XY span ≈ target_span.
+
+    ``min_source_span`` is a floor on the pre-scale width so a two-atom ion
+    does not get stretched to the same on-screen span as a full organic.
+    ``scale_span`` overrides the bounding-box width (use the largest fragment
+    of a salt so the pieces keep organic size instead of shrinking as a block).
+    """
     if positions.size == 0:
         return positions
     centered = positions - positions.mean(axis=0)
     xy = centered[:, :2]
     span = float(np.ptp(xy, axis=0).max()) if xy.size else 0.0
-    if span < 1e-9:
+    if span < 1e-9 and not scale_span:
         return centered
-    return centered * (target_span / span)
+    source = span if scale_span is None else scale_span
+    return centered * (target_span / max(source, min_source_span, 1e-9))
 
 
 @dataclass(frozen=True)
@@ -758,5 +825,6 @@ __all__ = [
     "format_terms",
     "formula_to_tex",
     "mol_from_smiles",
+    "mol_from_term",
     "transform",
 ]

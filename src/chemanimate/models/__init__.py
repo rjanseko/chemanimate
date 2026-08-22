@@ -21,6 +21,7 @@ from chemanimate.models.chemistry import (
     format_terms,
     formula_to_tex,
     mol_from_smiles,
+    mol_from_term,
     transform,
 )
 from chemanimate.models.state import (
@@ -58,5 +59,6 @@ __all__ = [
     "format_terms",
     "formula_to_tex",
     "mol_from_smiles",
+    "mol_from_term",
     "transform",
 ]

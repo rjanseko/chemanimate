@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from manim import DOWN, FadeIn, FadeOut, LEFT, RIGHT, Text, UP, VGroup
+from manim import DOWN, FadeIn, FadeOut, LEFT, Restore, RIGHT, Text, UP, VGroup
 
 from chemanimate.drawing.equation import ChemicalEquation
 from chemanimate.drawing.molecule import Molecule
@@ -77,11 +77,13 @@ def _same_graph(drawn: Term | None, term: Term) -> bool:
     return drawn is not None and drawn.structure_smiles == term.structure_smiles
 
 
-def reactant_track(equation: ChemicalEquation, molecule: Molecule, step: Step) -> list:
+def reactant_track(
+    equation: ChemicalEquation, molecule: Molecule, step: Step, *, mutate: bool = True
+) -> list:
     """Equation reactant pulse plus mapped chemistry on the substrate molecule."""
     return [
         *equation.pulse(*equation.reactant_keys),
-        *step_animations(molecule, step),
+        *step_animations(molecule, step, mutate=mutate),
     ]
 
 
@@ -149,7 +151,8 @@ class PathwayPlayer:
     chemistry Indicates. ``show_graph=False`` hides the network mobject
     when the Scene is scenery-first. The graph draws only the compiled
     walk. When an equation is staged, every reactant and product is also
-    drawn as a :class:`~chemanimate.drawing.molecule.Molecule`.
+    drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Substrate
+    morphs stay off the gallery so the hop can fade as one group.
     """
 
     def __init__(
@@ -183,6 +186,8 @@ class PathwayPlayer:
         self.molecule: Molecule | None = None
         self.gallery: VGroup | None = None
         self._product_items: list = []
+        self._reactant_mobs: list = []
+        self._on_stage: list = []
         self._step_key: str | None = None
         self._molecule_center = (
             np.array(molecule_center, dtype=float)
@@ -233,7 +238,9 @@ class PathwayPlayer:
                 raise RuntimeError("PathwayPlayer hop is missing an equation or molecule")
             hooks.present(scene, self, beat)
             reactant_clock = [
-                *reactant_track(self.equation, self.molecule, beat.step),
+                *reactant_track(
+                    self.equation, self.molecule, beat.step, mutate=False
+                ),
                 *hooks.reactants(self, beat),
             ]
             if show_graph:
@@ -245,25 +252,12 @@ class PathwayPlayer:
                     *reactant_clock,
                 ]
             scene.play(*reactant_clock, run_time=run_time)
-            product = self._make_species_molecule(beat.product)
-            product.move_to(self.molecule.get_center())
-            extras = [
-                FadeIn(item)
-                for item, term in zip(self._product_items, beat.step.products)
-                if term.key != beat.product.key
-            ]
             scene.play(
-                *product_track(
-                    self.equation,
-                    self.molecule,
-                    product,
-                    beat.step,
-                    extra=extras,
-                ),
+                *self.equation.pulse(*self.equation.product_keys),
+                *[Restore(item) for item in self._product_items],
                 *hooks.products(self, beat),
                 run_time=run_time,
             )
-            self.molecule = product
         if outro and self._graph is not None:
             scene.play(*self.graph.unfocus(), run_time=0.35)
 
@@ -285,6 +279,8 @@ class PathwayPlayer:
         shown.extend(overlay.intro(scene, self))
         if shown:
             scene.play(*shown, run_time=intro_time)
+        if self.equation is not None and self.gallery is not None:
+            self._on_stage = [self.equation, self.gallery]
         if show_graph and self.pathway.states:
             scene.play(
                 *self.graph.focus_state(self.pathway.states[0].key),
@@ -292,33 +288,36 @@ class PathwayPlayer:
             )
 
     def _present(self, scene, beat: PathwayBeat, *, stage_time: float) -> None:
-        outgoing = []
-        incoming = []
-        if self._step_key != beat.step.key:
-            if self.equation is not None:
-                outgoing.append(self.equation)
-            if self.gallery is not None:
-                outgoing.append(self.gallery)
-            self._stage_step(beat.step)
-            incoming.extend((self.equation, self.gallery))
-        elif not _same_graph(
+        restage = self._step_key != beat.step.key or not _same_graph(
             self.molecule.term if self.molecule is not None else None,
             beat.substrate,
-        ):
-            if self.gallery is not None:
-                outgoing.append(self.gallery)
-            self._stage_step(beat.step)
-            incoming.append(self.gallery)
-        if outgoing or incoming:
-            scene.play(
-                *[FadeOut(mob) for mob in outgoing],
-                *[FadeIn(mob) for mob in incoming],
-                run_time=stage_time,
-            )
+        )
+        if not restage:
+            return
+        outgoing = list(self._on_stage)
+        self._stage_step(beat.step)
+        incoming = [self.equation, self.gallery]
+        self._on_stage = list(incoming)
+        scene.play(
+            *[FadeOut(mob) for mob in outgoing],
+            *[FadeIn(mob) for mob in incoming],
+            run_time=stage_time,
+        )
 
     def _stage_step(self, step: Step) -> None:
         self.equation = self._make_equation(step)
-        self.gallery, self.molecule, self._product_items = self._make_gallery(step)
+        self.gallery, self.molecule, self._reactant_mobs, self._product_items = (
+            self._make_gallery(step)
+        )
+        packed = VGroup(self.gallery, self.equation).arrange(DOWN, buff=0.38)
+        if packed.width > 12.6:
+            packed.scale_to_fit_width(12.6)
+        if packed.height > 6.4:
+            packed.scale_to_fit_height(6.4)
+        packed.move_to([0.0, 0.7, 0.0])
+        for item in self._product_items:
+            item.save_state()
+            item.fade(1)
         self._step_key = step.key
 
     def _make_equation(self, step: Step) -> ChemicalEquation:
@@ -329,16 +328,18 @@ class PathwayPlayer:
         )
         if equation.width > 12.4:
             equation.scale_to_fit_width(12.4)
-        return equation.to_edge_equation()
+        return equation
 
     def _make_species_molecule(self, term: Term) -> Molecule:
-        molecule = Molecule(term, target_span=self.gallery_span)
-        max_height = 2.15
+        molecule = Molecule(
+            term, target_span=self.gallery_span, min_source_span=2.2
+        )
+        max_height = 2.45
         if molecule.height > max_height:
             molecule.scale(max_height / molecule.height)
         return molecule
 
-    def _make_gallery(self, step: Step) -> tuple[VGroup, Molecule, list]:
+    def _make_gallery(self, step: Step) -> tuple[VGroup, Molecule, list, list]:
         reactant_mols = [self._make_species_molecule(term) for term in step.reactants]
         product_mols = [self._make_species_molecule(term) for term in step.products]
         reactant_items = [
@@ -349,20 +350,34 @@ class PathwayPlayer:
             _species_item(molecule, term)
             for molecule, term in zip(product_mols, step.products)
         ]
-        for item in product_items:
-            item.set_opacity(0)
-        arrow = Text("→", font_size=28, color=self.palette.ink)
-        gallery = VGroup(*reactant_items, arrow, *product_items).arrange(RIGHT, buff=0.28)
-        gallery.next_to(self.equation, UP, buff=0.32)
-        if gallery.width > 12.6:
-            gallery.scale_to_fit_width(12.6)
-            gallery.next_to(self.equation, UP, buff=0.32)
+        reactant_row, _ = self._plus_row(reactant_items)
+        product_row, product_pluses = self._plus_row(product_items)
+        arrow = Text("→", font_size=32, color=self.palette.ink)
+        row = VGroup(*reactant_row, arrow, *product_row).arrange(RIGHT, buff=0.28)
+        max_width = 12.6 if self._graph is None else 6.6
+        if row.width > max_width:
+            row.scale_to_fit_width(max_width)
+        if row.height > 4.6:
+            row.scale_to_fit_height(4.6)
         substrate = next(
             molecule
             for molecule, term in zip(reactant_mols, step.reactants)
             if term.key == step.substrate.key
         )
-        return gallery, substrate, product_items
+        return row, substrate, [*reactant_row, arrow], [*product_pluses, *product_items]
+
+    def _plus_row(self, items: list, *, hidden: bool = False) -> tuple[list, list]:
+        row: list = []
+        pluses: list = []
+        for index, item in enumerate(items):
+            if index:
+                plus = Text("+", font_size=28, color=self.palette.ink)
+                if hidden:
+                    plus.set_opacity(0)
+                row.append(plus)
+                pluses.append(plus)
+            row.append(item)
+        return row, pluses
 
     def _make_molecule(self, term: Term) -> Molecule:
         molecule = Molecule(term, target_span=self.molecule_span)

@@ -252,6 +252,14 @@ def test_center_and_scale_spans_target():
     assert np.allclose(scaled.mean(axis=0), 0.0)
 
 
+def test_center_and_scale_does_not_stretch_tiny_molecules():
+    bond = np.array([[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]])
+    stretched = center_and_scale(bond, target_span=2.2)
+    capped = center_and_scale(bond, target_span=2.2, min_source_span=5.0)
+    assert np.isclose(np.ptp(stretched[:, 0]), 2.2)
+    assert np.ptp(capped[:, 0]) < 1.0
+
+
 def test_molecule_builds():
     m = Molecule("c1ccccc1")  # benzene
     assert len(m._atom_records) == 6
@@ -263,7 +271,46 @@ def test_drawing_molecule_accepts_a_term():
     water = Term("water", "O", tex="H2O", phase="l")
     drawn = Molecule(water)
     assert drawn.term is water
-    assert len(drawn._atom_records) == 1
+    symbols = [atom.symbol for atom in drawn._atom_records]
+    assert symbols.count("O") == 1
+    assert symbols.count("H") == 2
+    assert drawn.has_bond(0, 1) and drawn.has_bond(0, 2)
+
+
+def test_mol_from_term_spreads_disconnected_fragments():
+    from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
+    from chemanimate.models.chemistry import extract_atoms, mol_from_term
+
+    mol = mol_from_term(MESCALINE_CITRATE)
+    assert mol.GetNumConformers() == 1
+    positions = np.stack([atom.position for atom in extract_atoms(mol)])
+    assert np.ptp(positions[:, 0]) > 12.0
+
+
+def test_inorganic_ions_draw_explicit_hydrogens_and_all_salt_parts():
+    from chemanimate.models.chemistry import mol_from_term
+
+    hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
+    lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
+    drawn_oh = Molecule(hydroxide)
+    drawn_lime = Molecule(lime)
+    oh_symbols = [atom.symbol for atom in drawn_oh._atom_records]
+    lime_symbols = [atom.symbol for atom in drawn_lime._atom_records]
+    assert oh_symbols.count("O") == 1 and oh_symbols.count("H") == 1
+    assert drawn_oh.net_charge == -1
+    assert drawn_oh.has_bond(0, 1)
+    assert drawn_oh.charge_badge(0) is not None
+    oxygen = next(atom for atom in drawn_oh._atom_records if atom.symbol == "O")
+    hydrogen = next(atom for atom in drawn_oh._atom_records if atom.symbol == "H")
+    assert oxygen.formal_charge == -1
+    assert hydrogen.formal_charge == 0
+    bond_len = float(np.linalg.norm(oxygen.position - hydrogen.position))
+    assert bond_len > 0.8
+    assert lime_symbols.count("Ca") == 1
+    assert lime_symbols.count("O") == 2
+    assert lime_symbols.count("H") == 2
+    facts = mol_from_term(lime)
+    assert facts.GetNumAtoms() == 5
 
 
 def test_step_animations_indicate_charge_change():

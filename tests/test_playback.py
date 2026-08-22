@@ -263,13 +263,19 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert FadeIn in kinds[0]
     assert ShowPassingFlash in kinds[2]
-    assert TransformMatchingAtoms in kinds[3]
+    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
     assert player.molecule is not None
     assert player.molecule.term is not None
-    assert player.molecule.term.key == "ammonium"
+    assert player.molecule.term.key == "ammonia"
+    assert player.molecule in player.gallery.get_family()
     assert player.gallery is not None
     assert any(
         isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonia"
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule)
+    )
+    assert any(
+        isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonium"
         for mob in player.gallery.get_family()
         if isinstance(mob, Molecule)
     )
@@ -330,7 +336,8 @@ def test_show_graph_false_skips_network_flashes():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert ShowPassingFlash not in {kind for group in kinds for kind in group}
     assert player._graph is None
-    assert TransformMatchingAtoms in kinds[-1]
+    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert player.molecule in player.gallery.get_family()
 
 
 def test_cielo_from_water_player_walks_editorial_hops():
@@ -351,7 +358,7 @@ def test_cielo_from_water_player_walks_editorial_hops():
 
 
 def test_gallery_draws_every_equation_term():
-    from chemanimate.demos.cielo_chemistry import LIME_STEP
+    from chemanimate.demos.cielo_chemistry import DEPROTONATE_STEP, LIME_STEP
 
     network = _tiny_network()
     pathway = compile_chemical_pathway(
@@ -367,20 +374,48 @@ def test_gallery_draws_every_equation_term():
     assert drawn == ["lime", "calcium", "hydroxide"]
     assert player.molecule.term.key == "lime"
     assert player._product_items
+    lime = next(
+        mob
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "lime"
+    )
+    hydroxide = next(
+        mob
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "hydroxide"
+    )
+    assert "O" in {atom.symbol for atom in lime._atom_records}
+    assert "H" in {atom.symbol for atom in hydroxide._atom_records}
+
+    player._stage_step(DEPROTONATE_STEP)
+    drawn = [
+        mob.term.key
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule) and mob.term is not None
+    ]
+    assert drawn == ["mescalinium", "hydroxide", "mescaline", "water"]
+    water = next(
+        mob
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "water"
+    )
+    assert [atom.symbol for atom in water._atom_records].count("H") == 2
 
 
-def test_cielo_scene_does_not_author_chemistry_indicates():
+def test_cielo_scene_plays_molecules_and_equations():
     import inspect
 
     from chemanimate.demos import cielo
 
-    source = inspect.getsource(cielo.CieloFromWater)
+    source = inspect.getsource(cielo)
+    assert "PathwayPlayer" in source
+    assert "cielo_from_water_pathway" in source
+    assert "show_graph=False" in source
     assert "step_animations" not in source
     assert "ChemicalEquation" not in source
     assert "MESCALINE_STEP" not in source
     assert "mescaline_citrate_pathway" not in source
+    assert "_CieloPathOverlay" not in source
+    assert "WaterGlyph" not in source
+    assert "RoundedRectangle" not in source
     assert "_act_network" not in source
-    assert "cielo_from_water_pathway" in source
-    assert "_intro_pathway" in source
-    assert "Cielo from water →" not in source
-    assert issubclass(cielo._CieloPathOverlay, PathwayOverlay)
