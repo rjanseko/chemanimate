@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemanimate.drawing import Molecule
+from chemanimate.drawing import Molecule, electron_arrows, step_animations
 from chemanimate.models import Term, transform
 from chemanimate.models.chemistry import (
     Atom,
@@ -170,6 +170,56 @@ def test_drawing_molecule_accepts_a_term():
     assert drawn.term is water
     assert len(drawn._atom_records) == 1
     assert drawn.with_style("presentation").term is water
+
+
+def test_step_animations_indicate_charge_change():
+    from manim import FadeOut, Indicate
+
+    ammonia = Term("ammonia", "N", tex="NH3")
+    protonate = transform(ammonia, "[N:1]>>[N+:1]", key="ammonium", tex="NH4+")
+    drawn = Molecule(ammonia)
+    anims = step_animations(drawn, protonate)
+    assert any(isinstance(anim, Indicate) for anim in anims)
+
+    mescalinium = Term(
+        "mescalinium", "COc1cc(CC[NH3+])cc(OC)c1OC", tex="MesH+"
+    )
+    deprotonate = transform(
+        mescalinium,
+        "[NX4+;H3:1]>>[NX3+0;H2:1]",
+        key="mescaline",
+        tex="Mes",
+    )
+    cation = Molecule(mescalinium)
+    kinds = [type(anim) for anim in step_animations(cation, deprotonate)]
+    assert Indicate in kinds
+    assert FadeOut in kinds
+
+
+def test_step_animations_flash_bond_changes():
+    from manim import FadeIn, Indicate
+
+    ethene = Term("ethene", "C=C", tex="C2H4")
+    step = transform(
+        ethene,
+        "[C:1]=[C:2]>>[C:1]-[C:2]",
+        key="reduce",
+        tex="C2H6",
+        pushes=(ElectronPush(source=(0,), target=(1,), electrons=2),),
+    )
+    drawn = Molecule(ethene)
+    assert drawn.bond(0, 1)
+    anims = step_animations(drawn, step)
+    assert any(isinstance(anim, Indicate) for anim in anims)
+    assert any(isinstance(anim, FadeIn) for anim in anims)
+    same = transform(
+        ethene,
+        "[C:1]=[C:2]>>[C:1]-[C:2]",
+        key="reduce",
+        tex="C2H6",
+        pushes=(ElectronPush(source=(0,), target=(0,), electrons=2),),
+    )
+    assert len(electron_arrows(drawn, same)) == 0
 
 
 def test_atoms_by_symbol_and_caption():

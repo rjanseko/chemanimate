@@ -16,7 +16,6 @@ from manim import (
     DOWN,
     FadeIn,
     FadeOut,
-    Indicate,
     LEFT,
     Line,
     RIGHT,
@@ -35,13 +34,21 @@ from manim import (
 )
 
 from chemanimate.demos.cielo_chemistry import (
-    DIHYDROGEN_CITRATE_SMILES,
+    DIHYDROGEN_CITRATE,
+    MESCALINE,
     MESCALINE_SMILES,
-    MESCALINIUM_SMILES,
+    MESCALINE_STEP,
+    MESCALINIUM,
+    WATER,
     mescaline_citrate_network,
     mescaline_citrate_pathway,
 )
-from chemanimate.drawing import Molecule, ReactionNetworkMobject, chemistry_label
+from chemanimate.drawing import (
+    Molecule,
+    ReactionNetworkMobject,
+    chemistry_label,
+    step_animations,
+)
 from chemanimate.models import ensure_2d_coords, mol_from_smiles
 from chemanimate.styles import (
     PRESENTATION_PALETTE as PALETTE,
@@ -107,8 +114,8 @@ def _hbond(left, right, color: str = PALETTE.aqua) -> DashedLine:
 
 
 def _ion_pair(*, mes_span: float, cit_span: float, separation: float) -> VGroup:
-    cation = Molecule(MESCALINIUM_SMILES, target_span=mes_span)
-    anion = Molecule(DIHYDROGEN_CITRATE_SMILES, target_span=cit_span)
+    cation = Molecule(MESCALINIUM, target_span=mes_span)
+    anion = Molecule(DIHYDROGEN_CITRATE, target_span=cit_span)
     cation.move_to([-separation / 2, 0, 0])
     anion.move_to([separation / 2, 0, 0])
     pair = VGroup(cation, anion, _contact(cation, anion))
@@ -415,7 +422,7 @@ class CieloFromWater(Scene):
         meniscus.shift(UP * 0.35)
         note = Text("water wets and swells the crumb matrix (schematic)", font_size=16, color=PALETTE.contact)
         note.next_to(wet, DOWN, buff=0.16)
-        water_mol = Molecule("O", target_span=1.1).next_to(wet, RIGHT, buff=0.45)
+        water_mol = Molecule(WATER, target_span=1.1).next_to(wet, RIGHT, buff=0.45)
         water_tag = chemistry_label("H2O", font_size=28).next_to(water_mol, DOWN, buff=0.12)
         self.play(FadeOut(drops), FadeOut(self.stage), FadeIn(wet), FadeIn(meniscus), run_time=0.55)
         self.play(FadeIn(note), FadeIn(water_mol), FadeIn(water_tag), run_time=0.4)
@@ -445,22 +452,15 @@ class CieloFromWater(Scene):
             stroke_width=2,
         ).move_to([-4.4, 0.05, 0])
         matrix_label = Text("plant matrix\n(schematic)", font_size=16, color=PALETTE.matrix).move_to(matrix)
-        cation = Molecule(MESCALINIUM_SMILES, target_span=2.35).move_to([-1.15, 0.15, 0])
+        cation = Molecule(MESCALINIUM, target_span=2.35).move_to([-1.15, 0.15, 0])
         oh = _ion("OH⁻", PALETTE.aqua, 0.32).move_to([1.25, 0.15, 0])
         arrow = Arrow([1.85, 0.15, 0], [2.55, 0.15, 0], color=PALETTE.active, buff=0)
-        freebase = Molecule(MESCALINE_SMILES, target_span=2.35).move_to([4.35, 0.15, 0])
-        nitrogen = cation.atoms_by_symbol("N")
+        freebase = Molecule(MESCALINE, target_span=2.35).move_to([4.35, 0.15, 0])
         self._swap(
             VGroup(matrix, matrix_label, cation, oh, arrow),
             "OH⁻ deprotonates mescalinium at the primary ammonium",
         )
-        self.play(
-            Indicate(
-                nitrogen if len(nitrogen) else cation,
-                color=PALETTE.active,
-            ),
-            run_time=0.55,
-        )
+        self.play(*step_animations(cation, MESCALINE_STEP), run_time=0.55)
         water = chemistry_label("H2O", font_size=30).move_to([1.25, -1.35, 0])
         self.play(
             ReplacementTransform(cation, freebase),
@@ -499,7 +499,7 @@ class CieloFromWater(Scene):
         org_label.move_to(organic.get_top() + DOWN * 0.22 + LEFT * 1.35)
         aq_label = Text("wetted matrix / aqueous", font_size=15, color=PALETTE.contact)
         aq_label.move_to(aqueous.get_bottom() + UP * 0.22 + LEFT * 1.25)
-        actors = [Molecule(MESCALINE_SMILES, target_span=1.15).scale(0.85) for _ in range(3)]
+        actors = [Molecule(MESCALINE, target_span=1.15).scale(0.85) for _ in range(3)]
         for actor, dx in zip(actors, (-1.5, 0.0, 1.5)):
             actor.move_to(aqueous.get_center() + RIGHT * dx)
         badge = Text("physical partition  ·  not a covalent reaction", font_size=16, color=PALETTE.active)
@@ -517,12 +517,12 @@ class CieloFromWater(Scene):
         self._say("Neutral mescaline redistributes into the organic region")
 
     def _citrate(self) -> None:
-        mes = Molecule(MESCALINE_SMILES, target_span=2.4)
+        mes = Molecule(MESCALINE, target_span=2.4)
         plus = Text("+", font_size=36, color=PALETTE.muted)
-        citric = Molecule(DIHYDROGEN_CITRATE_SMILES, target_span=2.5)
+        citric = Molecule(DIHYDROGEN_CITRATE, target_span=2.5)
         arrow = Arrow(LEFT * 0.4, RIGHT * 0.4, color=PALETTE.active, buff=0)
-        salt_left = Molecule(MESCALINIUM_SMILES, target_span=2.15)
-        salt_right = Molecule(DIHYDROGEN_CITRATE_SMILES, target_span=2.15)
+        salt_left = Molecule(MESCALINIUM, target_span=2.15)
+        salt_right = Molecule(DIHYDROGEN_CITRATE, target_span=2.15)
         left = VGroup(mes, plus, citric).arrange(RIGHT, buff=0.28).move_to([-2.4, 0.15, 0])
         products = VGroup(salt_left, salt_right).arrange(DOWN, buff=0.22).move_to([3.35, 0.1, 0])
         row = VGroup(left, arrow, products).arrange(RIGHT, buff=0.35)

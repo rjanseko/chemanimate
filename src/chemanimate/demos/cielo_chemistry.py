@@ -41,10 +41,10 @@ _CITRATE = transform(
     HYDROGEN_CITRATE, CARBOXYL_DEPROTONATION, key="citrate", tex="Cit^3-"
 )
 CITRATE = _CITRATE.product
-_MESCALINE = transform(
+MESCALINE_STEP = transform(
     MESCALINIUM, AMMONIUM_DEPROTONATION, key="mescaline", tex="Mes"
 )
-MESCALINE = _MESCALINE.product
+MESCALINE = MESCALINE_STEP.product
 MESCALINE_OIL = Term(
     "mescaline_oil", MESCALINE.canonical_smiles, tex="Mes", phase="l"
 )
@@ -165,7 +165,7 @@ def mescaline_citrate_network() -> ReactionNetwork:
             "deprotonate",
             "buffer_removed",
             "freebase_aq",
-            _MESCALINE.around(
+            MESCALINE_STEP.around(
                 key="deprotonate",
                 reagents=(HYDROXIDE.as_role("reagent"),),
                 coproducts=(WATER,),
@@ -228,6 +228,7 @@ __all__ = [
     "DIHYDROGEN_CITRATE_SMILES",
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
+    "MESCALINE_STEP",
     "MESCALINE_SMILES",
     "MESCALINIUM_SMILES",
     "mescaline_citrate_network",

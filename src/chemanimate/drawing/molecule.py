@@ -104,6 +104,7 @@ class Molecule(VGroup):
         self._bond_records = bonds
         self._atom_mobjects: dict[int, VGroup] = {}
         self._charge_mobjects: dict[int, Text] = {}
+        self._bond_mobjects: dict[tuple[int, int], VGroup] = {}
 
         self.effects = self._build_effects(atoms, bonds)
         self.bonds = self._build_bonds(atoms, bonds)
@@ -182,6 +183,10 @@ class Molecule(VGroup):
                 if a.formal_charge != 0 and a.index in self._atom_mobjects
             )
         )
+
+    def bond(self, begin: int, end: int) -> VGroup:
+        """Return the Manim group for the bond between ``begin`` and ``end``."""
+        return self._bond_mobjects[tuple(sorted((begin, end)))]
 
     def _build_atoms(self, atoms: Iterable[Atom]) -> VGroup:
         group = VGroup()
@@ -291,6 +296,7 @@ class Molecule(VGroup):
             else:
                 offsets = [0.0]
 
+            pieces = VGroup()
             for off in offsets:
                 line = Line(
                     p0 + perp * off,
@@ -299,18 +305,21 @@ class Molecule(VGroup):
                     stroke_width=style.bond_width,
                     stroke_opacity=style.bond_opacity,
                 )
-                group.add(line)
+                pieces.add(line)
             if is_aromatic:
-                aromatic = DashedLine(
-                    p0 + perp * style.bond_gap,
-                    p1 + perp * style.bond_gap,
-                    color=style.bond_color,
-                    stroke_width=max(1.2, style.bond_width * 0.62),
-                    stroke_opacity=style.bond_opacity,
-                    dash_length=0.08,
-                    dashed_ratio=0.55,
+                pieces.add(
+                    DashedLine(
+                        p0 + perp * style.bond_gap,
+                        p1 + perp * style.bond_gap,
+                        color=style.bond_color,
+                        stroke_width=max(1.2, style.bond_width * 0.62),
+                        stroke_opacity=style.bond_opacity,
+                        dash_length=0.08,
+                        dashed_ratio=0.55,
+                    )
                 )
-                group.add(aromatic)
+            self._bond_mobjects[tuple(sorted((bond.begin, bond.end)))] = pieces
+            group.add(pieces)
         return group
 
     def _build_effects(
