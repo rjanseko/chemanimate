@@ -16,7 +16,11 @@ narrative, see [ARCHITECTURE.md](ARCHITECTURE.md).
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
+kpsewhich mhchem.sty  # must print the installed package path
 ```
+
+Rendering requires a TeX installation with `mhchem` (the TeX Live chemistry
+collection).
 
 ## Quick start
 
@@ -60,6 +64,7 @@ balls = mol.with_style("ball-and-stick")
 manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
 manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
 manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
+manim -pql src/chemanimate/demos/state_diagram.py MescalineStateDiagram
 ```
 
 `CieloFromWater` is the preferred conceptual CIELO animation: water on crumbs,
@@ -84,8 +89,8 @@ mes = reagent("mes", "mescaline", "COc1cc(CCN)cc(OC)c1OC", phase="aq")
 ```
 
 `Reagent` exposes canonical SMILES, formula, mass and charge; `Step` checks
-atom and charge balance. `ChemTex` uses mhchem when available and includes a
-plain-LaTeX fallback.
+atom and charge balance. Chemical labels are rendered with the required
+`mhchem` TeX package.
 
 ```python
 from chemanimate.process import compile_state_plan
@@ -99,19 +104,5 @@ plan = compile_state_plan(model, source="acidic", target="oil")
 
 `ChemicalStateDiagram` provides reachability, shortest paths, SCC detection and
 equilibrium-pair lookup. `compile_state_plan()` selects a deterministic
-traversal while retaining exact state and transition objects for the Manim
-presenter.
-
-## State-driven molecular presentation
-
-`compile_molecular_spec()` turns a selected state traversal into a Manim-free
-presentation specification. It selects principal species, supports ordered
-state overrides, and records scaffold, association and phase-movement
-continuity for every segment.
-
-`StateMoleculePresenter` renders that specification with RDKit-derived
-structures while the state diagram remains visible as a navigation minimap.
-Water is suppressed, simple ions use compact glyphs, and inorganic association
-remains explicitly schematic. Run it by calling the presenter's lifecycle
-(`show_overview`, `enter_molecular_mode`, `present`, `finish`) inside a Scene's
-`construct()`.
+traversal while retaining exact state and transition objects for state-diagram
+animation.

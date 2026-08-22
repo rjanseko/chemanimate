@@ -355,7 +355,6 @@ def mescaline_citrate_plan() -> StatePlan:
         transition_ids=MESCALINE_CITRATE_TRANSITION_PATH,
         source="acidic",
         target="oil",
-        branch_policy="announce",
     )
 
 

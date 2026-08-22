@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import pytest
 
-from chemanimate.demos.cactus import cactus_to_citrate_plan
 from chemanimate.demos.mescaline import (
     MESCALINE_CITRATE_TRANSITION_PATH,
     mescaline_citrate_plan,
     mescaline_citrate_state_diagram,
 )
-from chemanimate.process import (
-    compile_molecular_spec,
-    compile_state_plan,
+from chemanimate.process import compile_state_plan
+from chemanimate.process.model import Term, reagent
+from chemanimate.process.state import (
+    ChemicalState,
+    ChemicalStateDiagram,
+    StateTransition,
 )
 
 
@@ -70,6 +72,23 @@ class TestChemicalStateDiagram:
         assert [t.key for t in found] == ["precipitate"]
         assert diagram.transitions_between("acidic", "oil") == ()
 
+    def test_validate_reports_unbalanced_transition(self):
+        water = reagent("water", "water", "O", tex="H2O", phase="l")
+        hydrogen = reagent("hydrogen", "hydrogen", "[H][H]", tex="H2", phase="g")
+        left = ChemicalState("left", "Water", (Term(water),))
+        right = ChemicalState("right", "Hydrogen", (Term(hydrogen),))
+        transition = StateTransition(
+            "unbalanced",
+            "left",
+            "right",
+            "Lose oxygen",
+            (Term(water),),
+            (Term(hydrogen),),
+        )
+        model = ChemicalStateDiagram("Invalid", (left, right), (transition,))
+
+        assert model.validate() == ["unbalanced: atom imbalance (O-1)"]
+
 
 class TestCompileStatePlan:
     def test_explicit_transition_path(self, diagram):
@@ -85,18 +104,12 @@ class TestCompileStatePlan:
         assert kinds[1::2] == ["transition"] * len(plan.transitions)
         assert len(plan.segments) == 2 * len(plan.transitions) + 1
 
-    def test_omitted_transitions_disjoint_from_selected(self, diagram):
-        plan = compile_state_plan(diagram, source="acidic", target="oil")
-        assert not set(plan.transition_ids) & set(plan.omitted_transition_ids)
-        assert set(plan.transition_ids) | set(plan.omitted_transition_ids) == {
-            t.key for t in diagram.transitions
-        }
-
     def test_reversible_edge_traversed_backwards(self, diagram):
         plan = compile_state_plan(
             diagram, transition_ids=("citrate_a2",), source="buffer_a2"
         )
         assert plan.reversed_transitions == (True,)
+        assert plan.segments[1].is_reversed
         assert plan.state_ids == ("buffer_a2", "acidic")
 
     def test_irreversible_edge_rejected_backwards(self, diagram):
@@ -125,22 +138,22 @@ class TestCompileStatePlan:
         assert plan.transitions == ()
         assert [segment.key for segment in plan.segments] == ["oil"]
 
+    def test_parallel_transitions_use_stable_declared_order(self):
+        water = reagent("water", "water", "O", tex="H2O", phase="l")
+        left = ChemicalState("left", "Left", (Term(water),))
+        right = ChemicalState("right", "Right", (Term(water),))
+        first = StateTransition(
+            "first", "left", "right", "First route", (Term(water),), (Term(water),)
+        )
+        second = StateTransition(
+            "second", "left", "right", "Second route", (Term(water),), (Term(water),)
+        )
+        model = ChemicalStateDiagram("Parallel", (left, right), (first, second))
 
-class TestCompileMolecularSpec:
-    def test_covers_every_segment(self, diagram):
-        plan = mescaline_citrate_plan()
-        spec = compile_molecular_spec(plan)
-        assert spec.plan is plan
-        assert len(spec.states) == len(plan.states)
-        assert len(spec.transitions) == len(plan.transitions)
+        automatic = compile_state_plan(model, source="left", target="right")
+        explicit = compile_state_plan(
+            model, transition_ids=("second",), source="left", target="right"
+        )
 
-    def test_state_specs_have_actors(self):
-        spec = compile_molecular_spec(mescaline_citrate_plan())
-        for state_spec in spec.states:
-            assert state_spec.actors, f"{state_spec.state_id} has no actors"
-
-    def test_cactus_plan_compiles(self):
-        plan = cactus_to_citrate_plan()
-        spec = compile_molecular_spec(plan)
-        assert plan.state_ids[0] != plan.state_ids[-1]
-        assert len(spec.states) == len(plan.states)
+        assert automatic.transition_ids == ("first",)
+        assert explicit.transition_ids == ("second",)

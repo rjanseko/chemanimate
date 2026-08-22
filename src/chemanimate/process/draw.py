@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from manim import (
-    Circle,
     DOWN,
     LEFT,
     MathTex,
@@ -14,11 +13,9 @@ from manim import (
     Text,
     TipableVMobject,
     VGroup,
-    WHITE,
-    YELLOW,
 )
 
-from chemanimate.styles import AtomStyle, style_from_theme
+from chemanimate.styles import AtomStyle
 
 CARD_FILL = "#161C22"
 CARD_BACK = "#0E1319"
@@ -52,33 +49,6 @@ def wrapped_text(
     ).arrange(DOWN, buff=line_buff, aligned_edge=LEFT)
 
 
-def ion_glyph(
-    label: str,
-    *,
-    color=YELLOW,
-    radius: float = 0.32,
-    font_size: int = 20,
-    caption: str | None = None,
-    caption_font_size: int = 18,
-) -> VGroup:
-    """Circular ion badge with an optional caption."""
-    disc = Circle(
-        radius=radius,
-        color=color,
-        fill_color=color,
-        fill_opacity=0.85,
-        stroke_width=1.5,
-    )
-    text = Text(label, font_size=font_size, color=WHITE)
-    text.move_to(disc.get_center())
-    body = VGroup(disc, text)
-    if caption is None:
-        return body
-    tag = Text(caption, font_size=caption_font_size)
-    tag.next_to(body, DOWN, buff=0.12)
-    return VGroup(body, tag)
-
-
 @dataclass(frozen=True)
 class GraphPalette:
     """Graph colors derived from an :class:`AtomStyle`."""
@@ -87,7 +57,6 @@ class GraphPalette:
     default_accent: str
     title: str
     equation: str
-    note: str
     edge: str
     edge_label: str
     active: str
@@ -111,7 +80,6 @@ def palette_from_style(style: AtomStyle) -> GraphPalette:
         default_accent=style.color_for("C"),
         title=style.color_for("H"),
         equation=style.color_for("H"),
-        note=style.color_for("C"),
         edge=style.bond_color,
         edge_label=style.positive_charge_color,
         active=style.positive_charge_color,
@@ -213,7 +181,6 @@ __all__ = [
     "FlowConnector",
     "GraphPalette",
     "badge",
-    "ion_glyph",
     "palette_from_style",
     "rounded_path",
     "wrapped_text",

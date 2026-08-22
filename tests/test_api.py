@@ -15,26 +15,38 @@ def test_every_public_name_resolves():
 
 
 def test_runnable_scenes_are_exported():
-    from chemanimate import CieloFromWater, MoleculeStylesScene, SesquihydrateLattice
+    from chemanimate import (
+        CieloFromWater,
+        MescalineStateDiagram,
+        MoleculeStylesScene,
+        SesquihydrateLattice,
+    )
     from chemanimate.demos import CieloFromWater as CieloExport
+    from chemanimate.demos import MescalineStateDiagram as DiagramExport
     from chemanimate.demos import MoleculeStylesScene as StylesExport
     from chemanimate.demos import SesquihydrateLattice as LatticeExport
 
     assert StylesExport is MoleculeStylesScene
+    assert DiagramExport is MescalineStateDiagram
     assert CieloExport is CieloFromWater
     assert LatticeExport is SesquihydrateLattice
 
 
-def test_styles_and_chem_models_import_with_manim_blocked():
+def test_headless_api_imports_with_manim_blocked():
     script = (
         "import sys; sys.modules['manim'] = None; "
         "from chemanimate.styles import "
         "list_molecule_render_styles, resolve_molecule_render_style, style_from_theme; "
         "from chemanimate.models.chem import Atom, Bond, mol_from_smiles; "
+        "from chemanimate.process import "
+        "ChemicalStateDiagram, compile_state_plan, reagent; "
+        "from chemanimate import ChemicalStateDiagram as RootDiagram; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "
         "assert style_from_theme('jmol').color_for('O') == '#FF0D0D'; "
-        "assert mol_from_smiles('CCO').GetNumAtoms() == 3"
+        "assert mol_from_smiles('CCO').GetNumAtoms() == 3; "
+        "assert RootDiagram is ChemicalStateDiagram; "
+        "assert callable(compile_state_plan) and callable(reagent)"
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(

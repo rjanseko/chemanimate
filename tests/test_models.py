@@ -97,13 +97,14 @@ def test_with_style_preserves_geometry():
     assert len(molecule.highlight_atoms([0, 1])) == 2
 
 
-def test_formula_to_tex_uses_subscripts_and_charges():
+def test_formula_to_tex_wraps_mhchem_source():
     from chemanimate.models import formula_to_tex
 
-    plain = formula_to_tex("H2O", mhchem=False)
-    assert "_{2}" in plain
-    assert formula_to_tex("NH4+", mhchem=True) == r"\ce{NH4+}"
-    assert r"\cdot" in formula_to_tex("(MesH)H2Cit * 1.5 H2O", mhchem=False)
+    assert formula_to_tex("H2O") == r"\ce{H2O}"
+    assert formula_to_tex("NH4+") == r"\ce{NH4+}"
+    assert formula_to_tex("(MesH)H2Cit * 1.5 H2O") == (
+        r"\ce{(MesH)H2Cit * 1.5 H2O}"
+    )
 
 
 def test_chemical_equation_is_exported():

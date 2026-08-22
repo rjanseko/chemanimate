@@ -6,21 +6,16 @@ import math
 
 import numpy as np
 from manim import (
-    AnimationGroup,
-    Create,
     DOWN,
-    FadeIn,
-    Indicate,
     MathTex,
-    Restore,
     RoundedRectangle,
     ShowPassingFlash,
-    Text,
     UP,
     VGroup,
 )
 
-from chemanimate.process.chemtex import ChemTex, chem_tex_template
+from chemanimate.models.equation import chem_tex_template
+from chemanimate.process.chemtex import ChemTex
 from chemanimate.process.draw import (
     FlowConnector,
     GraphPalette,
@@ -337,40 +332,6 @@ class StateDiagramMobject(VGroup):
         self.move_to([0, 0, 0])
         return self
 
-    def node(self, key: str) -> ChemicalStateCard:
-        return self.nodes[key]
-
-    def edge(self, key: str) -> VGroup:
-        return self.edges[key]
-
-    def reveal(
-        self,
-        scene,
-        *,
-        run_time: float = 1.1,
-        lag_ratio: float = 0.08,
-    ) -> None:
-        """Reveal cards, then transition arrows and equation labels."""
-        scene.add(self)
-        objects = list(self.node_group) + list(self.edge_group) + list(self.label_group)
-        for item in objects:
-            item.save_state()
-            item.set_opacity(0)
-        scene.play(
-            AnimationGroup(
-                *(Restore(node) for node in self.node_group),
-                lag_ratio=lag_ratio,
-            ),
-            run_time=run_time,
-        )
-        scene.play(
-            AnimationGroup(
-                *(Restore(item) for item in [*self.edge_group, *self.label_group]),
-                lag_ratio=lag_ratio,
-            ),
-            run_time=run_time,
-        )
-
     def focus_state(self, key: str, *, dim: float = 0.25):
         """Animations that isolate one state and reveal its halo."""
         animations = []
@@ -397,49 +358,3 @@ class StateDiagramMobject(VGroup):
         connector.pop_tips()
         connector.set_stroke(color=self.palette.active, width=7, opacity=1)
         return ShowPassingFlash(connector, time_width=0.5, run_time=run_time)
-
-    def animate_path(
-        self, scene, *states: str, run_time: float = 0.7, hold: float = 0.15
-    ) -> None:
-        """Focus and pulse transitions along a state path."""
-        for index, key in enumerate(states):
-            animations = list(self.focus_state(key))
-            if index:
-                candidates = self.diagram.transitions_between(states[index - 1], key)
-                if not candidates:
-                    candidates = tuple(
-                        transition
-                        for transition in self.diagram.transitions_between(
-                            key, states[index - 1]
-                        )
-                        if transition.reversible
-                    )
-                if candidates:
-                    animations.append(
-                        self.animate_transition(candidates[0].key, run_time=run_time)
-                    )
-            scene.play(*animations, run_time=run_time)
-            if hold:
-                scene.wait(hold)
-
-    def highlight_equilibrium(self, source: str, target: str):
-        """Indicate both states and every edge in an equilibrium pair."""
-        transitions = [
-            transition
-            for transition in self.diagram.transitions
-            if {transition.source, transition.target} == {source, target}
-        ]
-        return AnimationGroup(
-            Indicate(self.nodes[source], color=self.palette.active),
-            Indicate(self.nodes[target], color=self.palette.active),
-            *(Indicate(self.edges[t.key].connector, color=self.palette.active) for t in transitions),
-        )
-
-    def highlight_cycle(self, *states: str):
-        """Indicate cards in a supplied cycle (or the first detected SCC)."""
-        if not states:
-            states = self.diagram.cycles[0] if self.diagram.cycles else ()
-        return AnimationGroup(
-            *(Indicate(self.nodes[key], color=self.palette.active) for key in states),
-            lag_ratio=0.08,
-        )

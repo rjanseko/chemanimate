@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal, cast
 
 from chemanimate.process.state import (
     ChemicalState,
@@ -13,7 +13,6 @@ from chemanimate.process.state import (
 )
 
 SegmentKind = Literal["state", "transition"]
-BranchPolicy = Literal["exclude", "announce"]
 
 
 @dataclass(frozen=True)
@@ -26,13 +25,35 @@ class StateSegment:
     transition: StateTransition | None = None
     source: ChemicalState | None = None
     target: ChemicalState | None = None
-    reversed: bool = False
-    presenter: Callable[..., Any] | None = None
+    is_reversed: bool = False
+
+    def __post_init__(self) -> None:
+        if self.index < 0:
+            raise ValueError("StateSegment index cannot be negative")
+        if self.kind == "state":
+            if self.state is None:
+                raise ValueError("A state segment requires state")
+            if any(
+                item is not None
+                for item in (self.transition, self.source, self.target)
+            ) or self.is_reversed:
+                raise ValueError("A state segment cannot contain transition data")
+            return
+        if self.kind == "transition":
+            if self.transition is None or self.source is None or self.target is None:
+                raise ValueError(
+                    "A transition segment requires transition, source, and target"
+                )
+            if self.state is not None:
+                raise ValueError("A transition segment cannot contain state")
+            return
+        raise ValueError(f"Unknown segment kind {self.kind!r}")
 
     @property
     def key(self) -> str:
         item = self.state if self.kind == "state" else self.transition
-        assert item is not None
+        if item is None:  # guarded by __post_init__
+            raise RuntimeError("Invalid StateSegment")
         return item.key
 
 
@@ -41,12 +62,50 @@ class StatePlan:
     """A linear, executable view of a graph that may contain cycles."""
 
     diagram: ChemicalStateDiagram
-    states: tuple[ChemicalState, ...]
-    transitions: tuple[StateTransition, ...]
     segments: tuple[StateSegment, ...]
-    reversed_transitions: tuple[bool, ...]
-    branch_policy: BranchPolicy
-    omitted_transition_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.segments:
+            raise ValueError("StatePlan requires at least one segment")
+        if tuple(segment.index for segment in self.segments) != tuple(
+            range(len(self.segments))
+        ):
+            raise ValueError("StatePlan segment indices must be contiguous")
+        expected = tuple(
+            "state" if index % 2 == 0 else "transition"
+            for index in range(len(self.segments))
+        )
+        if tuple(segment.kind for segment in self.segments) != expected:
+            raise ValueError("StatePlan segments must alternate state and transition")
+        for previous, edge, following in zip(
+            self.segments[::2], self.segments[1::2], self.segments[2::2]
+        ):
+            if edge.source is not previous.state or edge.target is not following.state:
+                raise ValueError("Transition segment endpoints must match adjacent states")
+
+    @property
+    def states(self) -> tuple[ChemicalState, ...]:
+        return tuple(
+            cast(ChemicalState, segment.state)
+            for segment in self.segments
+            if segment.kind == "state"
+        )
+
+    @property
+    def transitions(self) -> tuple[StateTransition, ...]:
+        return tuple(
+            cast(StateTransition, segment.transition)
+            for segment in self.segments
+            if segment.kind == "transition"
+        )
+
+    @property
+    def reversed_transitions(self) -> tuple[bool, ...]:
+        return tuple(
+            segment.is_reversed
+            for segment in self.segments
+            if segment.kind == "transition"
+        )
 
     @property
     def state_ids(self) -> tuple[str, ...]:
@@ -58,7 +117,6 @@ class StatePlan:
 
 
 def _edge_direction(
-    diagram: ChemicalStateDiagram,
     transition: StateTransition,
     source: str,
 ) -> tuple[str, bool]:
@@ -95,8 +153,6 @@ def compile_state_plan(
     transition_ids: Sequence[str] | None = None,
     source: str | None = None,
     target: str | None = None,
-    branch_policy: BranchPolicy = "exclude",
-    presenters: Mapping[str, Callable[..., Any]] | None = None,
 ) -> StatePlan:
     """Select a path and compile alternating state/transition segments.
 
@@ -104,10 +160,6 @@ def compile_state_plan(
     ``target`` to use the diagram's stable breadth-first shortest path.
     Reversible edges may be traversed backwards; irreversible ones may not.
     """
-    if branch_policy not in ("exclude", "announce"):
-        raise ValueError(f"Unknown branch policy {branch_policy!r}")
-    callbacks = presenters or {}
-
     chosen: list[StateTransition] = []
     reversed_flags: list[bool] = []
     states: list[ChemicalState] = []
@@ -122,7 +174,7 @@ def compile_state_plan(
             current = source or chosen[0].source
             states.append(diagram.state(current))
             for transition in chosen:
-                current, reversed_edge = _edge_direction(diagram, transition, current)
+                current, reversed_edge = _edge_direction(transition, current)
                 reversed_flags.append(reversed_edge)
                 states.append(diagram.state(current))
             if target is not None and current != target:
@@ -148,7 +200,6 @@ def compile_state_plan(
                 index=0,
                 kind="state",
                 state=states[0],
-                presenter=callbacks.get(states[0].key),
             )
         )
     for transition, reversed_edge, left, right in zip(
@@ -161,8 +212,7 @@ def compile_state_plan(
                 transition=transition,
                 source=left,
                 target=right,
-                reversed=reversed_edge,
-                presenter=callbacks.get(transition.key),
+                is_reversed=reversed_edge,
             )
         )
         segments.append(
@@ -170,27 +220,16 @@ def compile_state_plan(
                 index=len(segments),
                 kind="state",
                 state=right,
-                presenter=callbacks.get(right.key),
             )
         )
 
-    selected = {transition.key for transition in chosen}
-    omitted = tuple(
-        transition.key for transition in diagram.transitions if transition.key not in selected
-    )
     return StatePlan(
         diagram=diagram,
-        states=tuple(states),
-        transitions=tuple(chosen),
         segments=tuple(segments),
-        reversed_transitions=tuple(reversed_flags),
-        branch_policy=branch_policy,
-        omitted_transition_ids=omitted,
     )
 
 
 __all__ = [
-    "BranchPolicy",
     "SegmentKind",
     "StatePlan",
     "StateSegment",
