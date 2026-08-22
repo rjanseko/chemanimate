@@ -233,6 +233,23 @@ def test_cielo_player_walks_the_canonical_hops():
     assert player.beats[3].substrate.key == "mescalinium"
 
 
+def test_player_graph_draws_only_the_walked_hops():
+    from chemanimate.demos.cielo_chemistry import (
+        MESCALINE_CITRATE_TRANSITION_PATH,
+        mescaline_citrate_network,
+        mescaline_citrate_pathway,
+    )
+
+    player = PathwayPlayer(mescaline_citrate_network(), mescaline_citrate_pathway())
+    player.prepare()
+    assert tuple(player.graph.edges) == MESCALINE_CITRATE_TRANSITION_PATH
+    assert "acid_reset" not in player.graph.edges
+    assert "redissolve" not in player.graph.edges
+    assert "lime_reservoir" not in player.graph.edges
+    oil_out = mescaline_citrate_network().transition("oil_out")
+    assert player.graph._bend(oil_out) == 0.0
+
+
 def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     network = _tiny_network()
     pathway = compile_chemical_pathway(
@@ -250,6 +267,12 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     assert player.molecule is not None
     assert player.molecule.term is not None
     assert player.molecule.term.key == "ammonium"
+    assert player.gallery is not None
+    assert any(
+        isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonia"
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule)
+    )
 
 
 class RecordingOverlay(PathwayOverlay):
@@ -327,6 +350,25 @@ def test_cielo_from_water_player_walks_editorial_hops():
     assert player.beats[3].substrate.key == "mescaline"
 
 
+def test_gallery_draws_every_equation_term():
+    from chemanimate.demos.cielo_chemistry import LIME_STEP
+
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    player = PathwayPlayer(network, pathway, gallery_span=1.2)
+    player._stage_step(LIME_STEP)
+    drawn = [
+        mob.term.key
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule) and mob.term is not None
+    ]
+    assert drawn == ["lime", "calcium", "hydroxide"]
+    assert player.molecule.term.key == "lime"
+    assert player._product_items
+
+
 def test_cielo_scene_does_not_author_chemistry_indicates():
     import inspect
 
@@ -336,4 +378,9 @@ def test_cielo_scene_does_not_author_chemistry_indicates():
     assert "step_animations" not in source
     assert "ChemicalEquation" not in source
     assert "MESCALINE_STEP" not in source
+    assert "mescaline_citrate_pathway" not in source
+    assert "_act_network" not in source
+    assert "cielo_from_water_pathway" in source
+    assert "_intro_pathway" in source
+    assert "Cielo from water →" not in source
     assert issubclass(cielo._CieloPathOverlay, PathwayOverlay)

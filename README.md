@@ -120,9 +120,10 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 `ChemicalState`s through the network.
 
 `PathwayPlayer` turns that walk into synchronized beats. Each hop is one
-`StateTransition`. One `scene.play()` flashes the graph edge and pulses the
-reactants while `step_animations()` runs on the substrate molecule; a second
-`scene.play()` pulses the products and morphs to the product structure.
+`StateTransition`. When the equation is staged, every reactant and product is
+also drawn as a `Molecule`. One `scene.play()` flashes the graph edge and
+pulses the reactants while `step_animations()` runs on the substrate; a second
+`scene.play()` pulses the products and morphs the substrate to the product.
 Mapped hops overlay the product using the Step's atom map so corresponding
 atoms interpolate; phase hops have no map, so the molecule
 `ReplacementTransform`s by identity. Pass `overlay=` so scenery (jars, bowls,
@@ -148,6 +149,9 @@ class Demo(Scene):
 factories (`focus_state`, `animate_transition`, `unfocus`). Pass `layout=` to
 place nodes; the default is `process_layout()`, which ranks the graph as a
 left-to-right process. `circular_layout()` remains available for an ellipse.
+`PathwayPlayer` draws only the compiled walk; recycle hops such as
+`acid_reset` stay on the headless network. Pass `transitions=` to draw a
+different subset.
 
 ## Demo
 
@@ -156,13 +160,15 @@ manim -pql src/chemanimate/demos/cielo.py CieloFromWater
 manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 ```
 
-**`CieloFromWater`** is the single Scene: `PathwayPlayer` walks the basing
-network, then a second player walks water-on-crumbs through partition to a
-schematic `(MesH)H2Cit * 1.5 H2O` lattice. Act 3 scenery (bowl, jar, lattice)
-subscribes to beat index through `PathwayOverlay`; the Scene does not author
-equations or `step_animations()`. Chemistry data lives in
-`demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
-solved crystal.
+**`CieloFromWater`** is the single Scene. It opens with the water-to-crystals
+pathway graph, then water is mixed into lime and cactus powder. Lime
+dissociates, hydroxide deprotonates the mescalinium salts, and `PathwayPlayer`
+walks partition through a schematic `(MesH)H2Cit * 1.5 H2O` lattice. Each
+equation is drawn with every species as a `Molecule`. Scenery (bowl, jar,
+lattice) subscribes to beat index through `PathwayOverlay`. Chemistry data
+lives in `demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not
+a solved crystal. The acidic-to-oil basing network stays available as headless
+data; it is not the demo opening.
 
 ## Tests
 

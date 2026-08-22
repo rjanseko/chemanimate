@@ -1,4 +1,4 @@
-"""One demo: the basing network, then water-to-crystals.
+"""One demo: Cielo from water — powder and lime through citrate crystals.
 
 Conceptual chemistry visualization — not an operating procedure. No amounts,
 times, temperatures, or extraction steps.
@@ -37,10 +37,8 @@ from chemanimate.demos.cielo_chemistry import (
     MESCALINIUM,
     cielo_from_water_network,
     cielo_from_water_pathway,
-    mescaline_citrate_network,
-    mescaline_citrate_pathway,
 )
-from chemanimate.drawing import Molecule, PathwayOverlay, PathwayPlayer
+from chemanimate.drawing import Molecule, PathwayOverlay, PathwayPlayer, ReactionNetworkMobject
 from chemanimate.styles import PALETTE
 
 
@@ -187,45 +185,41 @@ class _CieloPathOverlay(PathwayOverlay):
         ]
 
     def _lime(self) -> None:
+        vessel = self.scene._wet_vessel()
         note = Text(
-            "dissolution equilibrium  ·  Ca(OH)2 reservoir",
+            "Ca(OH)2 (s)  →  Ca²⁺  +  2 OH⁻",
             font_size=16,
             color=PALETTE.active,
-        ).move_to([-2.4, 0.35, 0])
+        )
+        note.next_to(vessel[0], DOWN, buff=0.16)
         self.scene._swap(
-            VGroup(note),
-            "Available lime supplies a reversible Ca²⁺ / OH⁻ reservoir",
+            VGroup(vessel, note),
+            "Lime dissociates: a Ca²⁺ / OH⁻ reservoir in the wetted powder",
         )
 
     def _matrix(self) -> None:
-        matrix = RoundedRectangle(
-            width=2.15,
-            height=3.0,
-            corner_radius=0.18,
+        vessel = self.scene._wet_vessel()
+        label = Text(
+            "cactus matrix\n(schematic)",
+            font_size=16,
             color=PALETTE.matrix,
-            fill_color=PALETTE.matrix,
-            fill_opacity=0.22,
-            stroke_width=2,
-        ).move_to([-4.4, 0.05, 0])
-        label = Text("plant matrix\n(schematic)", font_size=16, color=PALETTE.matrix).move_to(
-            matrix
-        )
+        ).next_to(vessel[0], LEFT, buff=0.2)
         self.scene._swap(
-            VGroup(matrix, label),
-            "OH⁻ deprotonates mescalinium at the primary ammonium",
+            VGroup(vessel, label),
+            "OH⁻ deprotonates mescalinium salts in the cactus powder",
         )
 
     def _jar(self) -> None:
         jar = RoundedRectangle(
-            width=5.4,
-            height=3.15,
+            width=5.0,
+            height=2.35,
             corner_radius=0.12,
             color=PALETTE.ink,
             stroke_width=3,
-        ).move_to([-1.15, 0.15, 0])
+        ).move_to([-1.15, 1.25, 0])
         organic = RoundedRectangle(
-            width=5.28,
-            height=1.35,
+            width=4.88,
+            height=1.0,
             corner_radius=0.04,
             color=PALETTE.organic,
             fill_color=PALETTE.organic,
@@ -233,8 +227,8 @@ class _CieloPathOverlay(PathwayOverlay):
             stroke_width=0,
         ).move_to(jar.get_center() + UP * 0.68)
         aqueous = RoundedRectangle(
-            width=5.28,
-            height=1.55,
+            width=4.88,
+            height=1.15,
             corner_radius=0.04,
             color=PALETTE.aqua,
             fill_color=PALETTE.wet,
@@ -273,7 +267,7 @@ class _CieloPathOverlay(PathwayOverlay):
 
     def _lattice(self) -> None:
         cells = VGroup()
-        for x, y in ((-3.15, 0.55), (-0.35, 0.55), (-3.15, -1.05), (-0.35, -1.05)):
+        for x, y in ((-3.15, 1.35), (-0.35, 1.35), (-3.15, -0.15), (-0.35, -0.15)):
             cell = repeat_cell().scale(0.36).move_to([x, y, 0])
             cells.add(cell)
         frames = VGroup(*[cell_outline(cell, shear=0.10) for cell in cells])
@@ -284,23 +278,15 @@ class _CieloPathOverlay(PathwayOverlay):
 
 
 class CieloFromWater(Scene):
-    """Basing network, then water-on-crumbs through citrate crystals."""
+    """Water mixed into lime and cactus powder, through citrate crystals."""
 
     def construct(self) -> None:
         self.camera.background_color = PALETTE.canvas
         self.stage = VGroup()
         self.caption = Text("", font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.22)
         self.add(self.caption)
-
-        self._act_network()
-        self._wipe()
+        self._intro_pathway()
         self._act_path()
-
-    def _wipe(self) -> None:
-        leftovers = [mob for mob in list(self.mobjects) if mob is not self.caption]
-        if leftovers:
-            self.play(*[FadeOut(mob) for mob in leftovers], run_time=0.3)
-        self.stage = VGroup()
 
     def _say(self, text: str) -> None:
         target = Text(text, font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.22)
@@ -308,28 +294,30 @@ class CieloFromWater(Scene):
             target.scale_to_fit_width(12.4)
         self.play(Transform(self.caption, target), run_time=0.28)
 
-    def _act_network(self) -> None:
-        heading = Text("Basing reaction network", font_size=28, color=PALETTE.ink).to_edge(
-            UP, buff=0.16
+    def _intro_pathway(self) -> None:
+        network = cielo_from_water_network()
+        pathway = cielo_from_water_pathway()
+        graph = ReactionNetworkMobject(
+            network,
+            transitions=tuple(hop.key for hop in pathway.transitions),
+            node_width=2.45,
+            spacing=(3.2, 2.25),
+            fit=(12.6, 6.4),
         )
-        self.play(FadeIn(heading), run_time=0.4)
-        self._say("One pathway through the full graph: acidic salt to freebase oil")
-        PathwayPlayer(
-            mescaline_citrate_network(),
-            mescaline_citrate_pathway(),
-        ).play(self)
-        self.wait(0.3)
+        self.play(FadeIn(graph), run_time=0.7)
+        self._say("From water addition to crystallization")
+        self.play(*graph.focus_state(pathway.states[0].key), run_time=0.35)
+        for hop in pathway.transitions:
+            self.play(
+                *graph.focus_state(hop.target),
+                graph.animate_transition(hop.key, run_time=0.5),
+                run_time=0.5,
+            )
+        self.play(*graph.unfocus(), FadeOut(graph), run_time=0.45)
 
     def _act_path(self) -> None:
-        title = Text("Water on wet crumbs → citrate crystals", font_size=28, color=PALETTE.ink)
-        subtitle = Text(
-            "Conceptual chemistry visualization — not an operating procedure.",
-            font_size=16,
-            color=PALETTE.muted,
-        )
-        heading = VGroup(title, subtitle).arrange(DOWN, buff=0.08).to_edge(UP, buff=0.18)
         self.steps = self._roadmap()
-        self.play(FadeIn(heading), FadeIn(self.steps), run_time=0.45)
+        self.play(FadeIn(self.steps), run_time=0.35)
 
         self._mark(0)
         self._show_crumbs()
@@ -354,7 +342,7 @@ class CieloFromWater(Scene):
 
     def _roadmap(self) -> VGroup:
         labels = (
-            "crumbs",
+            "powder",
             "water",
             "lime",
             "freebase",
@@ -375,7 +363,7 @@ class CieloFromWater(Scene):
             )
             text = Text(f"{index + 1} {name}", font_size=12, color=PALETTE.muted)
             chips.add(VGroup(chip, text))
-        chips.arrange(RIGHT, buff=0.12).move_to([0, 2.55, 0])
+        chips.arrange(RIGHT, buff=0.12).to_edge(UP, buff=0.16)
         self.chips = chips
         return chips
 
@@ -404,14 +392,27 @@ class CieloFromWater(Scene):
 
     def _bowl(self, wet: bool = False) -> RoundedRectangle:
         return RoundedRectangle(
-            width=5.2,
-            height=2.4,
+            width=4.8,
+            height=1.85,
             corner_radius=0.45,
             color=PALETTE.matrix if wet else PALETTE.dry_stroke,
             fill_color=PALETTE.wet if wet else PALETTE.dry,
             fill_opacity=0.55,
             stroke_width=3,
-        ).move_to([0, -0.15, 0])
+        ).move_to([0, 1.35, 0])
+
+    def _wet_vessel(self) -> VGroup:
+        wet = self._bowl(wet=True)
+        crumbs = self._crumbs()
+        crumbs.shift(wet.get_center())
+        meniscus = Line(
+            wet.get_left() + RIGHT * 0.2,
+            wet.get_right() + LEFT * 0.2,
+            color=PALETTE.aqua,
+            stroke_width=3,
+        )
+        meniscus.shift(UP * 0.35)
+        return VGroup(wet, crumbs, meniscus)
 
     def _crumbs(self, seed: int = 7) -> VGroup:
         rng = np.random.default_rng(seed)
@@ -447,15 +448,16 @@ class CieloFromWater(Scene):
     def _show_crumbs(self) -> None:
         bowl = self._bowl()
         crumbs = self._crumbs()
+        crumbs.shift(bowl.get_center())
         note = Text(
-            "schematic plant matrix + lime  ·  already in the vessel",
+            "schematic cactus powder + lime  ·  already in the vessel",
             font_size=16,
             color=PALETTE.matrix,
         )
         note.next_to(bowl, DOWN, buff=0.16)
         self._swap(
             VGroup(bowl, crumbs, note),
-            "Start: wet crumbs wait in the vessel; water has not been added yet",
+            "Start: cactus powder and lime, already in the vessel",
         )
 
     def _add_water(self) -> None:
@@ -470,20 +472,17 @@ class CieloFromWater(Scene):
             *[drop.animate.shift(DOWN * (1.25 + 0.06 * i)) for i, drop in enumerate(drops)],
             run_time=0.9,
         )
-        wet = self._bowl(wet=True)
-        meniscus = Line(
-            wet.get_left() + RIGHT * 0.2,
-            wet.get_right() + LEFT * 0.2,
-            color=PALETTE.aqua,
-            stroke_width=3,
+        vessel = self._wet_vessel()
+        note = Text(
+            "water mixed into lime / cactus powder (schematic)",
+            font_size=16,
+            color=PALETTE.contact,
         )
-        meniscus.shift(UP * 0.35)
-        note = Text("water wets and swells the crumb matrix (schematic)", font_size=16, color=PALETTE.contact)
-        note.next_to(wet, DOWN, buff=0.16)
-        self.play(FadeOut(drops), FadeOut(self.stage), FadeIn(wet), FadeIn(meniscus), run_time=0.55)
+        note.next_to(vessel[0], DOWN, buff=0.16)
+        self.play(FadeOut(drops), FadeOut(self.stage), FadeIn(vessel), run_time=0.55)
         self.play(FadeIn(note), run_time=0.4)
-        self.stage = VGroup(wet, meniscus, note)
-        self._say("Water is added: aqueous microregions form around the crumbs")
+        self.stage = VGroup(vessel, note)
+        self._say("Water is mixed with the lime and cactus powder")
 
 
 __all__ = ["CieloFromWater"]

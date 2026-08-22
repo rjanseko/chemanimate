@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping as LayoutMapping
+from collections.abc import Sequence
 
 import numpy as np
 from manim import (
@@ -178,6 +179,20 @@ class _ChemicalStateCard(VGroup):
         self.add(self.card, rows, self.halo)
 
 
+def select_transitions(
+    network: ReactionNetwork,
+    keys: Sequence[str] | None = None,
+) -> tuple[StateTransition, ...]:
+    """Return ``network`` hops, or the subset named by ``keys`` in that order."""
+    if keys is None:
+        return network.transitions
+    by_key = {transition.key: transition for transition in network.transitions}
+    missing = [key for key in keys if key not in by_key]
+    if missing:
+        raise KeyError(f"unknown transition(s): {missing}")
+    return tuple(by_key[key] for key in keys)
+
+
 class ReactionNetworkMobject(VGroup):
     """Cycle-capable visual graph for :class:`ReactionNetwork`.
 
@@ -185,6 +200,8 @@ class ReactionNetworkMobject(VGroup):
     transitions bow to opposite sides, and self-transitions route as loops.
     Pass ``layout`` to place nodes; otherwise :func:`process_layout` ranks
     the graph as a process (chains wrap in a snake; parallel states stack).
+    Pass ``transitions=`` to draw a subset of hops; recycle edges stay on the
+    headless network.
     """
 
     def __init__(
@@ -196,12 +213,14 @@ class ReactionNetworkMobject(VGroup):
         spacing: tuple[float, float] = (3.8, 2.45),
         radius: tuple[float, float] | None = None,
         layout: LayoutMapping[str, np.ndarray] | None = None,
+        transitions: Sequence[str] | None = None,
         edge_labels: bool = True,
         fit: tuple[float, float] | None = (13.6, 6.2),
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.network = network
+        self.drawn = select_transitions(network, transitions)
         palette = palette or PALETTE
         self.edge_color = palette.frame
         self.edge_label_color = palette.cation
@@ -248,7 +267,7 @@ class ReactionNetworkMobject(VGroup):
         return {key: np.asarray(layout[key], dtype=float) for key in keys}
 
     def _connect(self, edge_labels: bool, palette: Palette) -> None:
-        for transition in self.network.transitions:
+        for transition in self.drawn:
             connector, label_point = self._connector(transition)
             connector.set_stroke(color=self.edge_color, width=2.5, opacity=0.85)
             if transition.reversible:
@@ -347,9 +366,14 @@ class ReactionNetworkMobject(VGroup):
         return connector, midpoint + offset
 
     def _bend(self, transition: StateTransition) -> float:
-        reverse = self.network.transitions_between(
-            transition.target, transition.source
-        )
+        drawn = {hop.key for hop in self.drawn}
+        reverse = [
+            hop
+            for hop in self.network.transitions_between(
+                transition.target, transition.source
+            )
+            if hop.key in drawn
+        ]
         if not reverse:
             return 0.0
         return 0.7
@@ -394,4 +418,4 @@ class ReactionNetworkMobject(VGroup):
         return ShowPassingFlash(connector, time_width=0.5, run_time=run_time)
 
 
-__all__ = ["ReactionNetworkMobject"]
+__all__ = ["ReactionNetworkMobject", "select_transitions"]

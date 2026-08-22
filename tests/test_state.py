@@ -315,3 +315,19 @@ def test_network_layout_requires_every_state():
             radius=(1.0, 1.0),
             layout={"left": np.zeros(3)},
         )
+
+
+def test_select_transitions_keeps_recycle_hops_off_the_walk():
+    from chemanimate.demos.cielo_chemistry import (
+        MESCALINE_CITRATE_TRANSITION_PATH,
+        mescaline_citrate_network,
+    )
+    from chemanimate.drawing.network import select_transitions
+
+    network = mescaline_citrate_network()
+    drawn = select_transitions(network, MESCALINE_CITRATE_TRANSITION_PATH)
+    assert tuple(hop.key for hop in drawn) == MESCALINE_CITRATE_TRANSITION_PATH
+    assert "acid_reset" not in {hop.key for hop in drawn}
+    assert "redissolve" not in {hop.key for hop in drawn}
+    with pytest.raises(KeyError, match="unknown transition"):
+        select_transitions(network, ("missing",))
