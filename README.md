@@ -56,14 +56,14 @@ balls = mol.with_style("ball-and-stick")
 src/chemanimate/
 ├── styles.py     Element palettes, AtomStyle, molecule render styles (headless)
 ├── canvas.py     Dark presentation palette (headless)
-├── models/       Atom/Bond records, Molecule, mhchem labels / ChemicalEquation
-├── process/      Reagents, ChemicalStateDiagram, StatePlan, state-diagram Manim
+├── models/       Molecular and reagent chemistry, Molecule, mhchem labels
+├── process/      ChemicalStateDiagram, StatePlan, state-diagram Manim
 └── demos/        Narratives and runnable Scenes
 ```
 
 | Package | Role |
 | --- | --- |
-| **`chemanimate.models`** | RDKit helpers, `Molecule`, `ChemicalEquation`, `formula_to_tex` |
+| **`chemanimate.models`** | RDKit helpers, reagents/terms, `Molecule`, chemical notation |
 | **`chemanimate.styles`** | Palettes and render treatments (Manim-free) |
 | **`chemanimate.canvas`** | Shared dark canvas colors (Manim-free) |
 | **`chemanimate.process`** | Headless reagents / state graph / plan compilation |
@@ -88,13 +88,13 @@ Transitions may be reversible, reciprocal, self-looping, or cyclic. Plans are
 always linear: `state → transition → state → …`.
 
 ```python
-from chemanimate.process import Term, compile_state_plan, reagent
+from chemanimate.models import Term, reagent
+from chemanimate.process import compile_state_plan
 from chemanimate.demos import mescaline_citrate_state_diagram
 
-oh = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-", phase="aq")
+oh = reagent("hydroxide", "[OH-]", tex="OH-", phase="aq")
 mes = reagent(
     "mes",
-    "mescaline",
     "COc1cc(CCN)cc(OC)c1OC",
     tex="Mes",
     phase="aq",

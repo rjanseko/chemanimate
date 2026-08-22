@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from chemanimate.process import StateTransition, Term, derive, reagent
+from chemanimate.models import Term, derive, reagent
+from chemanimate.process import StateTransition
 
 
 def test_reagent_reports_rdkit_facts_and_hydrate_composition():
     salt = reagent(
         "calcium_chloride",
-        "calcium chloride dihydrate",
         "[Ca+2].[Cl-].[Cl-]",
         tex="CaCl2 * 2 H2O",
         phase="s",
@@ -33,20 +33,19 @@ def test_reagent_reports_rdkit_facts_and_hydrate_composition():
 )
 def test_reagent_rejects_invalid_inputs(kwargs, message):
     with pytest.raises(ValueError, match=message):
-        reagent("bad", "bad reagent", tex="X", **kwargs)
+        reagent("bad", tex="X", **kwargs)
 
 
 def test_transition_checks_atom_and_charge_balance():
-    ammonium = reagent("ammonium", "ammonium", "[NH4+]", tex="NH4+")
-    hydroxide = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-")
-    ammonia = reagent("ammonia", "ammonia", "N", tex="NH3")
-    water = reagent("water", "water", "O", tex="H2O", phase="l")
+    ammonium = reagent("ammonium", "[NH4+]", tex="NH4+")
+    hydroxide = reagent("hydroxide", "[OH-]", tex="OH-")
+    ammonia = reagent("ammonia", "N", tex="NH3")
+    water = reagent("water", "O", tex="H2O", phase="l")
 
     balanced = StateTransition(
         "deprotonate",
         "ammonium",
         "ammonia",
-        "Ammonium deprotonation",
         (Term(ammonium), Term(hydroxide)),
         (Term(ammonia), Term(water)),
     )
@@ -54,7 +53,6 @@ def test_transition_checks_atom_and_charge_balance():
         "missing_water",
         "ammonium",
         "ammonia",
-        "Unbalanced deprotonation",
         (Term(ammonium), Term(hydroxide)),
         (Term(ammonia),),
     )
@@ -68,12 +66,11 @@ def test_transition_checks_atom_and_charge_balance():
 
 
 def test_derive_runs_smarts_instead_of_accepting_a_declared_product():
-    ammonia = reagent("ammonia", "ammonia", "N", tex="NH3")
+    ammonia = reagent("ammonia", "N", tex="NH3")
     ammonium = derive(
         ammonia,
         "[N:1]>>[N+:1]",
         key="ammonium",
-        name="ammonium",
         tex="NH4+",
     )
 
@@ -82,12 +79,11 @@ def test_derive_runs_smarts_instead_of_accepting_a_declared_product():
 
 
 def test_derive_rejects_a_non_matching_transform():
-    water = reagent("water", "water", "O", tex="H2O", phase="l")
+    water = reagent("water", "O", tex="H2O", phase="l")
     with pytest.raises(ValueError, match="does not apply"):
         derive(
             water,
             "[N:1]>>[N+:1]",
             key="impossible",
-            name="impossible",
             tex="X",
         )

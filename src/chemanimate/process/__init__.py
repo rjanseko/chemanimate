@@ -1,6 +1,6 @@
 """Headless chemistry models, state diagrams, and plan compilation."""
 
-from chemanimate.process.model import (
+from chemanimate.models.chemistry import (
     Reagent,
     Term,
     derive,

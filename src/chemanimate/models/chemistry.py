@@ -4,8 +4,7 @@ Manim is never imported here, so the chemistry is unit-testable headlessly.
 
 A :class:`Reagent` is a multiset of RDKit components, so ions, salts and
 fractional hydrates (``1.5 H2O``) all describe one bench-level species.
-:class:`ChemicalStateDiagram` (in ``state.py``) is the graph these types feed;
-there is no separate process DAG or parallel step model.
+State diagrams in ``chemanimate.process`` consume these chemistry models.
 """
 
 from __future__ import annotations
@@ -80,7 +79,7 @@ def hill_formula(counts: dict[str, float], charge: float = 0.0) -> str:
 
 @dataclass(frozen=True)
 class Component:
-    """One RDKit-parseable piece of a reagent, with a (possibly fractional) count."""
+    """One RDKit-parseable piece of a reagent, with a fractional count."""
 
     smiles: str
     count: float = 1.0
@@ -92,14 +91,9 @@ class Component:
 
 @dataclass(frozen=True)
 class Reagent:
-    """A named bench-level species: ion, molecule, salt or hydrate.
-
-    ``tex`` is the mhchem-subset formula source used for display; the RDKit
-    components carry the real composition used for balance checks.
-    """
+    """A bench-level species: ion, molecule, salt, or hydrate."""
 
     key: str
-    name: str
     components: tuple[Component, ...]
     tex: str
     phase: str = "aq"
@@ -140,9 +134,9 @@ class Reagent:
             parts.extend([component.facts.canonical] * max(reps, 1))
         return ".".join(parts)
 
+
 def reagent(
     key: str,
-    name: str,
     smiles: str,
     *,
     tex: str,
@@ -157,12 +151,11 @@ def reagent(
     if not components:
         raise ValueError(f"Reagent {key!r} needs at least one SMILES component")
     for component in components:
-        component.facts  # parse eagerly so a bad SMILES fails at construction
+        component.facts
     if hydrate:
         components.append(Component("O", float(hydrate)))
     return Reagent(
         key=key,
-        name=name,
         components=tuple(components),
         tex=tex,
         phase=phase,
@@ -177,11 +170,7 @@ class Term:
     reagent: Reagent
     count: float = 1.0
     phase: str | None = None
-    marker: str | None = None  # "v" precipitate, "^" gas
-
-    @property
-    def key(self) -> str:
-        return self.reagent.key
+    marker: str | None = None
 
 
 @lru_cache(maxsize=None)
@@ -224,15 +213,10 @@ def derive(
     smarts: str,
     *,
     key: str,
-    name: str,
     tex: str,
     phase: str | None = None,
 ) -> Reagent:
-    """Build the product reagent by *running* ``smarts`` on ``source``.
-
-    Raises when the transform does not apply or is ambiguous, so a broken
-    SMARTS fails loudly at construction instead of silently hardcoding.
-    """
+    """Build a product reagent by running ``smarts`` on ``source``."""
     products = _apply_smarts(smarts, _substrate_smiles(source))
     if not products:
         raise ValueError(f"SMARTS {smarts!r} does not apply to {source.key!r}")
@@ -242,8 +226,10 @@ def derive(
         )
     return reagent(
         key=key,
-        name=name,
         smiles=products[0],
         tex=tex,
         phase=phase or source.phase,
     )
+
+
+__all__ = ["Reagent", "Term", "derive", "reagent"]

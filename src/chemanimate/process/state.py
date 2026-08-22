@@ -11,7 +11,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from chemanimate.process.model import (
+from chemanimate.models.chemistry import (
     BALANCE_TOL,
     Term,
     _term_totals,
@@ -61,21 +61,16 @@ class StateTransition:
     key: str
     source: str
     target: str
-    title: str
     reactants: tuple[Term, ...]
     products: tuple[Term, ...]
     reversible: bool = False
-    equilibrium: bool = False
     conditions: str | None = None
-    kind: str = "reaction"
 
     def __post_init__(self) -> None:
         if not self.key:
             raise ValueError("StateTransition key cannot be empty")
         if not self.reactants or not self.products:
             raise ValueError(f"Transition {self.key!r} needs reactants and products")
-        if self.equilibrium and not self.reversible:
-            object.__setattr__(self, "reversible", True)
 
     @property
     def arrow(self) -> str:

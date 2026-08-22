@@ -19,33 +19,25 @@ SegmentKind = Literal["state", "transition"]
 class StateSegment:
     """One state arrival or directed transition in a selected traversal."""
 
-    index: int
     kind: SegmentKind
     state: ChemicalState | None = None
     transition: StateTransition | None = None
-    source: ChemicalState | None = None
-    target: ChemicalState | None = None
     is_reversed: bool = False
 
     def __post_init__(self) -> None:
-        if self.index < 0:
-            raise ValueError("StateSegment index cannot be negative")
         if self.kind == "state":
             if self.state is None:
                 raise ValueError("A state segment requires state")
-            if any(
-                item is not None
-                for item in (self.transition, self.source, self.target)
-            ) or self.is_reversed:
+            if self.transition is not None or self.is_reversed:
                 raise ValueError("A state segment cannot contain transition data")
             return
         if self.kind == "transition":
-            if self.transition is None or self.source is None or self.target is None:
-                raise ValueError(
-                    "A transition segment requires transition, source, and target"
-                )
+            if self.transition is None:
+                raise ValueError("A transition segment requires transition")
             if self.state is not None:
                 raise ValueError("A transition segment cannot contain state")
+            if self.is_reversed and not self.transition.reversible:
+                raise ValueError("An irreversible transition cannot be reversed")
             return
         raise ValueError(f"Unknown segment kind {self.kind!r}")
 
@@ -61,16 +53,11 @@ class StateSegment:
 class StatePlan:
     """A linear, executable view of a graph that may contain cycles."""
 
-    diagram: ChemicalStateDiagram
     segments: tuple[StateSegment, ...]
 
     def __post_init__(self) -> None:
         if not self.segments:
             raise ValueError("StatePlan requires at least one segment")
-        if tuple(segment.index for segment in self.segments) != tuple(
-            range(len(self.segments))
-        ):
-            raise ValueError("StatePlan segment indices must be contiguous")
         expected = tuple(
             "state" if index % 2 == 0 else "transition"
             for index in range(len(self.segments))
@@ -80,7 +67,15 @@ class StatePlan:
         for previous, edge, following in zip(
             self.segments[::2], self.segments[1::2], self.segments[2::2]
         ):
-            if edge.source is not previous.state or edge.target is not following.state:
+            transition = cast(StateTransition, edge.transition)
+            source = transition.target if edge.is_reversed else transition.source
+            target = transition.source if edge.is_reversed else transition.target
+            if (
+                previous.state is None
+                or following.state is None
+                or previous.state.key != source
+                or following.state.key != target
+            ):
                 raise ValueError("Transition segment endpoints must match adjacent states")
 
     @property
@@ -197,34 +192,28 @@ def compile_state_plan(
     if states:
         segments.append(
             StateSegment(
-                index=0,
                 kind="state",
                 state=states[0],
             )
         )
-    for transition, reversed_edge, left, right in zip(
-        chosen, reversed_flags, states, states[1:]
+    for transition, reversed_edge, right in zip(
+        chosen, reversed_flags, states[1:]
     ):
         segments.append(
             StateSegment(
-                index=len(segments),
                 kind="transition",
                 transition=transition,
-                source=left,
-                target=right,
                 is_reversed=reversed_edge,
             )
         )
         segments.append(
             StateSegment(
-                index=len(segments),
                 kind="state",
                 state=right,
             )
         )
 
     return StatePlan(
-        diagram=diagram,
         segments=tuple(segments),
     )
 

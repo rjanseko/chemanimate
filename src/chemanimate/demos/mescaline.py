@@ -26,15 +26,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from chemanimate.models import Term, derive, reagent
 from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
     StatePlan,
     StateTransition,
-    Term,
     compile_state_plan,
-    derive,
-    reagent,
 )
 
 MESCALINE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
@@ -88,13 +86,12 @@ CARBOXYL_DEPROTONATION = "[CX3:1](=[OX1:2])[OX2H1:3]>>[CX3:1](=[OX1:2])[O-:3]"
 
 PKA1, PKA2, PKA3 = CITRIC_PKA
 
-WATER = reagent("water", "water", WATER_SMILES, tex="H2O", phase="l")
-HYDROXIDE = reagent("hydroxide", "hydroxide", HYDROXIDE_SMILES, tex="OH-")
-CALCIUM = reagent("calcium", "calcium ion", CALCIUM_ION_SMILES, tex="Ca^2+")
+WATER = reagent("water", WATER_SMILES, tex="H2O", phase="l")
+HYDROXIDE = reagent("hydroxide", HYDROXIDE_SMILES, tex="OH-")
+CALCIUM = reagent("calcium", CALCIUM_ION_SMILES, tex="Ca^2+")
 
 LIME = reagent(
     "lime",
-    "slaked lime",
     CALCIUM_HYDROXIDE_SMILES,
     tex="Ca(OH)2",
     phase="s",
@@ -102,21 +99,18 @@ LIME = reagent(
 
 MESCALINIUM = reagent(
     "mescalinium",
-    "mescalinium cation",
     MESCALINIUM_SMILES,
     tex="MesH+",
 )
 
 DIHYDROGEN_CITRATE = reagent(
     "dihydrogen_citrate",
-    "dihydrogen citrate",
     DIHYDROGEN_CITRATE_SMILES,
     tex="H2Cit-",
 )
 
 CITRATE_SALT = reagent(
     "citrate_salt",
-    "mescaline citrate sesquihydrate",
     f"{MESCALINIUM_SMILES}.{DIHYDROGEN_CITRATE_SMILES}",
     tex="(MesH)H2Cit * 1.5 H2O",
     phase="s",
@@ -128,7 +122,6 @@ HYDROGEN_CITRATE = derive(
     DIHYDROGEN_CITRATE,
     CARBOXYL_DEPROTONATION,
     key="hydrogen_citrate",
-    name="hydrogen citrate",
     tex="HCit^2-",
 )
 
@@ -136,7 +129,6 @@ CITRATE = derive(
     HYDROGEN_CITRATE,
     CARBOXYL_DEPROTONATION,
     key="citrate",
-    name="citrate",
     tex="Cit^3-",
 )
 
@@ -144,13 +136,11 @@ MESCALINE = derive(
     MESCALINIUM,
     AMMONIUM_DEPROTONATION,
     key="mescaline",
-    name="mescaline freebase",
     tex="Mes",
 )
 
 MESCALINE_OIL = reagent(
     "mescaline_oil",
-    "freebase oil",
     MESCALINE.canonical_smiles,
     tex="Mes",
     phase="l",
@@ -158,7 +148,6 @@ MESCALINE_OIL = reagent(
 
 CALCIUM_CITRATE = reagent(
     "calcium_citrate",
-    "calcium citrate tetrahydrate",
     ".".join([CALCIUM_ION_SMILES] * 3 + [CITRATE.canonical_smiles] * 2),
     tex="Ca3(Cit)2 * 4 H2O",
     phase="s",
@@ -166,9 +155,7 @@ CALCIUM_CITRATE = reagent(
     structure=CITRATE.canonical_smiles,
 )
 
-HYDRONIUM = reagent(
-    "hydronium", "hydronium", "[OH3+]", tex="H3O+", phase="aq"
-)
+HYDRONIUM = reagent("hydronium", "[OH3+]", tex="H3O+", phase="aq")
 
 MESCALINE_CITRATE_TRANSITION_PATH = (
     "citrate_a2",
@@ -230,85 +217,65 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             "citrate_a2",
             "acidic",
             "buffer_a2",
-            "Second citrate deprotonation",
             (Term(DIHYDROGEN_CITRATE), Term(HYDROXIDE)),
             (Term(HYDROGEN_CITRATE), Term(WATER)),
             reversible=True,
-            equilibrium=True,
             conditions="OH-",
-            kind="acid_base",
         ),
         StateTransition(
             "lime_reservoir",
             "buffer_a2",
             "buffer_a2",
-            "Lime hydroxide reservoir",
             (Term(LIME),),
             (Term(CALCIUM), Term(HYDROXIDE, 2)),
             reversible=True,
-            equilibrium=True,
-            kind="equilibrium",
         ),
         StateTransition(
             "citrate_a3",
             "buffer_a2",
             "buffer_a3",
-            "Third citrate deprotonation",
             (Term(HYDROGEN_CITRATE), Term(HYDROXIDE)),
             (Term(CITRATE), Term(WATER)),
             reversible=True,
-            equilibrium=True,
             conditions="OH-",
-            kind="acid_base",
         ),
         StateTransition(
             "precipitate",
             "buffer_a3",
             "buffer_removed",
-            "Calcium citrate precipitation",
             (Term(CALCIUM, 3), Term(CITRATE, 2), Term(WATER, 4)),
             (Term(CALCIUM_CITRATE, marker="v"),),
-            kind="precipitation",
         ),
         StateTransition(
             "deprotonate",
             "buffer_removed",
             "freebase_aq",
-            "Mescalinium deprotonation",
             (Term(MESCALINIUM), Term(HYDROXIDE)),
             (Term(MESCALINE), Term(WATER)),
             reversible=True,
-            equilibrium=True,
             conditions="OH-",
-            kind="acid_base",
         ),
         StateTransition(
             "oil_out",
             "freebase_aq",
             "oil",
-            "Freebase oils out",
             (Term(MESCALINE),),
             (Term(MESCALINE_OIL),),
-            kind="partition",
         ),
         StateTransition(
             "redissolve",
             "oil",
             "freebase_aq",
-            "Freebase redissolves",
             (Term(MESCALINE_OIL),),
             (Term(MESCALINE),),
-            kind="partition",
         ),
         StateTransition(
             "acid_reset",
             "oil",
             "acidic",
-            "Acidification returns the salt",
             (Term(MESCALINE_OIL), Term(HYDRONIUM)),
             (Term(MESCALINIUM), Term(WATER)),
             conditions="H3O+",
-            kind="acid_base",
         ),
     )
     return ChemicalStateDiagram(

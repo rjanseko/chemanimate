@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 
 import numpy as np
 from manim import (
@@ -59,67 +58,6 @@ def _wrapped_text(
     ).arrange(DOWN, buff=line_buff, aligned_edge=LEFT)
 
 
-@dataclass(frozen=True)
-class _GraphPalette:
-    accent: dict[str, str]
-    default_accent: str
-    title: str
-    equation: str
-    edge: str
-    edge_label: str
-    active: str
-    card_fill: str = CARD_FILL
-    badge_fill: str = CARD_BACK
-
-    def accent_for(self, kind: str) -> str:
-        return self.accent.get(kind, self.default_accent)
-
-
-def _palette_from_style(style: AtomStyle) -> _GraphPalette:
-    return _GraphPalette(
-        accent={
-            "dissolution": style.color_for("O"),
-            "equilibrium": style.color_for("Ca"),
-            "acid_base": style.color_for("N"),
-            "precipitation": style.negative_charge_color,
-            "partition": style.color_for("S"),
-        },
-        default_accent=style.color_for("C"),
-        title=style.color_for("H"),
-        equation=style.color_for("H"),
-        edge=style.bond_color,
-        edge_label=style.positive_charge_color,
-        active=style.positive_charge_color,
-    )
-
-
-def _rounded_path(route, radius: float = 0.45) -> list[tuple[np.ndarray, ...]]:
-    """Build cubic segments without spline overshoot around route corners."""
-    segments: list[tuple[np.ndarray, ...]] = []
-
-    def straight(start, end):
-        delta = end - start
-        segments.append((start, start + delta / 3, start + 2 * delta / 3, end))
-
-    cursor = route[0]
-    for before, corner, after in zip(route, route[1:], route[2:]):
-        incoming, outgoing = corner - before, after - corner
-        len_in = float(np.linalg.norm(incoming))
-        len_out = float(np.linalg.norm(outgoing))
-        if len_in < 1e-9 or len_out < 1e-9:
-            continue
-        unit_in, unit_out = incoming / len_in, outgoing / len_out
-        cut = min(radius, len_in / 2, len_out / 2)
-        entry, exit_ = corner - unit_in * cut, corner + unit_out * cut
-        straight(cursor, entry)
-        segments.append(
-            (entry, corner - unit_in * cut * 0.45, corner + unit_out * cut * 0.45, exit_)
-        )
-        cursor = exit_
-    straight(cursor, route[-1])
-    return segments
-
-
 class _FlowConnector(TipableVMobject):
     def __init__(
         self,
@@ -127,19 +65,14 @@ class _FlowConnector(TipableVMobject):
         *,
         tip_length: float = 0.18,
         tip_width: float = 0.16,
-        corner_radius: float = 0.45,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         route = [np.array(point, dtype=float) for point in points]
-        if len(route) == 4:
-            self.start_new_path(route[0])
-            self.add_cubic_bezier_curve_to(*route[1:])
-        else:
-            segments = _rounded_path(route, corner_radius)
-            self.start_new_path(segments[0][0])
-            for segment in segments:
-                self.add_cubic_bezier_curve_to(*segment[1:])
+        if len(route) != 4:
+            raise ValueError("Flow connectors require four cubic Bézier points")
+        self.start_new_path(route[0])
+        self.add_cubic_bezier_curve_to(*route[1:])
         self.add_tip(tip_length=tip_length, tip_width=tip_width)
 
 
@@ -237,7 +170,7 @@ class _ChemicalStateCard(VGroup):
         state: ChemicalState,
         *,
         template,
-        palette: _GraphPalette,
+        style: AtomStyle,
         width: float = 3.15,
         title_font_size: int = 20,
         formula_font_size: int = 25,
@@ -245,21 +178,19 @@ class _ChemicalStateCard(VGroup):
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
-        self.state = state
-        self.palette = palette
-        accent = palette.accent_for("equilibrium" if state.phase == "aq" else "partition")
+        accent = style.color_for("Ca" if state.phase == "aq" else "S")
         inner = width - 0.34
         title = _wrapped_text(
             state.title,
             max_width=inner,
             font_size=title_font_size,
-            color=palette.title,
+            color=style.color_for("H"),
         )
         body = _composition(state.composition, include_phase=True)
         self.composition = MathTex(
             formula_to_tex(body),
             font_size=formula_font_size,
-            color=palette.equation,
+            color=style.color_for("H"),
             tex_template=template,
         )
         if self.composition.width > inner:
@@ -277,7 +208,7 @@ class _ChemicalStateCard(VGroup):
                 _badge(
                     source,
                     template=template,
-                    color=palette.active,
+                    color=style.positive_charge_color,
                     font_size=badge_font_size,
                 )
             )
@@ -295,7 +226,7 @@ class _ChemicalStateCard(VGroup):
             height=max(1.25, rows.height + 0.34),
             corner_radius=0.13,
             color=accent,
-            fill_color=palette.card_fill,
+            fill_color=CARD_FILL,
             fill_opacity=0.97,
             stroke_width=2.2,
         )
@@ -304,7 +235,7 @@ class _ChemicalStateCard(VGroup):
             width=self.card.width + 0.14,
             height=self.card.height + 0.14,
             corner_radius=0.18,
-            color=palette.active,
+            color=style.positive_charge_color,
             stroke_width=4,
             fill_opacity=0,
         ).move_to(self.card)
@@ -324,7 +255,6 @@ class StateDiagramMobject(VGroup):
         diagram: ChemicalStateDiagram,
         *,
         style: AtomStyle | None = None,
-        palette: _GraphPalette | None = None,
         node_width: float = 3.15,
         radius: tuple[float, float] = (5.0, 2.2),
         edge_labels: bool = True,
@@ -333,46 +263,45 @@ class StateDiagramMobject(VGroup):
     ) -> None:
         super().__init__(**kwargs)
         self.diagram = diagram
-        self.style = style or style_from_theme()
-        self.palette = palette or _palette_from_style(self.style)
+        style = style or style_from_theme()
+        self.edge_color = style.bond_color
+        self.edge_label_color = style.positive_charge_color
+        self.active_color = style.positive_charge_color
         self.template = chem_tex_template()
-        self.positions = _circular_layout(diagram.keys, radius=radius)
+        positions = _circular_layout(diagram.keys, radius=radius)
         self.nodes = {
             state.key: _ChemicalStateCard(
                 state,
                 template=self.template,
-                palette=self.palette,
+                style=style,
                 width=node_width,
-            ).move_to(self.positions[state.key])
+            ).move_to(positions[state.key])
             for state in diagram.states
         }
         self.node_group = VGroup(*(self.nodes[key] for key in diagram.keys))
-        self.edges: dict[str, VGroup] = {}
+        self.edges: dict[str, _FlowConnector] = {}
         self.edge_group = VGroup()
         self.label_group = VGroup()
         self._connect(edge_labels)
         self.add(self.edge_group, self.label_group, self.node_group)
         if fit is not None:
-            self.fit_into(*fit)
+            self._fit_into(*fit)
 
     def _connect(self, edge_labels: bool) -> None:
         for transition in self.diagram.transitions:
             connector, label_point = self._connector(transition)
-            connector.set_stroke(color=self.palette.edge, width=2.5, opacity=0.85)
+            connector.set_stroke(color=self.edge_color, width=2.5, opacity=0.85)
             if transition.reversible:
                 connector.add_tip(
                     at_start=True,
                     tip_length=0.16,
                     tip_width=0.14,
                 )
-            group = VGroup(connector)
-            group.connector = connector
-            group.transition = transition
             if edge_labels:
                 equation = MathTex(
                     self._compact_equation(transition),
                     font_size=20,
-                    color=self.palette.edge_label,
+                    color=self.edge_label_color,
                     tex_template=self.template,
                 )
                 if equation.width > 2.8:
@@ -382,16 +311,15 @@ class StateDiagramMobject(VGroup):
                     height=equation.height + 0.1,
                     corner_radius=0.06,
                     stroke_width=0,
-                    fill_color=self.palette.badge_fill,
+                    fill_color=CARD_BACK,
                     fill_opacity=0.92,
                 )
                 label = VGroup(backdrop, equation)
                 equation.move_to(backdrop)
                 label.move_to(label_point)
                 self._avoid_label_collisions(label)
-                group.label = label
                 self.label_group.add(label)
-            self.edges[transition.key] = group
+            self.edges[transition.key] = connector
             self.edge_group.add(connector)
 
     def _avoid_label_collisions(self, label) -> None:
@@ -479,13 +407,12 @@ class StateDiagramMobject(VGroup):
         ty = card.height / (2 * dy) if dy > 1e-9 else float("inf")
         return card.get_center() + direction * min(tx, ty)
 
-    def fit_into(self, width: float, height: float) -> StateDiagramMobject:
+    def _fit_into(self, width: float, height: float) -> None:
         if self.width > width > 0:
             self.scale(width / self.width)
         if self.height > height > 0:
             self.scale(height / self.height)
         self.move_to([0, 0, 0])
-        return self
 
     def focus_state(self, key: str, *, dim: float = 0.25):
         """Animations that isolate one state and reveal its halo."""
@@ -509,7 +436,7 @@ class StateDiagramMobject(VGroup):
 
     def animate_transition(self, key: str, *, run_time: float = 0.8):
         """Send an active-color pulse along one transition."""
-        connector = self.edges[key].connector.copy()
+        connector = self.edges[key].copy()
         connector.pop_tips()
-        connector.set_stroke(color=self.palette.active, width=7, opacity=1)
+        connector.set_stroke(color=self.active_color, width=7, opacity=1)
         return ShowPassingFlash(connector, time_width=0.5, run_time=run_time)

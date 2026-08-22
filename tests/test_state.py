@@ -13,13 +13,12 @@ from chemanimate.demos.mescaline import (
     mescaline_citrate_plan,
     mescaline_citrate_state_diagram,
 )
+from chemanimate.models import Term, reagent
 from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
     StateTransition,
-    Term,
     compile_state_plan,
-    reagent,
 )
 
 
@@ -34,7 +33,7 @@ class TestChemicalStateDiagram:
 
     def test_state_and_transition_lookup(self, diagram):
         assert diagram.state("acidic").ph == 3.9
-        assert diagram.transition("oil_out").kind == "partition"
+        assert diagram.transition("oil_out").target == "oil"
         with pytest.raises(KeyError):
             diagram.state("nope")
         with pytest.raises(KeyError):
@@ -74,15 +73,14 @@ class TestChemicalStateDiagram:
         assert diagram.transitions_between("acidic", "oil") == ()
 
     def test_validate_reports_unbalanced_transition(self):
-        water = reagent("water", "water", "O", tex="H2O", phase="l")
-        hydrogen = reagent("hydrogen", "hydrogen", "[H][H]", tex="H2", phase="g")
+        water = reagent("water", "O", tex="H2O", phase="l")
+        hydrogen = reagent("hydrogen", "[H][H]", tex="H2", phase="g")
         left = ChemicalState("left", "Water", (Term(water),))
         right = ChemicalState("right", "Hydrogen", (Term(hydrogen),))
         transition = StateTransition(
             "unbalanced",
             "left",
             "right",
-            "Lose oxygen",
             (Term(water),),
             (Term(hydrogen),),
         )
@@ -140,14 +138,14 @@ class TestCompileStatePlan:
         assert [segment.key for segment in plan.segments] == ["oil"]
 
     def test_parallel_transitions_use_stable_declared_order(self):
-        water = reagent("water", "water", "O", tex="H2O", phase="l")
+        water = reagent("water", "O", tex="H2O", phase="l")
         left = ChemicalState("left", "Left", (Term(water),))
         right = ChemicalState("right", "Right", (Term(water),))
         first = StateTransition(
-            "first", "left", "right", "First route", (Term(water),), (Term(water),)
+            "first", "left", "right", (Term(water),), (Term(water),)
         )
         second = StateTransition(
-            "second", "left", "right", "Second route", (Term(water),), (Term(water),)
+            "second", "left", "right", (Term(water),), (Term(water),)
         )
         model = ChemicalStateDiagram("Parallel", (left, right), (first, second))
 

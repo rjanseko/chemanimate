@@ -17,6 +17,7 @@ from chemanimate.models.chem import (
     extract_bonds,
     mol_from_smiles,
 )
+from chemanimate.models.chemistry import Reagent, Term, derive, reagent
 
 _LAZY = {
     "Molecule": ("chemanimate.models.molecule", "Molecule"),
@@ -40,6 +41,8 @@ __all__ = [
     "Bond",
     "ChemicalEquation",
     "Molecule",
+    "Reagent",
+    "Term",
     "center_and_scale",
     "chemistry_label",
     "ensure_2d_coords",
@@ -48,4 +51,6 @@ __all__ = [
     "extract_bonds",
     "formula_to_tex",
     "mol_from_smiles",
+    "derive",
+    "reagent",
 ]

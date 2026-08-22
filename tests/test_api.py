@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import chemanimate
+import chemanimate.models as models
 import chemanimate.process as process
 
 
@@ -32,6 +33,12 @@ def test_process_exports_only_the_headless_core():
     assert "ChemicalStateCard" not in chemanimate.__all__
 
 
+def test_chemistry_models_have_canonical_models_exports():
+    for name in ("Reagent", "Term", "derive", "reagent"):
+        assert name in models.__all__
+        assert getattr(process, name) is getattr(models, name)
+
+
 def test_runnable_scenes_are_exported():
     from chemanimate import (
         CieloFromWater,
@@ -55,9 +62,10 @@ def test_headless_api_imports_with_manim_blocked():
         "import sys; sys.modules['manim'] = None; "
         "from chemanimate.styles import "
         "list_molecule_render_styles, resolve_molecule_render_style, style_from_theme; "
+        "from chemanimate.models import Term, reagent; "
         "from chemanimate.models.chem import Atom, Bond, mol_from_smiles; "
         "from chemanimate.process import "
-        "ChemicalStateDiagram, compile_state_plan, reagent; "
+        "ChemicalStateDiagram, compile_state_plan; "
         "from chemanimate import ChemicalStateDiagram as RootDiagram; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "
