@@ -1,0 +1,33 @@
+# Hard block for Agent, Tab, @-mentions, and indexing.
+# Cursor already skips .gitignore; this stops those trees from being opened
+# into the model context (Manim TeX logs and the venv are the usual blowups).
+
+# Python env and install artifacts
+.venv/
+venv/
+**/.venv/
+**/__pycache__/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Secrets
+.env
+.env.*
+
+# Manim output: videos, partial clips, and TeX intermediates
+media/
+partial_movie_files/
+*.mp4
+*.mov
+*.gif
+
+# Test / tool caches
+.pytest_cache/
+pytest-cache-files-*/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
