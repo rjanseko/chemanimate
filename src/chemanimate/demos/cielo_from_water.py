@@ -6,8 +6,8 @@ as :class:`~chemanimate.demos.sesquihydrate_lattice.SesquihydrateLattice`.
 
 Render::
 
-    manim -pql src/chemanimate/scenes.py CieloFromWater
-    manim -pqh src/chemanimate/scenes.py CieloFromWater
+    manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
+    manim -pqh src/chemanimate/demos/cielo_from_water.py CieloFromWater
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from manim import (
 )
 
 from chemanimate.stage.canvas import ACTIVE, CANVAS, INK, MATRIX, MUTED, ORGANIC, WATER
-from chemanimate.demos.sesquihydrate_lattice import cell_outline, repeat_cell
+from chemanimate.demos.util import cell_outline, repeat_cell
 from chemanimate.molecule.labels import chemistry_label
 from chemanimate.molecule import Molecule
 from chemanimate.demos.mescaline import (

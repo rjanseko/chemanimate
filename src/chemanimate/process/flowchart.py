@@ -34,8 +34,7 @@ from chemanimate.process.chemtex import ChemTex, chem_tex_template
 from chemanimate.process.layered import place
 from chemanimate.process.model import BufferNote, Edge, Process, Step
 from chemanimate.stage import wrapped_text
-from chemanimate.molecule.atom_style import AtomStyle
-from chemanimate.molecule.themes import style_from_theme
+from chemanimate.molecule.atom_style import AtomStyle, style_from_theme
 
 CARD_FILL = "#161C22"
 CARD_BACK = "#0E1319"

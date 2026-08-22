@@ -1,4 +1,4 @@
-"""Stage chrome: animation helpers, vessels, slides, and solution widgets."""
+"""Stage chrome: animation helpers, vessels, and solution cartoons."""
 
 from chemanimate.stage.anim import (
     dissociate_to_ions,
@@ -15,16 +15,11 @@ from chemanimate.stage.layout import (
     STAGE_Y,
     wrapped_text,
 )
-from chemanimate.stage.slides import FullMedia, SlideScene, TitleContent, TwoContent
 
 __all__ = [
     "EQ_BOTTOM",
-    "FullMedia",
     "NOTE_TOP",
     "STAGE_Y",
-    "SlideScene",
-    "TitleContent",
-    "TwoContent",
     "dissociate_to_ions",
     "emphasize",
     "lagged_map",

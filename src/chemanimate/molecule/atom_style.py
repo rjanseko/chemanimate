@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 
 from manim import BLACK, BLUE, GREEN, GREY, ORANGE, PURPLE, RED, WHITE, YELLOW, YELLOW_A
+
+from chemanimate.molecule.styles import THEME_BOND_COLORS, THEMES
 
 # Classic CPK element colors mapped to Manim color constants.
 CPK_COLORS: dict[str, str] = {
@@ -104,3 +107,39 @@ def charge_label_text(charge: int) -> str:
 
 
 DEFAULT_STYLE = AtomStyle()
+
+
+def style_from_theme(
+    name: str = "wombat256",
+    *,
+    show_carbons: bool = False,
+    show_hydrogens: bool = False,
+    font_size: int = 20,
+    bond_stroke_width: float = 2.8,
+) -> AtomStyle:
+    """Build an ``AtomStyle`` from a named palette in ``styles.THEMES``."""
+    key = name.lower().strip()
+    if key not in THEMES:
+        raise ValueError(f"Unknown theme {name!r}; choose from {sorted(THEMES)}")
+    colors = deepcopy(THEMES[key])
+    if key in ("wombat256", "wombat"):
+        pos, neg, charge = "#88B8F6", "#E5786D", "#EAE788"
+        label = "#242424"
+    else:
+        pos, neg, charge = "#4FC3F7", "#FF7043", "#FFE082"
+        label = "#111111"
+    return AtomStyle(
+        colors=colors,
+        radii=dict(DEFAULT_ATOM_RADIUS),
+        default_color=colors.get("C", "#909090"),
+        show_carbons=show_carbons,
+        show_hydrogens=show_hydrogens,
+        font_size=font_size,
+        bond_color=THEME_BOND_COLORS.get(key, "#FFFFFF"),
+        bond_stroke_width=bond_stroke_width,
+        charge_font_size=40,
+        positive_charge_color=pos,
+        negative_charge_color=neg,
+        charge_color=charge,
+        label_color=label,
+    )

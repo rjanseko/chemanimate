@@ -475,7 +475,7 @@ def mescaline_citrate_video_plan() -> StateVideoPlan:
 
 
 def _salt_style():
-    from chemanimate.molecule.themes import style_from_theme
+    from chemanimate.molecule.atom_style import style_from_theme
 
     return style_from_theme(
         "wombat256",

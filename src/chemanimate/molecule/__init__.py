@@ -9,7 +9,9 @@ from importlib import import_module
 from chemanimate.molecule.styles import (
     DEFAULT_MOLECULE_RENDER_STYLE,
     MoleculeRenderStyle,
+    THEMES,
     list_molecule_render_styles,
+    list_themes,
     resolve_molecule_render_style,
 )
 
@@ -26,9 +28,7 @@ _LAZY = {
     "chemistry_label": ("chemanimate.molecule.labels", "chemistry_label"),
     "formula_to_tex": ("chemanimate.molecule.labels", "formula_to_tex"),
     "Molecule": ("chemanimate.molecule.render", "Molecule"),
-    "THEMES": ("chemanimate.molecule.themes", "THEMES"),
-    "list_themes": ("chemanimate.molecule.themes", "list_themes"),
-    "style_from_theme": ("chemanimate.molecule.themes", "style_from_theme"),
+    "style_from_theme": ("chemanimate.molecule.atom_style", "style_from_theme"),
 }
 
 

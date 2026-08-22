@@ -28,7 +28,8 @@ def test_molecule_caption():
 
 
 def test_themes():
-    from chemanimate.molecule.themes import list_themes, style_from_theme
+    from chemanimate.molecule.atom_style import style_from_theme
+    from chemanimate.molecule.styles import list_themes
 
     assert "jmol" in list_themes()
     s = style_from_theme("jmol")

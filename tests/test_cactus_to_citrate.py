@@ -137,15 +137,3 @@ def test_roadmap_imports_with_manim_blocked():
         text=True,
     )
     assert done.returncode == 0, done.stderr
-
-
-def test_scene_is_exported_and_listed():
-    from chemanimate import cli, scenes
-
-    assert scenes.CactusToCitrateCrystals
-    assert "CactusToCitrateCrystals" in scenes.__all__
-    assert "CactusToCitrateCrystals" in cli.DEMO_SCENES
-
-    scene = scenes.CactusToCitrateCrystals()
-    molecule = scene._molecule("COc1cc(CCN)cc(OC)c1OC", "Mes")
-    assert molecule.render_style.name == "skeletal"

@@ -230,9 +230,8 @@ def test_state_video_reversible_edges_and_branch_policy():
         )
 
 
-def test_cielo_new_scene_is_exported_and_listed():
-    from chemanimate import cli, scenes
+def test_cielo_from_water_is_listed():
+    from chemanimate import cli
 
-    assert scenes.CIELO_new
-    assert "CIELO_new" in scenes.__all__
-    assert "CIELO_new" in cli.DEMO_SCENES
+    assert "CieloFromWater" in cli.DEMO_SCENES
+    assert "CIELO_new" not in cli.DEMO_SCENES

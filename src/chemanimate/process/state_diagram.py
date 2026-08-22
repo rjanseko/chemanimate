@@ -28,8 +28,7 @@ from chemanimate.process.state import (
     StateTransition,
 )
 from chemanimate.stage import wrapped_text
-from chemanimate.molecule.atom_style import AtomStyle
-from chemanimate.molecule.themes import style_from_theme
+from chemanimate.molecule.atom_style import AtomStyle, style_from_theme
 
 
 def circular_layout(

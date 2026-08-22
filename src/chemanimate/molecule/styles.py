@@ -1,4 +1,4 @@
-"""Pure, immutable configuration for selectable 2D molecule render styles.
+"""Named molecule looks: element palettes and 2D render treatments.
 
 This module deliberately has no Manim dependency, so style names can be used
 by configuration files, CLIs, and chemistry-only code.
@@ -84,6 +84,141 @@ VDW_RADII_2D: Mapping[str, float] = FrozenMapping(
         "P": 0.35,
     }
 )
+
+# Published atom-color palettes used by common molecular viewers.
+# Jmol: https://jmol.sourceforge.net/jscolors/
+JMOL_COLORS: dict[str, str] = {
+    "H": "#FFFFFF",
+    "C": "#909090",
+    "N": "#3050F8",
+    "O": "#FF0D0D",
+    "F": "#90E050",
+    "Cl": "#1FF01F",
+    "Br": "#A62929",
+    "I": "#940094",
+    "S": "#FFFF30",
+    "P": "#FF8000",
+    "B": "#FFB5B5",
+    "Si": "#F0C8A0",
+    "Li": "#CC80FF",
+    "Na": "#AB5CF2",
+    "K": "#8F40D4",
+    "Mg": "#8AFF00",
+    "Ca": "#3DFF00",
+    "Fe": "#E06633",
+    "Zn": "#7D80B0",
+}
+
+RASMOL_COLORS: dict[str, str] = {
+    "H": "#FFFFFF",
+    "C": "#C8C8C8",
+    "N": "#8F8FFF",
+    "O": "#F00000",
+    "F": "#DAA520",
+    "Cl": "#00FF00",
+    "Br": "#A52A2A",
+    "I": "#A020F0",
+    "S": "#FFC832",
+    "P": "#FFA500",
+    "B": "#00FF00",
+    "Si": "#DAA520",
+    "Li": "#B22222",
+    "Na": "#0000FF",
+    "K": "#FF1493",
+    "Mg": "#228B22",
+    "Ca": "#808090",
+    "Fe": "#FFA500",
+    "Zn": "#A52A2A",
+}
+
+PRESENTATION_COLORS: dict[str, str] = {
+    "H": "#F5F5F5",
+    "C": "#B0BEC5",
+    "N": "#64B5F6",
+    "O": "#EF5350",
+    "F": "#66BB6A",
+    "Cl": "#43A047",
+    "Br": "#8D6E63",
+    "I": "#AB47BC",
+    "S": "#FFEE58",
+    "P": "#FFA726",
+    "B": "#F48FB1",
+    "Si": "#FFD54F",
+    "Li": "#CE93D8",
+    "Na": "#7E57C2",
+    "K": "#5E35B1",
+    "Mg": "#9CCC65",
+    "Ca": "#AED581",
+    "Fe": "#FF7043",
+    "Zn": "#90A4AE",
+}
+
+PUBCHEM_COLORS: dict[str, str] = {
+    "H": "#FFFFFF",
+    "C": "#909090",
+    "N": "#3050F8",
+    "O": "#FF0D0D",
+    "F": "#90E050",
+    "Cl": "#1FF01F",
+    "Br": "#A52A2A",
+    "I": "#940094",
+    "S": "#FFFF30",
+    "P": "#FF8000",
+    "B": "#FFB5B5",
+    "Si": "#DAA520",
+    "Li": "#CC80FF",
+    "Na": "#AB5CF2",
+    "K": "#8F40D4",
+    "Mg": "#8AFF00",
+    "Ca": "#3DFF00",
+    "Fe": "#E06633",
+    "Zn": "#7D80B0",
+}
+
+# vim wombat256 / wombat256mod — saturated accents on a dark canvas
+WOMBAT256_COLORS: dict[str, str] = {
+    "H": "#F6F3E8",
+    "C": "#C3C6CA",
+    "N": "#88B8F6",
+    "O": "#E5786D",
+    "F": "#95E454",
+    "Cl": "#95E454",
+    "Br": "#E5786D",
+    "I": "#D787FF",
+    "S": "#EAE788",
+    "P": "#CAE982",
+    "B": "#EADEAD",
+    "Si": "#D4D987",
+    "Li": "#D787FF",
+    "Na": "#88B8F6",
+    "K": "#D787FF",
+    "Mg": "#95E454",
+    "Ca": "#CAE982",
+    "Fe": "#E5786D",
+    "Zn": "#A0A8B0",
+}
+
+THEMES: dict[str, dict[str, str]] = {
+    "jmol": JMOL_COLORS,
+    "rasmol": RASMOL_COLORS,
+    "presentation": PRESENTATION_COLORS,
+    "pubchem": PUBCHEM_COLORS,
+    "wombat256": WOMBAT256_COLORS,
+    "wombat": WOMBAT256_COLORS,
+}
+
+THEME_BOND_COLORS: dict[str, str] = {
+    "jmol": "#E0E0E0",
+    "rasmol": "#FFFFFF",
+    "presentation": "#CFD8DC",
+    "pubchem": "#DDDDDD",
+    "wombat256": "#857B6F",
+    "wombat": "#857B6F",
+}
+
+
+def list_themes() -> list[str]:
+    return sorted(THEMES)
 
 
 @dataclass(frozen=True)
@@ -256,12 +391,20 @@ __all__ = [
     "BALL_AND_STICK",
     "CPK_HEX",
     "DEFAULT_MOLECULE_RENDER_STYLE",
+    "JMOL_COLORS",
     "MoleculeRenderStyle",
     "PRESENTATION",
+    "PRESENTATION_COLORS",
     "PRESENTATION_HEX",
+    "PUBCHEM_COLORS",
+    "RASMOL_COLORS",
     "SKELETAL",
     "SPACE_FILLING",
+    "THEMES",
+    "THEME_BOND_COLORS",
     "VDW_RADII_2D",
+    "WOMBAT256_COLORS",
     "list_molecule_render_styles",
+    "list_themes",
     "resolve_molecule_render_style",
 ]

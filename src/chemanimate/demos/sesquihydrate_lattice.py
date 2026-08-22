@@ -6,143 +6,40 @@ share three lattice waters.
 
 Render::
 
-    manim -pql src/chemanimate/scenes.py SesquihydrateLattice
-    manim -pqh src/chemanimate/scenes.py SesquihydrateLattice
+    manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
+    manim -pqh src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
 """
 
 from __future__ import annotations
 
-import numpy as np
 from manim import (
     DOWN,
-    DashedLine,
     FadeIn,
     FadeOut,
     Indicate,
     Create,
     LaggedStart,
-    Polygon,
     RIGHT,
     Scene,
     Text,
     Transform,
     UP,
     VGroup,
-    Circle,
-    Line,
     YELLOW,
 )
 
-from chemanimate.stage.canvas import ACTIVE, ANION, CANVAS, CATION, CONTACT, FRAME, INK, MUTED, WATER
+from chemanimate.stage.canvas import ACTIVE, ANION, CANVAS, CATION, INK, MUTED, WATER
 from chemanimate.molecule.labels import chemistry_label
 from chemanimate.molecule import Molecule
 from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
-
-
-class WaterGlyph(VGroup):
-    """Compact H–O–H cartoon used as lattice water of crystallization."""
-
-    def __init__(self, *, scale: float = 0.32, opacity: float = 1.0, **kwargs) -> None:
-        super().__init__(**kwargs)
-        oxygen = Circle(
-            radius=0.22,
-            color="#FF3030",
-            fill_color="#FF3030",
-            fill_opacity=1.0,
-            stroke_width=1.0,
-        )
-        hydrogen = Circle(
-            radius=0.12,
-            color="#F6F3E8",
-            fill_color="#F6F3E8",
-            fill_opacity=1.0,
-            stroke_width=1.0,
-        )
-        theta = np.deg2rad(52.25)
-        bond = 0.38
-        h1 = hydrogen.copy().move_to([-bond * np.sin(theta), bond * np.cos(theta), 0])
-        h2 = hydrogen.copy().move_to([bond * np.sin(theta), bond * np.cos(theta), 0])
-        body = VGroup(
-            Line(oxygen.get_center(), h1.get_center(), color="#F6F3E8", stroke_width=2.0),
-            Line(oxygen.get_center(), h2.get_center(), color="#F6F3E8", stroke_width=2.0),
-            h1,
-            h2,
-            oxygen,
-        )
-        body.scale(scale / 0.35)
-        self.oxygen = oxygen
-        self.add(body)
-        self.set_opacity(opacity)
-
-
-def _contact(left, right, color: str = CONTACT) -> DashedLine:
-    return DashedLine(
-        left.get_center(),
-        right.get_center(),
-        color=color,
-        stroke_width=2.0,
-        dash_length=0.12,
-    )
-
-
-def _hbond(left, right, color: str = WATER) -> DashedLine:
-    return DashedLine(
-        left.get_center(),
-        right.get_center(),
-        color=color,
-        stroke_width=1.8,
-        dash_length=0.08,
-    )
-
-
-def ion_pair(*, mes_span: float, cit_span: float, separation: float) -> VGroup:
-    cation = Molecule(MESCALINIUM_SMILES, target_span=mes_span)
-    anion = Molecule(DIHYDROGEN_CITRATE_SMILES, target_span=cit_span)
-    cation.move_to([-separation / 2, 0, 0])
-    anion.move_to([separation / 2, 0, 0])
-    pair = VGroup(cation, anion, _contact(cation, anion))
-    pair.cation = cation
-    pair.anion = anion
-    return pair
-
-
-def cell_outline(mobject, *, shear: float = 0.16) -> Polygon:
-    width = mobject.width + 0.28
-    height = mobject.height + 0.22
-    outline = Polygon(
-        [-width / 2 + shear, height / 2, 0],
-        [width / 2 + shear, height / 2, 0],
-        [width / 2 - shear, -height / 2, 0],
-        [-width / 2 - shear, -height / 2, 0],
-        color=FRAME,
-        stroke_width=1.6,
-    )
-    outline.move_to(mobject.get_center())
-    return outline
-
-
-def repeat_cell(*, mes_span: float = 1.55, cit_span: float = 1.45, water_scale: float = 0.26) -> VGroup:
-    """Two salt pairs sharing three waters: 2 × 1.5 H2O = 3 H2O."""
-
-    left = ion_pair(mes_span=mes_span, cit_span=cit_span, separation=2.55)
-    right = ion_pair(mes_span=mes_span, cit_span=cit_span, separation=2.55)
-    left.move_to([-2.85, -0.15, 0])
-    right.move_to([2.85, -0.15, 0])
-    waters = VGroup(WaterGlyph(scale=water_scale), WaterGlyph(scale=water_scale), WaterGlyph(scale=water_scale))
-    waters[0].move_to([0.0, 1.05, 0])
-    waters[1].move_to([-0.85, 0.72, 0])
-    waters[2].move_to([0.85, 0.72, 0])
-    bonds = VGroup(
-        _hbond(waters[0], left.cation),
-        _hbond(waters[0], right.anion),
-        _hbond(waters[1], left.anion),
-        _hbond(waters[2], right.cation),
-    )
-    cell = VGroup(left, right, bonds, waters)
-    cell.left = left
-    cell.right = right
-    cell.waters = waters
-    return cell
+from chemanimate.demos.util import (
+    WaterGlyph,
+    cell_outline,
+    contact as _contact,
+    hbond as _hbond,
+    ion_pair,
+    repeat_cell,
+)
 
 
 class SesquihydrateLattice(Scene):
@@ -327,15 +224,6 @@ class SesquihydrateLattice(Scene):
         self._say("End state: mescalinium, hydrogen citrate, and water in a 1 : 1 : 1.5 lattice")
 
 
-class CitrateHydrateDemo(SesquihydrateLattice):
-    """Sesquihydrate crystallize beat — 1.5 water per salt, then a schematic lattice."""
-
-
 __all__ = [
-    "CitrateHydrateDemo",
     "SesquihydrateLattice",
-    "WaterGlyph",
-    "ion_pair",
-    "repeat_cell",
-    "cell_outline",
 ]

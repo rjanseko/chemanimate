@@ -41,7 +41,7 @@ from chemanimate.process.state_molecules import (
 )
 from chemanimate.process.state_video import StateVideoPlan
 from chemanimate.stage.solution import ion_glyph
-from chemanimate.molecule.themes import style_from_theme
+from chemanimate.molecule.atom_style import style_from_theme
 
 
 class StateMoleculePresenter:

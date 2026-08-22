@@ -135,19 +135,18 @@ def test_with_style_preserves_geometry_and_highlight_rings():
 
 
 def test_demo_scene_is_exported_and_listed():
-    from chemanimate import CieloFromWater, MescalineMoleculeStylesDemo, SesquihydrateLattice
+    from chemanimate import CieloFromWater, MoleculeStylesScene, SesquihydrateLattice
     from chemanimate.cli import DEMO_SCENES
-    from chemanimate.scenes import CieloFromWater as CieloExport
-    from chemanimate.scenes import MescalineMoleculeStylesDemo as SceneExport
-    from chemanimate.scenes import SesquihydrateLattice as LatticeExport
+    from chemanimate.scenes import MoleculeStylesScene as SceneExport
+    from chemanimate.demos import CieloFromWater as CieloExport
+    from chemanimate.demos import SesquihydrateLattice as LatticeExport
 
-    assert MescalineMoleculeStylesDemo is not None
-    assert SceneExport is not None
+    assert MoleculeStylesScene is not None
+    assert SceneExport is MoleculeStylesScene
     assert CieloFromWater is not None
-    assert CieloExport is not None
+    assert CieloExport is CieloFromWater
     assert SesquihydrateLattice is not None
-    assert LatticeExport is not None
-    assert "MescalineMoleculeStylesDemo" in DEMO_SCENES
+    assert LatticeExport is SesquihydrateLattice
+    assert "MoleculeStylesScene" in DEMO_SCENES
     assert "SesquihydrateLattice" in DEMO_SCENES
     assert "CieloFromWater" in DEMO_SCENES
-    assert "SlideLayoutDemo" in DEMO_SCENES

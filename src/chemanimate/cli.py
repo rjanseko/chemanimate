@@ -8,24 +8,7 @@ import sys
 DEMO_SCENES = [
     "CieloFromWater",
     "SesquihydrateLattice",
-    "CactusToCitrateCrystals",
-    "CIELO_molecules",
-    "CIELO_new",
-    "PHMeterDemo",
-    "LimeDissolutionDemo",
-    "MixingBowlMagnifyDemo",
-    "SolubilityChartDemo",
-    "VesselTransferDemo",
-    "CitrateHydrateDemo",
-    "FreebaseDeprotonationDemo",
-    "PartitionDemo",
-    "CitrateSaltDemo",
-    "ReclaimDemo",
-    "MescalineCitrateBasingFlowchart",
-    "MescalineCitrateStateDiagram",
-    "ProcessStepCardDemo",
-    "MescalineMoleculeStylesDemo",
-    "SlideLayoutDemo",
+    "MoleculeStylesScene",
 ]
 
 
@@ -35,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Molecule visualization with Manim Community + RDKit",
     )
     parser.add_argument("--version", action="store_true", help="Print package version and exit")
-    parser.add_argument("--list-scenes", action="store_true", help="List demo scene names")
+    parser.add_argument("--list-scenes", action="store_true", help="List runnable scene names")
     args = parser.parse_args(argv)
 
     if args.version:

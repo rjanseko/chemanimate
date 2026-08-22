@@ -14,7 +14,7 @@ from chemanimate.molecule.styles import (
 from chemanimate.stage.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
 
 
-class MescalineMoleculeStylesDemo(Scene):
+class MoleculeStylesScene(Scene):
     """The same mescaline geometry rendered with all four public styles."""
 
     def construct(self) -> None:
@@ -54,4 +54,4 @@ class MescalineMoleculeStylesDemo(Scene):
         self.wait(0.6)
 
 
-__all__ = ["MescalineMoleculeStylesDemo"]
+__all__ = ["MoleculeStylesScene"]
