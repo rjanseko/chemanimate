@@ -15,10 +15,8 @@ from chemanimate.styles import (
     DEFAULT_MOLECULE_RENDER_STYLE,
     MoleculeRenderStyle,
     PRESENTATION_PALETTE,
-    THEMES,
     charge_label_text,
     list_molecule_render_styles,
-    list_themes,
     resolve_molecule_render_style,
 )
 
@@ -58,8 +56,6 @@ __all__ = [
     "PRESENTATION_PALETTE",
     "list_molecule_render_styles",
     "resolve_molecule_render_style",
-    "THEMES",
-    "list_themes",
     "ChemicalPathway",
     "ChemicalState",
     "ReactionNetwork",

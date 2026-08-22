@@ -32,7 +32,6 @@ from manim import (
     Dot,
     Arrow,
     Polygon,
-    YELLOW,
 )
 
 from chemanimate.models import (
@@ -523,8 +522,8 @@ class CieloFromWater(Scene):
             width=5.2,
             height=2.4,
             corner_radius=0.45,
-            color=PALETTE.matrix if wet else "#8A9A78",
-            fill_color="#1C3A48" if wet else "#2B3526",
+            color=PALETTE.matrix if wet else PALETTE.dry_stroke,
+            fill_color=PALETTE.wet if wet else PALETTE.dry,
             fill_opacity=0.55,
             stroke_width=3,
         ).move_to([0, -0.15, 0])
@@ -635,7 +634,13 @@ class CieloFromWater(Scene):
             VGroup(matrix, matrix_label, cation, oh, arrow),
             "OH⁻ deprotonates mescalinium at the primary ammonium",
         )
-        self.play(Indicate(nitrogen if len(nitrogen) else cation, color=YELLOW), run_time=0.55)
+        self.play(
+            Indicate(
+                nitrogen if len(nitrogen) else cation,
+                color=PALETTE.active,
+            ),
+            run_time=0.55,
+        )
         water = chemistry_label("H2O", font_size=30).move_to([1.25, -1.35, 0])
         self.play(
             ReplacementTransform(cation, freebase),
@@ -666,7 +671,7 @@ class CieloFromWater(Scene):
             height=1.7,
             corner_radius=0.04,
             color=PALETTE.aqua,
-            fill_color="#1C3A48",
+            fill_color=PALETTE.wet,
             fill_opacity=0.7,
             stroke_width=0,
         ).move_to(jar.get_center() + DOWN * 0.68)

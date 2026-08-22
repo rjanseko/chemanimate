@@ -25,27 +25,26 @@ Rendering needs a TeX Live install with `mhchem` (chemistry collection).
 ## Quick start
 
 ```python
-from manim import BLUE, FadeIn, Indicate, Scene
-from chemanimate import Molecule
+from manim import FadeIn, Indicate, Scene
+from chemanimate import Molecule, PRESENTATION_PALETTE
 
 class Demo(Scene):
     def construct(self):
         mol = Molecule("CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
         self.play(FadeIn(mol))
-        self.play(Indicate(mol.atoms_by_symbol("N"), color=BLUE))
+        self.play(Indicate(mol.atoms_by_symbol("N"), color=PRESENTATION_PALETTE.cation))
 ```
 
 Selectable 2D styles are `skeletal`, `ball-and-stick`, `space-filling`, and
 `presentation`. They share one RDKit coordinate layout; only the Manim drawing
 changes. `space-filling` is a 2D van-der-Waals-inspired representation, not a
-3D conformer. Element color palettes (`jmol`, `wombat256`, …) live in the same
-catalog.
+3D conformer. Skeletal and presentation drawing use the dark-canvas palette;
+ball-and-stick and space-filling use CPK element colors.
 
 ```python
-from chemanimate import Molecule, list_molecule_render_styles, list_themes
+from chemanimate import Molecule, list_molecule_render_styles
 
 list_molecule_render_styles()
-list_themes()
 mol = Molecule("COc1cc(CCN)cc(OC)c1OC")
 balls = mol.with_style("ball-and-stick")
 ```

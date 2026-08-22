@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Iterable
 
 import numpy as np
-from manim import VGroup, Circle, DashedLine, Line, Text, Dot, DOWN, WHITE
+from manim import VGroup, Circle, DashedLine, Line, Text, Dot, DOWN
 from rdkit import Chem
 
 from chemanimate.models.chemistry import (
@@ -124,9 +124,17 @@ class Molecule(VGroup):
             self.remove(self.caption_mobject)
         if latex or (caption.startswith("$") and caption.endswith("$")):
             tex = caption[1:-1] if caption.startswith("$") else caption
-            label = MathTex(tex, font_size=font_size, color=color or WHITE)
+            label = MathTex(
+                tex,
+                font_size=font_size,
+                color=color or PRESENTATION_PALETTE.ink,
+            )
         else:
-            label = Text(caption, font_size=font_size, color=color)
+            label = Text(
+                caption,
+                font_size=font_size,
+                color=color or PRESENTATION_PALETTE.ink,
+            )
         structure = VGroup(self.effects, self.bonds, self.atoms)
         label.next_to(structure, DOWN, buff=buff)
         self.caption_mobject = label

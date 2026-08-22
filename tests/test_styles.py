@@ -5,13 +5,15 @@ from __future__ import annotations
 import pytest
 
 from chemanimate.styles import (
+    CPK_HEX,
     DEFAULT_MOLECULE_RENDER_STYLE,
     MoleculeRenderStyle,
     PRESENTATION,
-    THEMES,
+    PRESENTATION_HEX,
+    PRESENTATION_PALETTE,
+    SKELETAL,
     charge_label_text,
     list_molecule_render_styles,
-    list_themes,
     resolve_molecule_render_style,
 )
 
@@ -39,10 +41,14 @@ def test_render_style_configuration_is_immutable():
         style.colors["C"] = "#000000"  # type: ignore[index]
 
 
-def test_themes_are_named_palettes():
-    assert "jmol" in list_themes()
-    assert THEMES["jmol"]["O"] == "#FF0D0D"
-    assert THEMES["jmol"]["N"] == "#3050F8"
+def test_used_palettes_feed_the_render_styles():
+    assert SKELETAL.colors is PRESENTATION_HEX
+    assert PRESENTATION.colors is PRESENTATION_HEX
+    assert resolve_molecule_render_style("ball-and-stick").colors is CPK_HEX
+    assert resolve_molecule_render_style("space-filling").colors is CPK_HEX
+    assert PRESENTATION_HEX["O"] == PRESENTATION_PALETTE.anion
+    assert CPK_HEX["O"] == "#FF0D0D"
+    assert CPK_HEX["N"] == "#3050F8"
 
 
 def test_presentation_stroke_follows_label_color():
