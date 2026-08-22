@@ -16,6 +16,7 @@ from chemanimate.demos import solubility as _solubility
 from chemanimate.demos import state_diagram as _state_diagram
 from chemanimate.demos import vessel as _vessel
 from chemanimate.videos import cielo as _cielo
+from chemanimate.videos import cielo_molecules as _cielo_molecules
 from chemanimate.videos import cielo_new as _cielo_new
 from chemanimate.videos import example as _example
 
@@ -33,6 +34,13 @@ class CIELO_new(_cielo_new.CIELO_new):
 
 
 CIELONew = CIELO_new
+
+
+class CIELO_molecules(_cielo_molecules.CIELO_molecules):
+    """State-roadmap traversal with RDKit molecular actors."""
+
+
+CIELOMolecules = CIELO_molecules
 
 
 ExampleProgram = ExampleVideo
@@ -104,6 +112,8 @@ __all__ = [
     "CieloVideo",
     "CIELO_new",
     "CIELONew",
+    "CIELO_molecules",
+    "CIELOMolecules",
     "ExampleProgram",
     "CieloProgram",
     "PHMeterDemo",

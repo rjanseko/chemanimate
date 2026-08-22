@@ -6,6 +6,7 @@ import argparse
 import sys
 
 DEMO_SCENES = [
+    "CIELO_molecules",
     "CIELO_new",
     "CieloVideo",
     "ExampleVideo",
