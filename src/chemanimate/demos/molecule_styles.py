@@ -10,7 +10,7 @@ from chemanimate.styles import (
     list_molecule_render_styles,
     resolve_molecule_render_style,
 )
-from chemanimate.stage.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
+from chemanimate.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
 
 
 class MoleculeStylesScene(Scene):

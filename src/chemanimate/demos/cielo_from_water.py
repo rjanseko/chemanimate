@@ -34,7 +34,7 @@ from manim import (
     YELLOW,
 )
 
-from chemanimate.stage.canvas import ACTIVE, CANVAS, INK, MATRIX, MUTED, ORGANIC, WATER
+from chemanimate.canvas import ACTIVE, CANVAS, INK, MATRIX, MUTED, ORGANIC, WATER
 from chemanimate.demos.util import cell_outline, repeat_cell
 from chemanimate.models import Molecule, chemistry_label
 from chemanimate.demos.mescaline import (

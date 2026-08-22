@@ -52,12 +52,8 @@ _LAZY = {
         "StateMoleculePresenter",
     ),
     "MoleculeStylesScene": (
-        "chemanimate.scenes.molecule_styles",
+        "chemanimate.demos.molecule_styles",
         "MoleculeStylesScene",
-    ),
-    "StateMoleculeScene": (
-        "chemanimate.scenes.state_molecules",
-        "StateMoleculeScene",
     ),
     "SesquihydrateLattice": (
         "chemanimate.demos.sesquihydrate_lattice",
@@ -115,7 +111,6 @@ __all__ = [
     "select_principal_species",
     "CieloFromWater",
     "MoleculeStylesScene",
-    "StateMoleculeScene",
     "SesquihydrateLattice",
     "chemistry_label",
     "formula_to_tex",

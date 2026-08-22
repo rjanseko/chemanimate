@@ -21,13 +21,18 @@ from manim import (
 )
 
 from chemanimate.process.chemtex import ChemTex, chem_tex_template
-from chemanimate.process.draw import FlowConnector, GraphPalette, badge, palette_from_style
+from chemanimate.process.draw import (
+    FlowConnector,
+    GraphPalette,
+    badge,
+    palette_from_style,
+    wrapped_text,
+)
 from chemanimate.process.state import (
     ChemicalState,
     ChemicalStateDiagram,
     StateTransition,
 )
-from chemanimate.stage import wrapped_text
 from chemanimate.styles import AtomStyle, style_from_theme
 
 

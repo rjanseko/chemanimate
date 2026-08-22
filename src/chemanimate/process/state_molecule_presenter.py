@@ -41,7 +41,7 @@ from chemanimate.process.state_molecules import (
     segment_for_spec,
 )
 from chemanimate.process.plan import StatePlan
-from chemanimate.stage.solution import ion_glyph
+from chemanimate.process.draw import ion_glyph
 
 
 class StateMoleculePresenter:

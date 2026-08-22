@@ -1,4 +1,4 @@
-"""Shared Manim chrome for chemical graphs: palettes, badges, and routed arrows."""
+"""Shared Manim chrome for chemical graphs: palettes, badges, arrows, glyphs."""
 
 from __future__ import annotations
 
@@ -6,16 +6,77 @@ from dataclasses import dataclass
 
 import numpy as np
 from manim import (
+    Circle,
+    DOWN,
+    LEFT,
     MathTex,
     RoundedRectangle,
+    Text,
     TipableVMobject,
     VGroup,
+    WHITE,
+    YELLOW,
 )
 
 from chemanimate.styles import AtomStyle, style_from_theme
 
 CARD_FILL = "#161C22"
 CARD_BACK = "#0E1319"
+CAPTION = "#78909C"
+
+
+def wrapped_text(
+    text: str,
+    *,
+    max_width: float,
+    font_size: int = 22,
+    color: str = CAPTION,
+    line_buff: float = 0.06,
+) -> VGroup:
+    """Word-wrap into a left-aligned stack of Text lines."""
+    words = text.split()
+    if not words:
+        return VGroup(Text("", font_size=font_size, color=color))
+    lines: list[str] = []
+    current = words[0]
+    for word in words[1:]:
+        trial = f"{current} {word}"
+        if Text(trial, font_size=font_size, color=color).width <= max_width:
+            current = trial
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    return VGroup(
+        *[Text(line, font_size=font_size, color=color) for line in lines]
+    ).arrange(DOWN, buff=line_buff, aligned_edge=LEFT)
+
+
+def ion_glyph(
+    label: str,
+    *,
+    color=YELLOW,
+    radius: float = 0.32,
+    font_size: int = 20,
+    caption: str | None = None,
+    caption_font_size: int = 18,
+) -> VGroup:
+    """Circular ion badge with an optional caption."""
+    disc = Circle(
+        radius=radius,
+        color=color,
+        fill_color=color,
+        fill_opacity=0.85,
+        stroke_width=1.5,
+    )
+    text = Text(label, font_size=font_size, color=WHITE)
+    text.move_to(disc.get_center())
+    body = VGroup(disc, text)
+    if caption is None:
+        return body
+    tag = Text(caption, font_size=caption_font_size)
+    tag.next_to(body, DOWN, buff=0.12)
+    return VGroup(body, tag)
 
 
 @dataclass(frozen=True)
@@ -152,6 +213,8 @@ __all__ = [
     "FlowConnector",
     "GraphPalette",
     "badge",
+    "ion_glyph",
     "palette_from_style",
     "rounded_path",
+    "wrapped_text",
 ]

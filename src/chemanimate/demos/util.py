@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from manim import Circle, DashedLine, Line, Polygon, VGroup
 
-from chemanimate.stage.canvas import CONTACT, FRAME, WATER
+from chemanimate.canvas import CONTACT, FRAME, WATER
 from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
 from chemanimate.models import Molecule
 

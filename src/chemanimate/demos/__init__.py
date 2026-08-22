@@ -37,6 +37,10 @@ _LAZY = {
         "chemanimate.demos.cielo_from_water",
         "CieloFromWater",
     ),
+    "MoleculeStylesScene": (
+        "chemanimate.demos.molecule_styles",
+        "MoleculeStylesScene",
+    ),
     "SesquihydrateLattice": (
         "chemanimate.demos.sesquihydrate_lattice",
         "SesquihydrateLattice",
@@ -60,6 +64,7 @@ __all__ = [
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_SMILES",
     "MESCALINIUM_SMILES",
+    "MoleculeStylesScene",
     "SesquihydrateLattice",
     "cactus_to_citrate_plan",
     "cactus_to_citrate_state_diagram",

@@ -125,10 +125,8 @@ class ChemicalEquation(VGroup):
         return [Indicate(self.parts[k], color=color, scale_factor=scale) for k in keys]
 
     def to_edge_equation(self, *, buff: float | None = None) -> ChemicalEquation:
-        """Park the equation near the bottom with standard stage padding."""
-        from chemanimate.stage.layout import EQ_BOTTOM
-
-        self.to_edge(DOWN, buff=EQ_BOTTOM if buff is None else buff)
+        """Park the equation near the bottom with standard padding."""
+        self.to_edge(DOWN, buff=0.88 if buff is None else buff)
         return self
 
 

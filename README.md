@@ -7,6 +7,9 @@ Turn a SMILES string into an animatable Manim `VGroup` with a skeletal
 line-angle formula by default, multi-bond lines, and helpers for highlighting
 atom subsets.
 
+For the package's layering, the state-diagram pipeline, and how to build a new
+narrative, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Setup
 
 ```bash
@@ -49,16 +52,14 @@ balls = mol.with_style("ball-and-stick")
 | --- | --- |
 | **`chemanimate.models`** | `Atom`/`Bond` records, RDKit helpers, `Molecule`, `ChemicalEquation` |
 | **`chemanimate.styles`** | Element palettes, render treatments, `AtomStyle` (Manim-free) |
-| **`chemanimate.stage`** | Canvas palette, layout constants, animation helpers |
+| **`chemanimate.canvas`** | Shared dark presentation palette (Manim-free) |
 | **`chemanimate.process`** | RDKit reagents/steps, chemical state diagrams, plan compilation |
-| **`chemanimate.scenes`** | Library Scenes (style catalog, state-plan presenter) |
-| **`chemanimate.demos`** | Example narratives; mescaline chemistry in `demos.mescaline` |
+| **`chemanimate.demos`** | Example narratives and Scenes; mescaline chemistry in `demos.mescaline` |
 
 ```bash
 manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
 manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
-manim -pql src/chemanimate/scenes/molecule_styles.py MoleculeStylesScene
-manim -pql src/chemanimate/scenes/state_molecules.py StateMoleculeScene
+manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
 ```
 
 `CieloFromWater` is the preferred conceptual CIELO animation: water on crumbs,
@@ -111,5 +112,6 @@ continuity for every segment.
 `StateMoleculePresenter` renders that specification with RDKit-derived
 structures while the state diagram remains visible as a navigation minimap.
 Water is suppressed, simple ions use compact glyphs, and inorganic association
-remains explicitly schematic. `StateMoleculeScene` runs the full pipeline on
-the mescaline citrate plan.
+remains explicitly schematic. Run it by calling the presenter's lifecycle
+(`show_overview`, `enter_molecular_mode`, `present`, `finish`) inside a Scene's
+`construct()`.

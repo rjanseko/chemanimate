@@ -17,10 +17,10 @@ def test_every_public_name_resolves():
 def test_runnable_scenes_are_exported():
     from chemanimate import CieloFromWater, MoleculeStylesScene, SesquihydrateLattice
     from chemanimate.demos import CieloFromWater as CieloExport
+    from chemanimate.demos import MoleculeStylesScene as StylesExport
     from chemanimate.demos import SesquihydrateLattice as LatticeExport
-    from chemanimate.scenes import MoleculeStylesScene as SceneExport
 
-    assert SceneExport is MoleculeStylesScene
+    assert StylesExport is MoleculeStylesScene
     assert CieloExport is CieloFromWater
     assert LatticeExport is SesquihydrateLattice
 
