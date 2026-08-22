@@ -26,34 +26,22 @@ Rendering needs a TeX Live install with `mhchem` (chemistry collection).
 
 ```python
 from manim import FadeIn, Indicate, Scene
-from chemanimate import Molecule, PRESENTATION_PALETTE
+from chemanimate import Molecule, PALETTE
 
 class Demo(Scene):
     def construct(self):
         mol = Molecule("CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
         self.play(FadeIn(mol))
-        self.play(Indicate(mol.atoms_by_symbol("N"), color=PRESENTATION_PALETTE.cation))
+        self.play(Indicate(mol.atoms_by_symbol("N"), color=PALETTE.cation))
 ```
 
-Selectable 2D styles are `skeletal`, `ball-and-stick`, `space-filling`, and
-`presentation`. They share one RDKit coordinate layout; only the Manim drawing
-changes. `space-filling` is a 2D van-der-Waals-inspired representation, not a
-3D conformer. Skeletal and presentation drawing use the dark-canvas palette;
-ball-and-stick and space-filling use CPK element colors.
-
-```python
-from chemanimate import Molecule, list_molecule_render_styles
-
-list_molecule_render_styles()
-mol = Molecule("COc1cc(CCN)cc(OC)c1OC")
-balls = mol.with_style("ball-and-stick")
-```
+Molecules draw as a skeletal formula on one dark-canvas palette. Heteroatoms use the palette's cation/anion/active colors; carbon is implicit.
 
 ## Package layout
 
 ```
 src/chemanimate/
-├── styles.py     Element palettes, render treatments, scene colors
+├── styles.py     One palette and skeletal drawing constants
 ├── models/       Term, Step, reaction networks (Manim-free)
 │   ├── chemistry.py
 │   └── state.py
@@ -65,7 +53,7 @@ src/chemanimate/
 | --- | --- |
 | **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork` |
 | **`chemanimate.drawing`** | Manim mobjects: `Molecule`, equations, network graph |
-| **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
+| **`chemanimate.styles`** | One scene palette (Manim-free) |
 | **`chemanimate.demos`** | Headless Cielo network plus one Scene |
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
@@ -136,11 +124,10 @@ manim -pql src/chemanimate/demos/cielo.py CieloFromWater
 manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 ```
 
-**`CieloFromWater`** is the single Scene: four mescaline render styles, the
-basing reaction network and its canonical pathway, then the conceptual path
-from water-on-crumbs through partition to a schematic
-`(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives in
-`demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
+**`CieloFromWater`** is the single Scene: the basing reaction network and its
+canonical pathway, then the conceptual path from water-on-crumbs through
+partition to a schematic `(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives
+in `demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
 solved crystal.
 
 ## Tests

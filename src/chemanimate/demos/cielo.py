@@ -1,4 +1,4 @@
-"""One demo: molecule styles, the basing network, then water-to-crystals.
+"""One demo: the basing network, then water-to-crystals.
 
 Conceptual chemistry visualization — not an operating procedure. No amounts,
 times, temperatures, or extraction steps.
@@ -40,7 +40,6 @@ from chemanimate.demos.cielo_chemistry import (
     DIHYDROGEN_CITRATE,
     LIME_STEP,
     MESCALINE,
-    MESCALINE_SMILES,
     MESCALINE_STEP,
     MESCALINIUM,
     OIL_OUT_STEP,
@@ -56,12 +55,8 @@ from chemanimate.drawing import (
     chemistry_label,
     step_animations,
 )
-from chemanimate.models import Step, ensure_2d_coords, mol_from_smiles
-from chemanimate.styles import (
-    PRESENTATION_PALETTE as PALETTE,
-    list_molecule_render_styles,
-    resolve_molecule_render_style,
-)
+from chemanimate.models import Step
+from chemanimate.styles import PALETTE
 
 
 class WaterGlyph(VGroup):
@@ -188,7 +183,7 @@ def _ion(text: str, color: str, radius: float = 0.28) -> VGroup:
 
 
 class CieloFromWater(Scene):
-    """Styles, basing network, then water-on-crumbs through citrate crystals."""
+    """Basing network, then water-on-crumbs through citrate crystals."""
 
     def construct(self) -> None:
         self.camera.background_color = PALETTE.canvas
@@ -196,8 +191,6 @@ class CieloFromWater(Scene):
         self.caption = Text("", font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.22)
         self.add(self.caption)
 
-        self._act_styles()
-        self._wipe()
         self._act_network()
         self._wipe()
         self._act_path()
@@ -219,40 +212,6 @@ class CieloFromWater(Scene):
         if equation.width > 12.4:
             equation.scale_to_fit_width(12.4)
         return equation
-
-    def _act_styles(self) -> None:
-        geometry = ensure_2d_coords(mol_from_smiles(MESCALINE_SMILES))
-        heading = VGroup(
-            Text("One geometry, four render styles", font_size=32, color=PALETTE.ink),
-            Text("mescaline  ·  C₁₁H₁₇NO₃", font_size=18, color=PALETTE.muted),
-        ).arrange(DOWN, buff=0.05).to_edge(UP, buff=0.16)
-        panels = VGroup()
-        for name in list_molecule_render_styles():
-            style = resolve_molecule_render_style(name)
-            frame = RoundedRectangle(
-                width=6.35,
-                height=2.75,
-                corner_radius=0.14,
-                stroke_color=PALETTE.frame,
-                stroke_width=1.3,
-                fill_color=PALETTE.panel,
-                fill_opacity=0.92,
-            )
-            title = Text(style.display_name, font_size=19, color=PALETTE.active)
-            molecule = Molecule(
-                mol=geometry,
-                render_style=style,
-                target_span=4.4,
-                show_charges=True,
-            ).scale(0.57)
-            title.next_to(frame.get_top(), DOWN, buff=0.16)
-            molecule.move_to(frame.get_center() + DOWN * 0.22)
-            panels.add(VGroup(frame, title, molecule))
-        panels.arrange_in_grid(rows=2, cols=2, buff=(0.28, 0.22))
-        panels.next_to(heading, DOWN, buff=0.14)
-        self.play(FadeIn(heading), FadeIn(panels), run_time=0.7)
-        self._say("The same RDKit coordinates; only the Manim drawing changes")
-        self.wait(0.5)
 
     def _act_network(self) -> None:
         heading = Text("Basing reaction network", font_size=28, color=PALETTE.ink).to_edge(

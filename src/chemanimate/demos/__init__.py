@@ -1,4 +1,4 @@
-"""The Cielo narrative: styles, reaction network, and water-to-crystals."""
+"""The Cielo narrative: reaction network and water-to-crystals."""
 
 from importlib import import_module
 

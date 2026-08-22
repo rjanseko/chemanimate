@@ -7,7 +7,7 @@ from manim import CurvedArrow, FadeIn, FadeOut, Indicate, VGroup
 
 from chemanimate.drawing.molecule import Molecule
 from chemanimate.models.chemistry import Step
-from chemanimate.styles import PRESENTATION_PALETTE
+from chemanimate.styles import PALETTE
 
 
 def _anchor(molecule: Molecule, indices: tuple[int, ...]) -> np.ndarray:
@@ -36,7 +36,7 @@ def electron_arrows(
     color: str | None = None,
 ) -> VGroup:
     """Curved arrows for ``step.pushes``. Same-atom pushes are skipped."""
-    stroke = color or PRESENTATION_PALETTE.active
+    stroke = color or PALETTE.active
     arrows = VGroup()
     for push in step.pushes:
         start = _anchor(molecule, push.source)
@@ -68,7 +68,7 @@ def step_animations(
     the caller plays the list and Manim introduces them. Timing stays in the
     Scene.
     """
-    stroke = color or PRESENTATION_PALETTE.active
+    stroke = color or PALETTE.active
     anims: list = []
     targets = VGroup(
         *(

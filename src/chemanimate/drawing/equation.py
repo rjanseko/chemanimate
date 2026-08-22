@@ -14,7 +14,7 @@ from manim import (
 )
 
 from chemanimate.models.chemistry import Step, formula_to_tex
-from chemanimate.styles import PRESENTATION_PALETTE
+from chemanimate.styles import PALETTE
 
 
 def chem_tex_template() -> TexTemplate:
@@ -26,7 +26,7 @@ def chem_tex_template() -> TexTemplate:
 
 def chemistry_label(formula: str, **kwargs):
     """Create a Manim MathTex label with mhchem."""
-    kwargs.setdefault("color", PRESENTATION_PALETTE.ink)
+    kwargs.setdefault("color", PALETTE.ink)
     return MathTex(
         formula_to_tex(formula),
         tex_template=chem_tex_template(),
@@ -41,7 +41,7 @@ class ChemicalEquation(VGroup):
         self,
         *parts: tuple[str, str],
         font_size: int = 44,
-        color=PRESENTATION_PALETTE.ink,
+        color=PALETTE.ink,
         buff: float = 0.25,
         **kwargs,
     ) -> None:
@@ -91,7 +91,7 @@ class ChemicalEquation(VGroup):
         for mob in self.parts.values():
             mob.set_color(self._base_color)
 
-    def flash_anims(self, *keys: str, color=PRESENTATION_PALETTE.active):
+    def flash_anims(self, *keys: str, color=PALETTE.active):
         return [self.parts[k].animate.set_color(color) for k in keys]
 
     def unflash_anims(self, *keys: str):
@@ -121,7 +121,7 @@ class ChemicalEquation(VGroup):
         scene.add(self)
 
     def pulse(
-        self, *keys: str, color=PRESENTATION_PALETTE.active, scale: float = 1.15
+        self, *keys: str, color=PALETTE.active, scale: float = 1.15
     ):
         """Indicate named fragments (good paired with molecule Indicate)."""
         return [

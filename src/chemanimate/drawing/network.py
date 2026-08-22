@@ -25,7 +25,7 @@ from chemanimate.models.state import (
     StateTransition,
     circular_layout,
 )
-from chemanimate.styles import PRESENTATION_PALETTE, ScenePalette
+from chemanimate.styles import PALETTE, Palette
 
 
 def _wrapped_text(
@@ -104,7 +104,7 @@ class _ChemicalStateCard(VGroup):
         state: ChemicalState,
         *,
         template,
-        palette: ScenePalette,
+        palette: Palette,
         width: float = 3.15,
         title_font_size: int = 20,
         formula_font_size: int = 25,
@@ -190,7 +190,7 @@ class ReactionNetworkMobject(VGroup):
         self,
         network: ReactionNetwork,
         *,
-        palette: ScenePalette | None = None,
+        palette: Palette | None = None,
         node_width: float = 3.15,
         radius: tuple[float, float] = (5.0, 2.2),
         layout: LayoutMapping[str, np.ndarray] | None = None,
@@ -200,7 +200,7 @@ class ReactionNetworkMobject(VGroup):
     ) -> None:
         super().__init__(**kwargs)
         self.network = network
-        palette = palette or PRESENTATION_PALETTE
+        palette = palette or PALETTE
         self.edge_color = palette.frame
         self.edge_label_color = palette.cation
         self.active_color = palette.cation
@@ -238,7 +238,7 @@ class ReactionNetworkMobject(VGroup):
             raise KeyError(f"layout is missing state(s): {missing}")
         return {key: np.asarray(layout[key], dtype=float) for key in keys}
 
-    def _connect(self, edge_labels: bool, palette: ScenePalette) -> None:
+    def _connect(self, edge_labels: bool, palette: Palette) -> None:
         for transition in self.network.transitions:
             connector, label_point = self._connector(transition)
             connector.set_stroke(color=self.edge_color, width=2.5, opacity=0.85)

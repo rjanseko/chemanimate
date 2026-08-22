@@ -21,7 +21,6 @@ from chemanimate.models.chemistry import (
 )
 
 MESCALINE = "COc1cc(CCN)cc(OC)c1OC"
-STYLE_NAMES = ("skeletal", "ball-and-stick", "space-filling", "presentation")
 
 
 def test_atom_and_bond_extraction():
@@ -189,7 +188,6 @@ def test_drawing_molecule_accepts_a_term():
     drawn = Molecule(water)
     assert drawn.term is water
     assert len(drawn._atom_records) == 1
-    assert drawn.with_style("presentation").term is water
 
 
 def test_step_animations_indicate_charge_change():
@@ -269,28 +267,8 @@ def test_molecule_exposes_atom_and_bond_lookups():
     assert m.charge_badge(0) is None
 
 
-def test_geometry_is_invariant_across_render_styles():
-    molecules = [Molecule(MESCALINE, render_style=name) for name in STYLE_NAMES]
-    reference = molecules[0]
-    for molecule in molecules[1:]:
-        assert molecule.atom_positions.keys() == reference.atom_positions.keys()
-        for index, position in molecule.atom_positions.items():
-            assert np.allclose(position, reference.atom_positions[index])
-
-
-def test_default_render_style_is_skeletal():
-    from chemanimate.styles import DEFAULT_MOLECULE_RENDER_STYLE
-
-    molecule = Molecule("CCO")
-    assert molecule.render_style is DEFAULT_MOLECULE_RENDER_STYLE
-
-
-def test_with_style_preserves_geometry():
+def test_highlight_atoms_uses_the_palette():
     molecule = Molecule(MESCALINE)
-    alternate = molecule.with_style("presentation")
-    assert alternate.render_style.name == "presentation"
-    for index, position in molecule.atom_positions.items():
-        assert np.allclose(position, alternate.atom_positions[index])
     assert len(molecule.highlight_atoms([0, 1])) == 2
 
 
@@ -319,61 +297,16 @@ def test_chemical_equation_is_exported():
         assert callable(getattr(ChemicalEquation, method))
 
 
-def test_registry_lists_and_resolves_public_style_names():
-    from chemanimate.styles import (
-        DEFAULT_MOLECULE_RENDER_STYLE,
-        MoleculeRenderStyle,
-        list_molecule_render_styles,
-        resolve_molecule_render_style,
-    )
+def test_palette_is_the_only_color_scheme():
+    from chemanimate.styles import ELEMENT_COLOR, PALETTE, element_color
 
-    assert list_molecule_render_styles() == STYLE_NAMES
-    assert DEFAULT_MOLECULE_RENDER_STYLE.name == "skeletal"
-    assert resolve_molecule_render_style() is DEFAULT_MOLECULE_RENDER_STYLE
-    for name in STYLE_NAMES:
-        style = resolve_molecule_render_style(name)
-        assert isinstance(style, MoleculeRenderStyle)
-        assert style.name == name
-        assert resolve_molecule_render_style(name.replace("-", "_")) is style
-    with pytest.raises(ValueError, match="Unknown molecule render style"):
-        resolve_molecule_render_style("wireframe")
-
-
-def test_render_style_configuration_is_immutable():
-    from chemanimate.styles import resolve_molecule_render_style
-
-    style = resolve_molecule_render_style("skeletal")
+    assert element_color("O") == PALETTE.anion
+    assert element_color("N") == PALETTE.cation
+    assert ELEMENT_COLOR["S"] == PALETTE.active
     with pytest.raises((AttributeError, TypeError)):
-        style.name = "changed"  # type: ignore[misc]
+        PALETTE.ink = "#000000"  # type: ignore[misc]
     with pytest.raises(TypeError):
-        style.colors["C"] = "#000000"  # type: ignore[index]
-
-
-def test_used_palettes_feed_the_render_styles():
-    from chemanimate.styles import (
-        CPK_HEX,
-        PRESENTATION,
-        PRESENTATION_HEX,
-        PRESENTATION_PALETTE,
-        SKELETAL,
-        resolve_molecule_render_style,
-    )
-
-    assert SKELETAL.colors is PRESENTATION_HEX
-    assert PRESENTATION.colors is PRESENTATION_HEX
-    assert resolve_molecule_render_style("ball-and-stick").colors is CPK_HEX
-    assert resolve_molecule_render_style("space-filling").colors is CPK_HEX
-    assert PRESENTATION_HEX["O"] == PRESENTATION_PALETTE.anion
-    assert CPK_HEX["O"] == "#FF0D0D"
-    assert CPK_HEX["N"] == "#3050F8"
-
-
-def test_presentation_stroke_follows_label_color():
-    from chemanimate.styles import PRESENTATION, resolve_molecule_render_style
-
-    balls = resolve_molecule_render_style("ball-and-stick")
-    assert PRESENTATION.stroke_color_for("O") == PRESENTATION.label_color
-    assert balls.stroke_color_for("O") == balls.color_for("O")
+        ELEMENT_COLOR["O"] = "#000000"  # type: ignore[index]
 
 
 def test_charge_label_text():

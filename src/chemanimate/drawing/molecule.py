@@ -1,4 +1,4 @@
-"""Manim mobjects for small molecules."""
+"""Manim mobjects for small molecules (skeletal formula)."""
 
 from __future__ import annotations
 
@@ -20,15 +20,19 @@ from chemanimate.models.chemistry import (
     mol_from_smiles,
 )
 from chemanimate.styles import (
-    MoleculeRenderStyle,
-    PRESENTATION_PALETTE,
+    BOND_GAP,
+    BOND_WIDTH,
+    CHARGE_FONT_SIZE,
+    HETERO_TRIM,
+    LABEL_FONT_SIZE,
+    PALETTE,
     charge_label_text,
-    resolve_molecule_render_style,
+    element_color,
 )
 
 
 class Molecule(VGroup):
-    """A Manim ``VGroup`` built from an RDKit molecule.
+    """A Manim ``VGroup`` built from an RDKit molecule as a skeletal formula.
 
     Parameters
     ----------
@@ -37,10 +41,6 @@ class Molecule(VGroup):
         (uses ``structure_smiles``). Ignored if ``mol`` is provided.
     mol:
         Pre-built RDKit molecule.
-    render_style:
-        One of ``skeletal``, ``ball-and-stick``, ``space-filling``, or
-        ``presentation`` (or an immutable :class:`MoleculeRenderStyle`).
-        Omitted values default to ``skeletal``.
     embed_dim:
         ``2`` for RDKit 2D layout, ``3`` for embedded 3D conformer.
         Named ``embed_dim`` so it does not clash with Manim's geometric ``dim``.
@@ -57,7 +57,6 @@ class Molecule(VGroup):
         smiles: str | Term | None = None,
         *,
         mol: Chem.Mol | None = None,
-        render_style: str | MoleculeRenderStyle | None = None,
         embed_dim: int = 2,
         target_span: float = 5.0,
         add_hs: bool = False,
@@ -75,7 +74,6 @@ class Molecule(VGroup):
         if mol is None:
             mol = mol_from_smiles(smiles, add_hs=add_hs)  # type: ignore[arg-type]
 
-        self.render_style = resolve_molecule_render_style(render_style)
         self.embed_dim = embed_dim
         self.show_charges = show_charges
         self._target_span = target_span
@@ -106,10 +104,9 @@ class Molecule(VGroup):
         self._charge_mobjects: dict[int, Text] = {}
         self._bond_mobjects: dict[tuple[int, int], VGroup] = {}
 
-        self.effects = self._build_effects(atoms, bonds)
         self.bonds = self._build_bonds(atoms, bonds)
         self.atoms = self._build_atoms(atoms)
-        self.add(self.effects, self.bonds, self.atoms)
+        self.add(self.bonds, self.atoms)
 
         self.caption_mobject: Text | None = None
         if caption:
@@ -134,15 +131,15 @@ class Molecule(VGroup):
             label = MathTex(
                 tex,
                 font_size=font_size,
-                color=color or PRESENTATION_PALETTE.ink,
+                color=color or PALETTE.ink,
             )
         else:
             label = Text(
                 caption,
                 font_size=font_size,
-                color=color or PRESENTATION_PALETTE.ink,
+                color=color or PALETTE.ink,
             )
-        structure = VGroup(self.effects, self.bonds, self.atoms)
+        structure = VGroup(self.bonds, self.atoms)
         label.next_to(structure, DOWN, buff=buff)
         self.caption_mobject = label
         self.add(label)
@@ -158,7 +155,7 @@ class Molecule(VGroup):
 
     @property
     def atom_positions(self) -> dict[int, np.ndarray]:
-        """Logical RDKit atom positions, independent of rendering style."""
+        """Logical RDKit atom positions."""
 
         return {a.index: a.position.copy() for a in self._atom_records}
 
@@ -200,53 +197,32 @@ class Molecule(VGroup):
 
     def _build_atoms(self, atoms: Iterable[Atom]) -> VGroup:
         group = VGroup()
-        style = self.render_style
         for atom in atoms:
             parts = VGroup()
             is_hetero = atom.symbol not in ("C", "H")
-            draw_disc = style.atom_mode in ("balls", "space_filling", "presentation")
-            label = style.label_carbons or (style.label_heteroatoms and is_hetero)
             charged = self.show_charges and atom.formal_charge != 0
 
-            if draw_disc:
-                color = style.color_for(atom.symbol)
-                circle = Circle(
-                    radius=style.radius_for(atom.symbol),
-                    color=style.stroke_color_for(atom.symbol),
-                    fill_color=color,
-                    fill_opacity=0.92 if style.atom_mode == "space_filling" else 1.0,
-                    stroke_width=1.8 if style.atom_mode != "space_filling" else 1.1,
-                ).move_to(atom.position)
-                parts.add(circle)
-
-            if label:
-                label_color = (
-                    style.color_for(atom.symbol)
-                    if style.atom_mode == "skeletal"
-                    else style.label_color
+            if is_hetero:
+                parts.add(
+                    Text(
+                        atom.symbol,
+                        font_size=LABEL_FONT_SIZE,
+                        color=element_color(atom.symbol),
+                        weight="BOLD",
+                    ).move_to(atom.position)
                 )
-                text = Text(
-                    atom.symbol,
-                    font_size=style.label_font_size,
-                    color=label_color,
-                    weight="BOLD",
-                ).move_to(atom.position)
-                parts.add(text)
 
             if charged:
                 charge_color = (
-                    style.positive_charge_color
-                    if atom.formal_charge > 0
-                    else style.negative_charge_color
+                    PALETTE.cation if atom.formal_charge > 0 else PALETTE.anion
                 )
                 badge = Text(
                     charge_label_text(atom.formal_charge),
-                    font_size=style.charge_font_size,
+                    font_size=CHARGE_FONT_SIZE,
                     color=charge_color,
                     weight="BOLD",
                 )
-                radius = max(style.radius_for(atom.symbol), 0.12)
-                badge.move_to(atom.position + np.array([radius + 0.13, radius + 0.13, 0]))
+                badge.move_to(atom.position + np.array([0.25, 0.25, 0]))
                 self._charge_mobjects[atom.index] = badge
                 parts.add(badge)
 
@@ -264,10 +240,6 @@ class Molecule(VGroup):
     ) -> VGroup:
         group = VGroup()
         pos = {a.index: a.position for a in atoms}
-        style = self.render_style
-        if not style.show_bonds:
-            return group
-
         atom_by_index = {a.index: a for a in atoms}
         for bond in bonds:
             p0 = pos[bond.begin]
@@ -289,88 +261,42 @@ class Molecule(VGroup):
             perp = np.array([-unit[1], unit[0], 0.0])
             a0 = atom_by_index[bond.begin]
             a1 = atom_by_index[bond.end]
-            if style.atom_mode == "skeletal":
-                trim0 = 0.18 if a0.symbol not in ("C", "H") else 0.0
-                trim1 = 0.18 if a1.symbol not in ("C", "H") else 0.0
-            else:
-                trim0 = style.radius_for(a0.symbol) * 0.72
-                trim1 = style.radius_for(a1.symbol) * 0.72
+            trim0 = HETERO_TRIM if a0.symbol not in ("C", "H") else 0.0
+            trim1 = HETERO_TRIM if a1.symbol not in ("C", "H") else 0.0
             if trim0 + trim1 < length * 0.75:
                 p0 = p0 + unit * trim0
                 p1 = p1 - unit * trim1
 
             if n_lines == 2:
-                offsets = [-style.bond_gap / 2, style.bond_gap / 2]
+                offsets = [-BOND_GAP / 2, BOND_GAP / 2]
             elif n_lines == 3:
-                offsets = [-style.bond_gap, 0.0, style.bond_gap]
+                offsets = [-BOND_GAP, 0.0, BOND_GAP]
             else:
                 offsets = [0.0]
 
             pieces = VGroup()
             for off in offsets:
-                line = Line(
-                    p0 + perp * off,
-                    p1 + perp * off,
-                    color=style.bond_color,
-                    stroke_width=style.bond_width,
-                    stroke_opacity=style.bond_opacity,
+                pieces.add(
+                    Line(
+                        p0 + perp * off,
+                        p1 + perp * off,
+                        color=PALETTE.bond,
+                        stroke_width=BOND_WIDTH,
+                    )
                 )
-                pieces.add(line)
             if is_aromatic:
                 pieces.add(
                     DashedLine(
-                        p0 + perp * style.bond_gap,
-                        p1 + perp * style.bond_gap,
-                        color=style.bond_color,
-                        stroke_width=max(1.2, style.bond_width * 0.62),
-                        stroke_opacity=style.bond_opacity,
+                        p0 + perp * BOND_GAP,
+                        p1 + perp * BOND_GAP,
+                        color=PALETTE.bond,
+                        stroke_width=max(1.2, BOND_WIDTH * 0.62),
                         dash_length=0.08,
                         dashed_ratio=0.55,
                     )
                 )
             self._bond_mobjects[tuple(sorted((bond.begin, bond.end)))] = pieces
             group.add(pieces)
-        return group
-
-    def _build_effects(
-        self,
-        atoms: list[Atom],
-        bonds: list[Bond],
-    ) -> VGroup:
-        """Build restrained halo layers for presentation style only."""
-
-        group = VGroup()
-        style = self.render_style
-        if style.glow_layers <= 0:
-            return group
-        pos = {a.index: a.position for a in atoms}
-        for layer in range(style.glow_layers, 0, -1):
-            opacity = 0.035 + 0.025 * (style.glow_layers - layer)
-            width = style.bond_width + layer * 4.2
-            for bond in bonds:
-                group.add(
-                    Line(
-                        pos[bond.begin],
-                        pos[bond.end],
-                        color=style.glow_color,
-                        stroke_width=width,
-                        stroke_opacity=opacity,
-                    )
-                )
-        for atom in atoms:
-            if atom.symbol in ("C", "H"):
-                continue
-            color = style.color_for(atom.symbol)
-            for layer in range(style.glow_layers, 0, -1):
-                group.add(
-                    Circle(
-                        radius=style.radius_for(atom.symbol) + layer * 0.09,
-                        color=color,
-                        fill_color=color,
-                        fill_opacity=0.025 * layer,
-                        stroke_opacity=0,
-                    ).move_to(atom.position)
-                )
         return group
 
     def highlight_atoms(
@@ -383,7 +309,7 @@ class Molecule(VGroup):
         """Create visible rings centered on logical atoms."""
 
         positions = self.atom_positions
-        ring_color = color or PRESENTATION_PALETTE.active
+        ring_color = color or PALETTE.active
         return VGroup(
             *(
                 Circle(radius=radius, color=ring_color, stroke_width=4).move_to(
@@ -391,17 +317,4 @@ class Molecule(VGroup):
                 )
                 for index in indices
             )
-        )
-
-    def with_style(self, render_style: str | MoleculeRenderStyle) -> "Molecule":
-        """Render the exact same RDKit coordinates with another public style."""
-
-        return type(self)(
-            smiles=self.term,
-            mol=self._rdkit_mol,
-            render_style=render_style,
-            embed_dim=self.embed_dim,
-            target_span=self._target_span,
-            show_charges=self.show_charges,
-            caption=self._caption,
         )
