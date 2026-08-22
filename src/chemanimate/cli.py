@@ -6,10 +6,11 @@ import argparse
 import sys
 
 DEMO_SCENES = [
+    "CieloFromWater",
+    "SesquihydrateLattice",
+    "CactusToCitrateCrystals",
     "CIELO_molecules",
     "CIELO_new",
-    "CieloVideo",
-    "ExampleVideo",
     "PHMeterDemo",
     "LimeDissolutionDemo",
     "MixingBowlMagnifyDemo",
@@ -24,6 +25,7 @@ DEMO_SCENES = [
     "MescalineCitrateStateDiagram",
     "ProcessStepCardDemo",
     "MescalineMoleculeStylesDemo",
+    "SlideLayoutDemo",
 ]
 
 

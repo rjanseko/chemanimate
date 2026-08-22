@@ -91,7 +91,7 @@ def test_skeletal_is_default_and_legacy_atom_style_requires_explicit_opt_in():
 
 
 def test_state_molecule_presenter_defaults_to_skeletal():
-    from chemanimate.process.mescaline_states import mescaline_citrate_video_plan
+    from chemanimate.demos.mescaline import mescaline_citrate_video_plan
     from chemanimate.process.state_molecule_presenter import StateMoleculePresenter
 
     presenter = StateMoleculePresenter(mescaline_citrate_video_plan())
@@ -124,11 +124,30 @@ def test_style_registry_imports_with_manim_blocked():
     assert done.returncode == 0, done.stderr
 
 
+def test_with_style_preserves_geometry_and_highlight_rings():
+    molecule = Molecule(MESCALINE)
+    alternate = molecule.with_style("presentation")
+    assert alternate.render_style.name == "presentation"
+    for index, position in molecule.atom_positions.items():
+        assert np.allclose(position, alternate.atom_positions[index])
+    rings = molecule.highlight_atoms([0, 1])
+    assert len(rings) == 2
+
+
 def test_demo_scene_is_exported_and_listed():
-    from chemanimate import MescalineMoleculeStylesDemo
+    from chemanimate import CieloFromWater, MescalineMoleculeStylesDemo, SesquihydrateLattice
     from chemanimate.cli import DEMO_SCENES
+    from chemanimate.scenes import CieloFromWater as CieloExport
     from chemanimate.scenes import MescalineMoleculeStylesDemo as SceneExport
+    from chemanimate.scenes import SesquihydrateLattice as LatticeExport
 
     assert MescalineMoleculeStylesDemo is not None
     assert SceneExport is not None
+    assert CieloFromWater is not None
+    assert CieloExport is not None
+    assert SesquihydrateLattice is not None
+    assert LatticeExport is not None
     assert "MescalineMoleculeStylesDemo" in DEMO_SCENES
+    assert "SesquihydrateLattice" in DEMO_SCENES
+    assert "CieloFromWater" in DEMO_SCENES
+    assert "SlideLayoutDemo" in DEMO_SCENES

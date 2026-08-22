@@ -6,7 +6,7 @@ from manim import DOWN, FadeIn, FadeOut, Scene, UP
 
 from chemanimate.container import VesselRegion
 from chemanimate.solution import BiphasicLayers
-from chemanimate.species import mescaline
+from chemanimate.demos.species import mescaline
 from chemanimate.themes import style_from_theme
 
 

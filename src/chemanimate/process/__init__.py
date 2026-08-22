@@ -14,12 +14,6 @@ from chemanimate.process.layered import (
     order_layers,
     place,
 )
-from chemanimate.process.mescaline import mescaline_citrate_basing
-from chemanimate.process.mescaline_states import (
-    MESCALINE_CITRATE_TRANSITION_PATH,
-    mescaline_citrate_state_diagram,
-    mescaline_citrate_video_plan,
-)
 from chemanimate.process.model import (
     BufferNote,
     Component,
@@ -85,10 +79,6 @@ __all__ = [
     "compile_state_video",
     "compile_molecular_video",
     "derive",
-    "mescaline_citrate_basing",
-    "MESCALINE_CITRATE_TRANSITION_PATH",
-    "mescaline_citrate_state_diagram",
-    "mescaline_citrate_video_plan",
     "mhchem_available",
     "order_layers",
     "place",

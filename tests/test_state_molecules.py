@@ -8,11 +8,11 @@ import sys
 
 import pytest
 
-from chemanimate.process import (
+from chemanimate.demos.mescaline import (
     MESCALINE_CITRATE_TRANSITION_PATH,
-    compile_molecular_video,
+    mescaline_citrate_state_diagram,
 )
-from chemanimate.process.mescaline_states import mescaline_citrate_state_diagram
+from chemanimate.process import compile_molecular_video
 from chemanimate.process.state_video import compile_state_video
 
 
@@ -99,7 +99,8 @@ def test_molecular_planner_imports_with_manim_deliberately_unavailable():
     script = (
         "import sys; sys.modules['manim'] = None; "
         "from chemanimate.process import compile_molecular_video, "
-        "compile_state_video, mescaline_citrate_state_diagram; "
+        "compile_state_video; "
+        "from chemanimate.demos.mescaline import mescaline_citrate_state_diagram; "
         "d = mescaline_citrate_state_diagram(); "
         "p = compile_state_video(d, source='acidic', target='oil'); "
         "assert len(compile_molecular_video(p).states) == 6"

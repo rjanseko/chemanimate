@@ -37,14 +37,23 @@ def test_themes():
 
 
 def test_dmt_species():
-    from chemanimate.species import dmt, dmth
+    from chemanimate.demos.species import dmt, dmth
 
     assert dmt().net_charge == 0
     assert dmth().net_charge == 1
 
 
+def test_formula_to_tex_uses_subscripts_and_charges():
+    from chemanimate.labels import formula_to_tex
+
+    plain = formula_to_tex("H2O", mhchem=False)
+    assert "_{2}" in plain
+    assert formula_to_tex("NH4+", mhchem=True) == r"\ce{NH4+}"
+    assert r"\cdot" in formula_to_tex("(MesH)H2Cit * 1.5 H2O", mhchem=False)
+
+
 def test_mescalinium_charge():
-    from chemanimate.species import (
+    from chemanimate.demos.species import (
         MONOMESCALINE_CITRATE_SESQUIHYDRATE,
         dihydrogen_citrate,
         mescaline,

@@ -80,6 +80,8 @@ class Molecule(VGroup):
         )
         self.embed_dim = embed_dim
         self.show_charges = show_charges
+        self._target_span = target_span
+        self._caption = caption
         self._rdkit_mol = (
             ensure_3d_coords(mol) if embed_dim == 3 else ensure_2d_coords(mol)
         )
@@ -419,6 +421,27 @@ class Molecule(VGroup):
                 )
         return group
 
-    def highlight_atoms(self, indices: Iterable[int]) -> VGroup:
-        """Return atom groups for use with ``Indicate`` / color animations."""
-        return VGroup(*(self.atom(i) for i in indices))
+    def highlight_atoms(
+        self, indices: Iterable[int], *, color: str = "#EAE788", radius: float = 0.32
+    ) -> VGroup:
+        """Create visible rings centered on logical atoms."""
+
+        positions = self.atom_positions
+        return VGroup(
+            *(
+                Circle(radius=radius, color=color, stroke_width=4).move_to(positions[index])
+                for index in indices
+            )
+        )
+
+    def with_style(self, render_style: str | MoleculeRenderStyle) -> "Molecule":
+        """Render the exact same RDKit coordinates with another public style."""
+
+        return type(self)(
+            mol=self._rdkit_mol,
+            render_style=render_style,
+            embed_dim=self.embed_dim,
+            target_span=self._target_span,
+            show_charges=self.show_charges,
+            caption=self._caption,
+        )

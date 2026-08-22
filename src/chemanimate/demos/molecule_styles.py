@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, RoundedRectangle, Scene, Text, UP, VGroup
 
+from chemanimate.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
 from chemanimate.layout import ensure_2d_coords, mol_from_smiles
 from chemanimate.molecule import Molecule
 from chemanimate.molecule_styles import (
@@ -18,43 +19,40 @@ class MescalineMoleculeStylesDemo(Scene):
     """The same mescaline geometry rendered with all four public styles."""
 
     def construct(self) -> None:
+        self.camera.background_color = CANVAS
         geometry = ensure_2d_coords(mol_from_smiles(MESCALINE_FREEBASE_SMILES))
         heading = VGroup(
-            Text("Mescaline molecule styles", font_size=34, color="#F6F3E8"),
-            Text("freebase  •  C₁₁H₁₇NO₃", font_size=19, color="#A0A8B0"),
-        ).arrange(DOWN, buff=0.06).to_edge(UP, buff=0.18)
+            Text("One geometry, four render styles", font_size=32, color=INK),
+            Text("mescaline  ·  C₁₁H₁₇NO₃", font_size=18, color=MUTED),
+        ).arrange(DOWN, buff=0.05).to_edge(UP, buff=0.16)
 
         panels = VGroup()
         for name in list_molecule_render_styles():
             style = resolve_molecule_render_style(name)
             frame = RoundedRectangle(
-                width=6.45,
-                height=2.78,
+                width=6.35,
+                height=2.75,
                 corner_radius=0.14,
-                stroke_color="#4B535B",
-                stroke_width=1.4,
-                fill_color="#17191C",
-                fill_opacity=0.62,
+                stroke_color=FRAME,
+                stroke_width=1.3,
+                fill_color=PANEL,
+                fill_opacity=0.92,
             )
-            title = Text(style.display_name, font_size=20, color="#EAE788")
+            title = Text(style.display_name, font_size=19, color=ACTIVE)
             molecule = Molecule(
                 mol=geometry,
                 render_style=style,
-                target_span=2.55,
+                target_span=4.4,
                 show_charges=True,
-            )
-            title.next_to(frame.get_top(), DOWN, buff=0.18)
-            molecule.move_to(frame.get_center() + DOWN * 0.20)
-            panel = VGroup(frame, title, molecule)
-            panels.add(panel)
+            ).scale(0.57)
+            title.next_to(frame.get_top(), DOWN, buff=0.16)
+            molecule.move_to(frame.get_center() + DOWN * 0.22)
+            panels.add(VGroup(frame, title, molecule))
 
-        panels.arrange_in_grid(rows=2, cols=2, buff=(0.35, 0.25))
-        panels.next_to(heading, DOWN, buff=0.18)
-        if panels.height > 6.35:
-            panels.scale_to_fit_height(6.35)
-
-        self.play(FadeIn(heading), FadeIn(panels), run_time=0.8)
-        self.wait(1.2)
+        panels.arrange_in_grid(rows=2, cols=2, buff=(0.28, 0.22))
+        panels.next_to(heading, DOWN, buff=0.14)
+        self.play(FadeIn(heading), FadeIn(panels), run_time=0.7)
+        self.wait(0.6)
 
 
 __all__ = ["MESCALINE_FREEBASE_SMILES", "MescalineMoleculeStylesDemo"]
