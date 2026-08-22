@@ -18,6 +18,8 @@ DEMO_SCENES = [
     "PartitionDemo",
     "CitrateSaltDemo",
     "ReclaimDemo",
+    "MescalineCitrateBasingFlowchart",
+    "ProcessStepCardDemo",
     "MescalineMoleculeStylesDemo",
 ]
 
