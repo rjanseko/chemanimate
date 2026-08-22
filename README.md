@@ -45,14 +45,14 @@ src/chemanimate/
 ├── models/       Term, Step, reaction networks (Manim-free)
 │   ├── chemistry.py
 │   └── state.py
-├── drawing/      Molecule, equations, network graph, PathwayPlayer
+├── drawing/      Molecule, equations, network layout, PathwayPlayer
 └── demos/        Cielo chemistry (headless) + CieloFromWater Scene
 ```
 
 | Package | Role |
 | --- | --- |
 | **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork` |
-| **`chemanimate.drawing`** | Manim mobjects plus `PathwayPlayer` |
+| **`chemanimate.drawing`** | Manim mobjects, graph layout, plus `PathwayPlayer` |
 | **`chemanimate.styles`** | One scene palette (Manim-free) |
 | **`chemanimate.demos`** | Headless Cielo network plus one Scene |
 
@@ -150,6 +150,7 @@ class Demo(Scene):
 factories (`focus_state`, `animate_transition`, `unfocus`). Pass `layout=` to
 place nodes; the default is `process_layout()`, which ranks the graph as a
 left-to-right process. `circular_layout()` remains available for an ellipse.
+Both live in `chemanimate.drawing` (Manim-free coordinates, not chemistry).
 `PathwayPlayer` draws only the compiled walk; recycle hops such as
 `acid_reset` stay on the headless network. Pass `transitions=` to draw a
 different subset.

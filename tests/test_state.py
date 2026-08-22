@@ -262,7 +262,7 @@ class TestDemoNetwork:
 def test_circular_layout_covers_declared_order():
     import numpy as np
 
-    from chemanimate.models import circular_layout
+    from chemanimate.drawing.layout import circular_layout
 
     keys = ("a", "b", "c")
     positions = circular_layout(keys)
@@ -275,7 +275,7 @@ def test_process_layout_snakes_a_linear_basing_path():
     import numpy as np
 
     from chemanimate.demos.cielo_chemistry import mescaline_citrate_network
-    from chemanimate.models import process_layout
+    from chemanimate.drawing.layout import process_layout
 
     network = mescaline_citrate_network()
     edges = tuple((hop.source, hop.target) for hop in network.transitions)
@@ -294,7 +294,7 @@ def test_process_layout_snakes_a_linear_basing_path():
 def test_process_layout_stacks_parallel_states_in_a_column():
     import numpy as np
 
-    from chemanimate.models import process_layout
+    from chemanimate.drawing.layout import process_layout
 
     keys = ("start", "left", "right", "end")
     edges = (("start", "left"), ("start", "right"), ("left", "end"), ("right", "end"))

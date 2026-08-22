@@ -19,12 +19,12 @@ from manim import (
 )
 
 from chemanimate.drawing.equation import chem_tex_template
+from chemanimate.drawing.layout import process_layout
 from chemanimate.models.chemistry import formula_to_tex
 from chemanimate.models.state import (
     ChemicalState,
     ReactionNetwork,
     StateTransition,
-    process_layout,
 )
 from chemanimate.styles import PALETTE, Palette
 
@@ -198,8 +198,9 @@ class ReactionNetworkMobject(VGroup):
 
     Reversible transitions receive arrowheads at both ends, reciprocal
     transitions bow to opposite sides, and self-transitions route as loops.
-    Pass ``layout`` to place nodes; otherwise :func:`process_layout` ranks
-    the graph as a process (chains wrap in a snake; parallel states stack).
+    Pass ``layout`` to place nodes; otherwise
+    :func:`~chemanimate.drawing.layout.process_layout` ranks the graph as a
+    process (chains wrap in a snake; parallel states stack).
     Pass ``transitions=`` to draw a subset of hops; recycle edges stay on the
     headless network.
     """
