@@ -124,8 +124,9 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 also drawn as a `Molecule`. Inorganic species such as water and hydroxide get
 explicit hydrogens so they render as H–O–H / H–O⁻ rather than a lone oxygen.
 One `scene.play()` flashes the graph edge and pulses the reactants; a second
-`scene.play()` pulses the products and fades them in beside the arrow.
-Molecules stay inside the gallery so the next hop can fade the whole row.
+`scene.play()` pulses the products. Mapped hops morph the substrate in its
+gallery slot and fade the other products in; phase hops only fade. Molecules
+stay inside the gallery so the next hop can fade the whole row.
 Pass `overlay=` so scenery can ride those clocks without authoring chemistry
 Indicates. `show_graph=False` hides the network mobject when the Scene is
 molecules-and-equation only. The Scene owns camera and optional scenery.

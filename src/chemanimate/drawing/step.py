@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
-from manim import CurvedArrow, FadeIn, FadeOut, Indicate, ReplacementTransform, VGroup
+from manim import CurvedArrow, FadeOut, Indicate, ReplacementTransform, Restore, VGroup
 from manim.animation.transform_matching_parts import TransformMatchingAbstractBase
 
 from chemanimate.drawing.molecule import Molecule
@@ -11,6 +11,13 @@ from chemanimate.models.chemistry import AtomMap, Step
 from chemanimate.styles import PALETTE
 
 _MORPH_KEY = "_chemanimate_morph_key"
+
+
+def _fade_child(mobject) -> FadeOut:
+    """Fade a submobject without ``scene.remove``, which dissolves parent groups."""
+    anim = FadeOut(mobject)
+    anim.remover = False
+    return anim
 
 
 def _anchor(molecule: Molecule, indices: tuple[int, ...]) -> np.ndarray:
@@ -68,10 +75,9 @@ def step_animations(
 
     Highlights atoms that change charge or hydrogen count, flashes bonds that
     form, break, or change order, fades charge badges that disappear, and
-    fades in electron-push arrows. Arrows are returned as their own mobjects;
-    the caller plays the list and Manim introduces them. Timing stays in the
-    Scene. Pass ``mutate=False`` to keep the reactant intact (Indicate only)
-    when the molecule lives in a gallery that must fade as a unit.
+    fades in electron-push arrows. Charge fades and arrows stay on
+    ``molecule`` so a gallery parent can fade as a unit. Pass
+    ``mutate=False`` for phase hops that should not rewrite the reactant.
     """
     stroke = color or PALETTE.active
     anims: list = []
@@ -91,7 +97,7 @@ def step_animations(
             if badge is None:
                 continue
             if change.charge_to == 0:
-                anims.append(FadeOut(badge))
+                anims.append(_fade_child(badge))
             elif change.charge_from != change.charge_to:
                 anims.append(Indicate(badge, color=stroke))
 
@@ -108,7 +114,10 @@ def step_animations(
     if mutate:
         arrows = electron_arrows(molecule, step, color=stroke)
         if len(arrows):
-            anims.append(FadeIn(arrows))
+            molecule.add(arrows)
+            arrows.save_state()
+            arrows.set_opacity(0)
+            anims.append(Restore(arrows))
     return anims
 
 
@@ -224,8 +233,36 @@ class TransformMatchingAtoms(TransformMatchingAbstractBase):
         mapping: tuple[AtomMap, ...],
         **kwargs,
     ) -> None:
+        self._reactant = reactant
+        self._product = product
         _tag_morph_keys(reactant, product, mapping)
         super().__init__(reactant, product, **kwargs)
+        for anim in self.animations:
+            if isinstance(anim, FadeOut):
+                anim.remover = False
+
+    def clean_up_from_scene(self, scene) -> None:
+        """Put the product in the reactant's parent slot.
+
+        The base class ``scene.remove`` / ``scene.add`` dissolves a gallery
+        ``VGroup`` and leaves the product as a scene-level orphan.
+        """
+        for anim in self.animations:
+            anim.interpolate(0)
+        fade_copies = [mob for mob in self.to_remove if mob is not self._reactant]
+        remove = getattr(scene, "remove", None)
+        if callable(remove) and fade_copies:
+            remove(*fade_copies)
+        replace = getattr(scene, "replace", None)
+        if callable(replace):
+            try:
+                replace(self._reactant, self._product)
+                return
+            except ValueError:
+                pass
+        add = getattr(scene, "add", None)
+        if callable(add):
+            add(self._product)
 
     @staticmethod
     def get_mobject_parts(mobject) -> list:

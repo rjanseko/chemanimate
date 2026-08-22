@@ -263,17 +263,12 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert FadeIn in kinds[0]
     assert ShowPassingFlash in kinds[2]
-    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert TransformMatchingAtoms in kinds[3]
     assert player.molecule is not None
     assert player.molecule.term is not None
-    assert player.molecule.term.key == "ammonia"
+    assert player.molecule.term.key == "ammonium"
     assert player.molecule in player.gallery.get_family()
     assert player.gallery is not None
-    assert any(
-        isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonia"
-        for mob in player.gallery.get_family()
-        if isinstance(mob, Molecule)
-    )
     assert any(
         isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonium"
         for mob in player.gallery.get_family()
@@ -336,8 +331,9 @@ def test_show_graph_false_skips_network_flashes():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert ShowPassingFlash not in {kind for group in kinds for kind in group}
     assert player._graph is None
-    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert TransformMatchingAtoms in kinds[-1]
     assert player.molecule in player.gallery.get_family()
+    assert player.molecule.term.key == "ammonium"
 
 
 def test_cielo_from_water_player_walks_editorial_hops():
@@ -355,6 +351,27 @@ def test_cielo_from_water_player_walks_editorial_hops():
     assert [beat.mapped for beat in player.beats] == [False, True, False, True, False]
     assert player.beats[1].substrate.key == "mescalinium"
     assert player.beats[3].substrate.key == "mescaline"
+
+
+def test_phase_hop_play_fades_products_without_morphing():
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("boil",), source="liquid", target="vapor"
+    )
+    player = PathwayPlayer(network, pathway)
+    scene = FakeScene()
+    player.play(scene, show_graph=False, run_time=0.2, intro_time=0.1, outro=True)
+
+    kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
+    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert ReplacementTransform not in {kind for group in kinds for kind in group}
+    assert player.molecule.term.key == "water"
+    assert player.molecule in player.gallery.get_family()
+    assert any(
+        isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "steam"
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule)
+    )
 
 
 def test_gallery_draws_every_equation_term():

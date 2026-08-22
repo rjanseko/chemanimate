@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from manim import DOWN, FadeIn, FadeOut, LEFT, Restore, RIGHT, Text, UP, VGroup
+from manim import DOWN, FadeIn, FadeOut, Indicate, LEFT, Restore, RIGHT, Text, UP, VGroup
 
 from chemanimate.drawing.equation import ChemicalEquation
 from chemanimate.drawing.molecule import Molecule
@@ -78,12 +78,23 @@ def _same_graph(drawn: Term | None, term: Term) -> bool:
 
 
 def reactant_track(
-    equation: ChemicalEquation, molecule: Molecule, step: Step, *, mutate: bool = True
+    equation: ChemicalEquation,
+    molecule: Molecule,
+    step: Step,
+    *,
+    mutate: bool = True,
+    partners: tuple[Molecule, ...] = (),
 ) -> list:
     """Equation reactant pulse plus mapped chemistry on the substrate molecule."""
+    stroke = PALETTE.active
     return [
         *equation.pulse(*equation.reactant_keys),
         *step_animations(molecule, step, mutate=mutate),
+        *(
+            Indicate(partner, color=stroke, scale_factor=1.08)
+            for partner in partners
+            if partner is not molecule
+        ),
     ]
 
 
@@ -151,8 +162,8 @@ class PathwayPlayer:
     chemistry Indicates. ``show_graph=False`` hides the network mobject
     when the Scene is scenery-first. The graph draws only the compiled
     walk. When an equation is staged, every reactant and product is also
-    drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Substrate
-    morphs stay off the gallery so the hop can fade as one group.
+    drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Mapped hops
+    morph the substrate in its gallery slot; phase hops only fade products.
     """
 
     def __init__(
@@ -187,6 +198,7 @@ class PathwayPlayer:
         self.gallery: VGroup | None = None
         self._product_items: list = []
         self._reactant_mobs: list = []
+        self._reactant_molecules: list = []
         self._on_stage: list = []
         self._step_key: str | None = None
         self._molecule_center = (
@@ -237,9 +249,23 @@ class PathwayPlayer:
             if self.equation is None or self.molecule is None:
                 raise RuntimeError("PathwayPlayer hop is missing an equation or molecule")
             hooks.present(scene, self, beat)
+            mapped = beat.mapped
+            partners = (
+                tuple(
+                    mob
+                    for mob in self._reactant_molecules
+                    if mob is not self.molecule
+                )
+                if mapped
+                else ()
+            )
             reactant_clock = [
                 *reactant_track(
-                    self.equation, self.molecule, beat.step, mutate=False
+                    self.equation,
+                    self.molecule,
+                    beat.step,
+                    mutate=mapped,
+                    partners=partners,
                 ),
                 *hooks.reactants(self, beat),
             ]
@@ -252,12 +278,28 @@ class PathwayPlayer:
                     *reactant_clock,
                 ]
             scene.play(*reactant_clock, run_time=run_time)
-            scene.play(
-                *self.equation.pulse(*self.equation.product_keys),
-                *[Restore(item) for item in self._product_items],
-                *hooks.products(self, beat),
-                run_time=run_time,
-            )
+            extras = [Restore(item) for item in self._product_items]
+            if mapped:
+                morph = self._morph_target(beat.step)
+                scene.play(
+                    *product_track(
+                        self.equation,
+                        self.molecule,
+                        morph,
+                        beat.step,
+                        extra=extras,
+                    ),
+                    *hooks.products(self, beat),
+                    run_time=run_time,
+                )
+                self._install_substrate(morph)
+            else:
+                scene.play(
+                    *self.equation.pulse(*self.equation.product_keys),
+                    *extras,
+                    *hooks.products(self, beat),
+                    run_time=run_time,
+                )
         if outro and self._graph is not None:
             scene.play(*self.graph.unfocus(), run_time=0.35)
 
@@ -320,6 +362,27 @@ class PathwayPlayer:
             item.fade(1)
         self._step_key = step.key
 
+    def _morph_target(self, step: Step) -> Molecule:
+        """Product drawing scaled onto the gallery substrate, not the right-hand slot."""
+        target = self._make_species_molecule(step.product)
+        source = self.molecule
+        if source is not None and target.width > 1e-6 and source.width > 1e-6:
+            target.scale(source.width / target.width)
+        return target
+
+    def _install_substrate(self, new: Molecule) -> None:
+        """Keep ``self.molecule`` in the gallery after an in-slot morph."""
+        old = self.molecule
+        if old is not None and self.gallery is not None and old is not new:
+            for group in self.gallery.get_family():
+                children = getattr(group, "submobjects", None)
+                if children and old in children:
+                    group.submobjects = [
+                        new if item is old else item for item in children
+                    ]
+                    break
+        self.molecule = new
+
     def _make_equation(self, step: Step) -> ChemicalEquation:
         equation = ChemicalEquation.from_step(
             step,
@@ -359,6 +422,7 @@ class PathwayPlayer:
             row.scale_to_fit_width(max_width)
         if row.height > 4.6:
             row.scale_to_fit_height(4.6)
+        self._reactant_molecules = reactant_mols
         substrate = next(
             molecule
             for molecule, term in zip(reactant_mols, step.reactants)

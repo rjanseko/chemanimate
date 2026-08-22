@@ -332,13 +332,16 @@ def test_step_animations_indicate_charge_change():
         tex="Mes",
     )
     cation = Molecule(mescalinium)
-    kinds = [type(anim) for anim in step_animations(cation, deprotonate)]
+    anims = step_animations(cation, deprotonate)
+    kinds = [type(anim) for anim in anims]
     assert Indicate in kinds
     assert FadeOut in kinds
+    faded = next(anim for anim in anims if isinstance(anim, FadeOut))
+    assert not faded.remover
 
 
 def test_step_animations_flash_bond_changes():
-    from manim import FadeIn, Indicate
+    from manim import Indicate, Restore
 
     ethene = Term("ethene", "C=C", tex="C2H4")
     step = transform(
@@ -353,8 +356,8 @@ def test_step_animations_flash_bond_changes():
     assert drawn.bond(0, 1)
     anims = step_animations(drawn, step)
     assert any(isinstance(anim, Indicate) for anim in anims)
-    assert any(isinstance(anim, FadeIn) for anim in anims)
-    assert len(drawn) == before
+    assert any(isinstance(anim, Restore) for anim in anims)
+    assert len(drawn) == before + 1
     same = transform(
         ethene,
         "[C:1]=[C:2]>>[C:1]-[C:2]",
