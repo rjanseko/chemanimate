@@ -17,15 +17,15 @@ class WaterGlyph(VGroup):
         super().__init__(**kwargs)
         oxygen = Circle(
             radius=0.22,
-            color="#FF3030",
-            fill_color="#FF3030",
+            color=PRESENTATION_PALETTE.anion,
+            fill_color=PRESENTATION_PALETTE.anion,
             fill_opacity=1.0,
             stroke_width=1.0,
         )
         hydrogen = Circle(
             radius=0.12,
-            color="#F6F3E8",
-            fill_color="#F6F3E8",
+            color=PRESENTATION_PALETTE.ink,
+            fill_color=PRESENTATION_PALETTE.ink,
             fill_opacity=1.0,
             stroke_width=1.0,
         )
@@ -34,8 +34,18 @@ class WaterGlyph(VGroup):
         h1 = hydrogen.copy().move_to([-bond * np.sin(theta), bond * np.cos(theta), 0])
         h2 = hydrogen.copy().move_to([bond * np.sin(theta), bond * np.cos(theta), 0])
         body = VGroup(
-            Line(oxygen.get_center(), h1.get_center(), color="#F6F3E8", stroke_width=2.0),
-            Line(oxygen.get_center(), h2.get_center(), color="#F6F3E8", stroke_width=2.0),
+            Line(
+                oxygen.get_center(),
+                h1.get_center(),
+                color=PRESENTATION_PALETTE.ink,
+                stroke_width=2.0,
+            ),
+            Line(
+                oxygen.get_center(),
+                h2.get_center(),
+                color=PRESENTATION_PALETTE.ink,
+                stroke_width=2.0,
+            ),
             h1,
             h2,
             oxygen,

@@ -296,25 +296,19 @@ def mescaline_citrate_pathway() -> ChemicalPathway:
     )
 
 
-def _salt_style():
-    from chemanimate.styles import style_from_theme
-
-    return style_from_theme(
-        "wombat256",
-        show_carbons=False,
-        show_hydrogens=False,
-        font_size=18,
-        bond_stroke_width=2.5,
-    )
-
-
-def mescaline(*, target_span: float = 2.8, style=None, caption: str | None = "Mes", caption_font_size: int = 20):
+def mescaline(
+    *,
+    target_span: float = 2.8,
+    render_style=None,
+    caption: str | None = "Mes",
+    caption_font_size: int = 20,
+):
     """Freebase mescaline (Mes)."""
     from chemanimate.models import Molecule
 
     return Molecule(
         MESCALINE_SMILES,
-        style=style or _salt_style(),
+        render_style=render_style or "presentation",
         target_span=target_span,
         show_charges=True,
         caption=caption,
@@ -325,7 +319,7 @@ def mescaline(*, target_span: float = 2.8, style=None, caption: str | None = "Me
 def mescalinium(
     *,
     target_span: float = 2.8,
-    style=None,
+    render_style=None,
     caption: str | None = "[MesH]⁺",
     caption_font_size: int = 20,
 ):
@@ -334,7 +328,7 @@ def mescalinium(
 
     return Molecule(
         MESCALINIUM_SMILES,
-        style=style or _salt_style(),
+        render_style=render_style or "presentation",
         target_span=target_span,
         show_charges=True,
         caption=caption,
@@ -345,7 +339,7 @@ def mescalinium(
 def dihydrogen_citrate(
     *,
     target_span: float = 2.4,
-    style=None,
+    render_style=None,
     caption: str | None = "H₂Cit⁻",
     caption_font_size: int = 20,
 ):
@@ -354,7 +348,7 @@ def dihydrogen_citrate(
 
     return Molecule(
         DIHYDROGEN_CITRATE_SMILES,
-        style=style or _salt_style(),
+        render_style=render_style or "presentation",
         target_span=target_span,
         show_charges=True,
         caption=caption,
@@ -365,7 +359,7 @@ def dihydrogen_citrate(
 def citric_acid(
     *,
     target_span: float = 2.4,
-    style=None,
+    render_style=None,
     caption: str | None = "H₃Cit",
     caption_font_size: int = 20,
 ):
@@ -373,7 +367,7 @@ def citric_acid(
 
     return Molecule(
         CITRIC_ACID_SMILES,
-        style=style or _salt_style(),
+        render_style=render_style or "presentation",
         target_span=target_span,
         show_charges=True,
         caption=caption,

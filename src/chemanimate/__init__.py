@@ -4,17 +4,14 @@ from importlib import import_module
 
 from chemanimate.models import Atom, Bond
 from chemanimate.styles import (
-    AtomStyle,
-    CPK_COLORS,
     DEFAULT_MOLECULE_RENDER_STYLE,
-    DEFAULT_STYLE,
     MoleculeRenderStyle,
+    PRESENTATION_PALETTE,
     THEMES,
     charge_label_text,
     list_molecule_render_styles,
     list_themes,
     resolve_molecule_render_style,
-    style_from_theme,
 )
 from chemanimate.process import (
     ChemicalPathway,
@@ -30,7 +27,7 @@ _LAZY = {
     "chemistry_label": ("chemanimate.models", "chemistry_label"),
     "formula_to_tex": ("chemanimate.models", "formula_to_tex"),
     "ReactionNetworkMobject": (
-        "chemanimate.process.state_diagram",
+        "chemanimate.models.network",
         "ReactionNetworkMobject",
     ),
     "MoleculeStylesScene": (
@@ -66,17 +63,14 @@ __all__ = [
     "Bond",
     "Molecule",
     "ChemicalEquation",
-    "AtomStyle",
-    "CPK_COLORS",
-    "DEFAULT_STYLE",
     "charge_label_text",
     "MoleculeRenderStyle",
     "DEFAULT_MOLECULE_RENDER_STYLE",
+    "PRESENTATION_PALETTE",
     "list_molecule_render_styles",
     "resolve_molecule_render_style",
     "THEMES",
     "list_themes",
-    "style_from_theme",
     "ChemicalPathway",
     "ChemicalState",
     "ReactionNetwork",

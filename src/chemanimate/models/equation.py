@@ -59,7 +59,12 @@ class ChemicalEquation(VGroup):
         self._base_color = color
         mobs = []
         for key, tex in parts:
-            mob = MathTex(tex, font_size=font_size, color=color)
+            mob = MathTex(
+                tex,
+                font_size=font_size,
+                color=color,
+                tex_template=chem_tex_template(),
+            )
             self.parts[key] = mob
             self._tex[key] = tex
             self._order.append(key)

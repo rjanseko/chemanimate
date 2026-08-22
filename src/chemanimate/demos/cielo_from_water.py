@@ -48,7 +48,7 @@ def _ion(text: str, color: str, radius: float = 0.28) -> VGroup:
     disc = Circle(
         radius=radius,
         color=color,
-        fill_color="#171C23",
+        fill_color=PALETTE.panel,
         fill_opacity=0.95,
         stroke_width=2.2,
     )
@@ -114,8 +114,8 @@ class CieloFromWater(Scene):
                 width=1.72,
                 height=0.38,
                 corner_radius=0.08,
-                color="#46515D",
-                fill_color="#171C23",
+                color=PALETTE.frame,
+                fill_color=PALETTE.panel,
                 fill_opacity=0.95,
                 stroke_width=1.4,
             )
@@ -184,7 +184,7 @@ class CieloFromWater(Scene):
                         0,
                     ],
                     radius=0.045,
-                    color="#F6F3E8",
+                    color=PALETTE.ink,
                 )
                 for _ in range(14)
             ]
@@ -286,9 +286,9 @@ class CieloFromWater(Scene):
             fill_opacity=0.7,
             stroke_width=0,
         ).move_to(jar.get_center() + DOWN * 0.68)
-        org_label = Text("organic region (schematic)", font_size=15, color="#FFE082")
+        org_label = Text("organic region (schematic)", font_size=15, color=PALETTE.active)
         org_label.move_to(organic.get_top() + DOWN * 0.22 + LEFT * 1.35)
-        aq_label = Text("wetted matrix / aqueous", font_size=15, color="#B3E5FC")
+        aq_label = Text("wetted matrix / aqueous", font_size=15, color=PALETTE.contact)
         aq_label.move_to(aqueous.get_bottom() + UP * 0.22 + LEFT * 1.25)
         actors = [Molecule(MESCALINE_SMILES, target_span=1.15).scale(0.85) for _ in range(3)]
         for actor, dx in zip(actors, (-1.5, 0.0, 1.5)):

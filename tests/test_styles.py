@@ -5,15 +5,14 @@ from __future__ import annotations
 import pytest
 
 from chemanimate.styles import (
-    AtomStyle,
     DEFAULT_MOLECULE_RENDER_STYLE,
-    DEFAULT_STYLE,
     MoleculeRenderStyle,
+    PRESENTATION,
+    THEMES,
     charge_label_text,
     list_molecule_render_styles,
     list_themes,
     resolve_molecule_render_style,
-    style_from_theme,
 )
 
 STYLE_NAMES = ("skeletal", "ball-and-stick", "space-filling", "presentation")
@@ -40,21 +39,16 @@ def test_render_style_configuration_is_immutable():
         style.colors["C"] = "#000000"  # type: ignore[index]
 
 
-def test_themes_and_style_from_theme():
+def test_themes_are_named_palettes():
     assert "jmol" in list_themes()
-    s = style_from_theme("jmol")
-    assert isinstance(s, AtomStyle)
-    assert s.color_for("O") == "#FF0D0D"
-    assert s.color_for("N") == "#3050F8"
-    with pytest.raises(ValueError, match="Unknown theme"):
-        style_from_theme("solarized")
+    assert THEMES["jmol"]["O"] == "#FF0D0D"
+    assert THEMES["jmol"]["N"] == "#3050F8"
 
 
-def test_default_atom_style_hides_carbons_and_hydrogens():
-    assert DEFAULT_STYLE.should_draw_atom("O")
-    assert not DEFAULT_STYLE.should_draw_atom("C")
-    assert not DEFAULT_STYLE.should_draw_atom("H")
-    assert DEFAULT_STYLE.color_for("Xx") == DEFAULT_STYLE.default_color
+def test_presentation_stroke_follows_label_color():
+    balls = resolve_molecule_render_style("ball-and-stick")
+    assert PRESENTATION.stroke_color_for("O") == PRESENTATION.label_color
+    assert balls.stroke_color_for("O") == balls.color_for("O")
 
 
 def test_charge_label_text():

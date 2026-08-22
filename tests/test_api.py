@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import subprocess
 import sys
+
+import pytest
 
 import chemanimate
 import chemanimate.models as models
@@ -28,14 +31,18 @@ def test_process_exports_only_the_headless_core():
         "derive",
         "reagent",
     }
-    assert "Step" not in chemanimate.__all__
-    assert "ChemicalStateCard" not in chemanimate.__all__
-    assert "ChemicalStateDiagram" not in process.__all__
-    assert "StateDiagramMobject" not in chemanimate.__all__
-    assert "MescalineStateDiagram" not in chemanimate.__all__
-    assert "StatePathway" not in process.__all__
-    assert "PathwaySegment" not in process.__all__
-    assert "compile_state_pathway" not in process.__all__
+    assert "ReactionNetworkMobject" not in process.__all__
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("chemanimate.process.state_diagram")
+
+
+def test_drawing_types_live_on_models():
+    assert "ReactionNetworkMobject" in models.__all__
+    assert "circular_layout" in models.__all__
+    from chemanimate.models import ReactionNetworkMobject
+    from chemanimate import ReactionNetworkMobject as RootMobject
+
+    assert RootMobject is ReactionNetworkMobject
 
 
 def test_chemistry_models_have_canonical_models_exports():
@@ -70,7 +77,7 @@ def test_headless_api_imports_with_manim_blocked():
     script = (
         "import sys; sys.modules['manim'] = None; "
         "from chemanimate.styles import "
-        "list_molecule_render_styles, resolve_molecule_render_style, style_from_theme; "
+        "list_molecule_render_styles, resolve_molecule_render_style, THEMES; "
         "from chemanimate.models import Term, reagent; "
         "from chemanimate.models.chemistry import Atom, Bond, mol_from_smiles; "
         "from chemanimate.process import "
@@ -78,7 +85,7 @@ def test_headless_api_imports_with_manim_blocked():
         "from chemanimate import ReactionNetwork as RootNetwork; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "
-        "assert style_from_theme('jmol').color_for('O') == '#FF0D0D'; "
+        "assert THEMES['jmol']['O'] == '#FF0D0D'; "
         "assert mol_from_smiles('CCO').GetNumAtoms() == 3; "
         "assert RootNetwork is ReactionNetwork; "
         "assert callable(compile_chemical_pathway) and callable(reagent)"

@@ -8,7 +8,7 @@ from chemanimate.demos.mescaline import (
     mescaline_citrate_network,
     mescaline_citrate_pathway,
 )
-from chemanimate.process.state_diagram import ReactionNetworkMobject
+from chemanimate.models import ReactionNetworkMobject
 from chemanimate.styles import PRESENTATION_PALETTE
 
 

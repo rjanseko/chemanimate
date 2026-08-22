@@ -1,18 +1,14 @@
 """Headless tests for reaction networks and pathway compilation.
 
 Nothing here imports Manim; the network and pathway layers are
-pure chemistry and graph logic.
+pure chemistry and graph logic. Demo chemistry is covered separately
+as an integration check, not as the algorithm fixture.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from chemanimate.demos.mescaline import (
-    MESCALINE_CITRATE_TRANSITION_PATH,
-    mescaline_citrate_pathway,
-    mescaline_citrate_network,
-)
 from chemanimate.models import Term, reagent
 from chemanimate.process import (
     ChemicalState,
@@ -22,9 +18,39 @@ from chemanimate.process import (
 )
 
 
+def _water():
+    return reagent("water", "O", tex="H2O", phase="l")
+
+
+def _hop(key: str, source: str, target: str, *, reversible: bool = False):
+    water = Term(_water())
+    return StateTransition(key, source, target, (water,), (water,), reversible=reversible)
+
+
+def _state(key: str, **kwargs):
+    return ChemicalState(key, key.replace("_", " "), (Term(_water()),), **kwargs)
+
+
 @pytest.fixture(scope="module")
 def network():
-    return mescaline_citrate_network()
+    """Synthetic graph: reversible hop, self-loop, reciprocal pair, cycle closer."""
+    return ReactionNetwork(
+        "Fixture",
+        (
+            _state("a", ph=1.0, phase="aq"),
+            _state("b", phase="aq"),
+            _state("c", phase="l"),
+            _state("d", phase="l + aq"),
+        ),
+        (
+            _hop("ab", "a", "b", reversible=True),
+            _hop("loop", "b", "b", reversible=True),
+            _hop("bc", "b", "c"),
+            _hop("cd", "c", "d"),
+            _hop("dc", "d", "c"),
+            _hop("da", "d", "a"),
+        ),
+    )
 
 
 class TestReactionNetwork:
@@ -32,8 +58,8 @@ class TestReactionNetwork:
         assert network.validate() == []
 
     def test_state_and_transition_lookup(self, network):
-        assert network.state("acidic").ph == 3.9
-        assert network.transition("oil_out").target == "oil"
+        assert network.state("a").ph == 1.0
+        assert network.transition("cd").target == "d"
         with pytest.raises(KeyError):
             network.state("nope")
         with pytest.raises(KeyError):
@@ -41,39 +67,33 @@ class TestReactionNetwork:
 
     def test_reachability(self, network):
         # reachable() reports discovered states only, never the source itself.
-        reached = network.reachable("acidic")
-        assert set(reached) == set(network.keys) - {"acidic"}
+        reached = network.reachable("a")
+        assert set(reached) == set(network.keys) - {"a"}
 
     def test_shortest_path(self, network):
-        path = network.shortest_path("acidic", "oil")
-        assert path[0] == "acidic"
-        assert path[-1] == "oil"
-        assert len(path) == 6
+        path = network.shortest_path("a", "d")
+        assert path == ("a", "b", "c", "d")
 
     def test_cycle_detected_as_single_scc(self, network):
-        # acid_reset closes the loop, so the whole graph is one component.
         components = network.strongly_connected_components
         assert any(set(c) == set(network.keys) for c in components)
 
     def test_equilibrium_pairs(self, network):
         pairs = {frozenset(pair) for pair in network.equilibrium_pairs}
-        assert frozenset(("acidic", "buffer_a2")) in pairs
-        # oil <-> freebase_aq via reciprocal one-way edges.
-        assert frozenset(("freebase_aq", "oil")) in pairs
+        assert frozenset(("a", "b")) in pairs
+        assert frozenset(("c", "d")) in pairs
 
     def test_self_loop_absorbed_into_enclosing_cycle(self, network):
-        # buffer_a2's lime-reservoir self-loop sits inside the big cycle, so
-        # it is not reported as a separate singleton.
-        assert all("buffer_a2" in cycle for cycle in network.cycles)
-        assert ("buffer_a2",) not in network.cycles
+        assert all("b" in cycle for cycle in network.cycles)
+        assert ("b",) not in network.cycles
 
     def test_transitions_between(self, network):
-        found = network.transitions_between("buffer_a3", "buffer_removed")
-        assert [t.key for t in found] == ["precipitate"]
-        assert network.transitions_between("acidic", "oil") == ()
+        found = network.transitions_between("c", "d")
+        assert [t.key for t in found] == ["cd"]
+        assert network.transitions_between("a", "d") == ()
 
     def test_validate_reports_unbalanced_transition(self):
-        water = reagent("water", "O", tex="H2O", phase="l")
+        water = _water()
         hydrogen = reagent("hydrogen", "[H][H]", tex="H2", phase="g")
         left = ChemicalState("left", "Water", (Term(water),))
         right = ChemicalState("right", "Hydrogen", (Term(hydrogen),))
@@ -91,59 +111,56 @@ class TestReactionNetwork:
 
 class TestCompileChemicalPathway:
     def test_explicit_transition_path(self, network):
-        pathway = mescaline_citrate_pathway()
-        assert pathway.transition_ids == MESCALINE_CITRATE_TRANSITION_PATH
-        assert pathway.state_ids[0] == "acidic"
-        assert pathway.state_ids[-1] == "oil"
+        pathway = compile_chemical_pathway(
+            network, transition_ids=("ab", "bc", "cd"), source="a", target="d"
+        )
+        assert pathway.transition_ids == ("ab", "bc", "cd")
+        assert pathway.state_ids == ("a", "b", "c", "d")
 
     def test_states_are_the_primary_collection(self, network):
-        pathway = compile_chemical_pathway(network, source="acidic", target="oil")
+        pathway = compile_chemical_pathway(network, source="a", target="d")
         assert len(pathway.transitions) == len(pathway.states) - 1
         assert [state.key for state in pathway.states] == list(pathway.state_ids)
 
     def test_reversible_edge_traversed_backwards(self, network):
         pathway = compile_chemical_pathway(
-            network, transition_ids=("citrate_a2",), source="buffer_a2"
+            network, transition_ids=("ab",), source="b"
         )
         assert pathway.reversed_transitions == (True,)
-        assert pathway.state_ids == ("buffer_a2", "acidic")
+        assert pathway.state_ids == ("b", "a")
 
     def test_irreversible_edge_rejected_backwards(self, network):
         with pytest.raises(ValueError, match="discontinuous"):
             compile_chemical_pathway(
-                network, transition_ids=("precipitate",), source="buffer_removed"
+                network, transition_ids=("bc",), source="c"
             )
 
     def test_target_mismatch_rejected(self, network):
         with pytest.raises(ValueError, match="not requested target"):
             compile_chemical_pathway(
                 network,
-                transition_ids=("citrate_a2",),
-                source="acidic",
-                target="oil",
+                transition_ids=("ab",),
+                source="a",
+                target="d",
             )
 
     def test_requires_path_specification(self, network):
         with pytest.raises(ValueError):
-            compile_chemical_pathway(network, source="acidic")
+            compile_chemical_pathway(network, source="a")
         with pytest.raises(ValueError):
             compile_chemical_pathway(network)
 
     def test_single_state_pathway(self, network):
-        pathway = compile_chemical_pathway(network, transition_ids=(), source="oil")
+        pathway = compile_chemical_pathway(network, transition_ids=(), source="d")
         assert pathway.transitions == ()
-        assert [state.key for state in pathway.states] == ["oil"]
+        assert [state.key for state in pathway.states] == ["d"]
 
     def test_parallel_transitions_use_stable_declared_order(self):
-        water = reagent("water", "O", tex="H2O", phase="l")
-        left = ChemicalState("left", "Left", (Term(water),))
-        right = ChemicalState("right", "Right", (Term(water),))
-        first = StateTransition(
-            "first", "left", "right", (Term(water),), (Term(water),)
-        )
-        second = StateTransition(
-            "second", "left", "right", (Term(water),), (Term(water),)
-        )
+        water = Term(_water())
+        left = ChemicalState("left", "Left", (water,))
+        right = ChemicalState("right", "Right", (water,))
+        first = StateTransition("first", "left", "right", (water,), (water,))
+        second = StateTransition("second", "left", "right", (water,), (water,))
         model = ReactionNetwork("Parallel", (left, right), (first, second))
 
         automatic = compile_chemical_pathway(model, source="left", target="right")
@@ -153,3 +170,19 @@ class TestCompileChemicalPathway:
 
         assert automatic.transition_ids == ("first",)
         assert explicit.transition_ids == ("second",)
+
+
+class TestDemoNetwork:
+    def test_mescaline_citrate_balances_and_compiles(self):
+        from chemanimate.demos.mescaline import (
+            MESCALINE_CITRATE_TRANSITION_PATH,
+            mescaline_citrate_network,
+            mescaline_citrate_pathway,
+        )
+
+        network = mescaline_citrate_network()
+        assert network.validate() == []
+        pathway = mescaline_citrate_pathway()
+        assert pathway.transition_ids == MESCALINE_CITRATE_TRANSITION_PATH
+        assert pathway.state_ids[0] == "acidic"
+        assert pathway.state_ids[-1] == "oil"

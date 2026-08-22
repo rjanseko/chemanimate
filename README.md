@@ -54,22 +54,22 @@ balls = mol.with_style("ball-and-stick")
 
 ```
 src/chemanimate/
-├── styles.py     Element palettes, AtomStyle, presentation scene colors
-├── models/       Structure records, reagents, Molecule, mhchem labels
-├── process/      ReactionNetwork, ChemicalPathway, network Manim
+├── styles.py     Element palettes, render treatments, scene colors
+├── models/       Structure records, reagents, Molecule, network drawing
+├── process/      ReactionNetwork, ChemicalPathway (headless)
 └── demos/        Narratives and runnable Scenes
 ```
 
 | Package | Role |
 | --- | --- |
-| **`chemanimate.models`** | RDKit helpers, reagents/terms, `Molecule`, chemical notation |
+| **`chemanimate.models`** | RDKit helpers, reagents/terms, `Molecule`, `ReactionNetworkMobject` |
 | **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
 | **`chemanimate.process`** | Headless reaction network and pathway compilation |
 | **`chemanimate.demos`** | Example chemistry and Scenes |
 
-`chemanimate.process` exports only headless types. Manim pieces
-(`ReactionNetworkMobject`, `Molecule`, demo Scenes) stay lazy on the top-level
-`chemanimate` package.
+`chemanimate.process` is headless on disk. Manim pieces
+(`ReactionNetworkMobject`, `Molecule`, demo Scenes) load lazily from
+`chemanimate.models` and the top-level `chemanimate` package.
 
 ## Reaction networks
 
@@ -118,8 +118,9 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 `ChemicalState`s through the network.
 
 `ReactionNetworkMobject` builds cards and routed edges and exposes animation
-factories (`focus_state`, `animate_transition`, `unfocus`). Scene timing stays
-in demos — see `MescalineReactionNetwork`.
+factories (`focus_state`, `animate_transition`, `unfocus`). Pass `layout=` to
+place nodes; the default is `circular_layout()`. Scene timing stays in demos
+— see `MescalineReactionNetwork`.
 
 ## Demos
 

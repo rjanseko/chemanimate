@@ -1,8 +1,8 @@
 """Chemistry models: atoms, bonds, molecules, and chemical notation.
 
 Manim-free records and RDKit helpers import immediately. Drawing types
-(``Molecule``, ``ChemicalEquation``) load lazily so chemistry-only code can
-run when Manim is unavailable.
+(``Molecule``, ``ChemicalEquation``, ``ReactionNetworkMobject``) load lazily
+so chemistry-only code can run when Manim is unavailable.
 """
 
 from importlib import import_module
@@ -27,6 +27,11 @@ _LAZY = {
     "ChemicalEquation": ("chemanimate.models.equation", "ChemicalEquation"),
     "chemistry_label": ("chemanimate.models.equation", "chemistry_label"),
     "formula_to_tex": ("chemanimate.models.equation", "formula_to_tex"),
+    "ReactionNetworkMobject": (
+        "chemanimate.models.network",
+        "ReactionNetworkMobject",
+    ),
+    "circular_layout": ("chemanimate.models.network", "circular_layout"),
 }
 
 
@@ -48,12 +53,14 @@ __all__ = [
     "Term",
     "center_and_scale",
     "chemistry_label",
+    "circular_layout",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",
     "extract_bonds",
     "formula_to_tex",
     "mol_from_smiles",
+    "ReactionNetworkMobject",
     "derive",
     "reagent",
 ]

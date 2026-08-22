@@ -77,15 +77,32 @@ def test_geometry_is_invariant_across_render_styles():
             assert np.allclose(position, reference.atom_positions[index])
 
 
-def test_style_and_render_style_are_exclusive():
-    from chemanimate.styles import DEFAULT_MOLECULE_RENDER_STYLE, DEFAULT_STYLE
+def test_default_render_style_is_skeletal():
+    from chemanimate.styles import DEFAULT_MOLECULE_RENDER_STYLE
 
     molecule = Molecule("CCO")
     assert molecule.render_style is DEFAULT_MOLECULE_RENDER_STYLE
-    legacy = Molecule("CCO", style=DEFAULT_STYLE)
-    assert legacy.render_style is None
-    with pytest.raises(ValueError, match="either style= or render_style="):
-        Molecule("CCO", style=DEFAULT_STYLE, render_style="skeletal")
+
+
+def test_circular_layout_covers_declared_order():
+    from chemanimate.models import circular_layout
+
+    keys = ("a", "b", "c")
+    positions = circular_layout(keys)
+    assert tuple(positions) == keys
+    assert all(point.shape == (3,) for point in positions.values())
+    assert np.allclose(circular_layout(keys)["a"], positions["a"])
+
+
+def test_network_layout_requires_every_state():
+    from chemanimate.models.network import ReactionNetworkMobject
+
+    with pytest.raises(KeyError, match="missing state"):
+        ReactionNetworkMobject._positions(
+            ("left", "right"),
+            radius=(1.0, 1.0),
+            layout={"left": np.zeros(3)},
+        )
 
 
 def test_with_style_preserves_geometry():
@@ -113,5 +130,8 @@ def test_chemical_equation_is_exported():
     from chemanimate.models import ChemicalEquation
 
     assert issubclass(ChemicalEquation, VGroup)
+    from chemanimate.models.equation import chem_tex_template
+
+    assert "mhchem" in chem_tex_template().preamble
     for method in ("piece", "flash_anims", "unflash_anims", "reveal", "pulse"):
         assert callable(getattr(ChemicalEquation, method))

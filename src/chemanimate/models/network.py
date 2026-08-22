@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 
 import numpy as np
 from manim import (
@@ -23,12 +24,30 @@ from chemanimate.process.state import (
     ReactionNetwork,
     StateTransition,
 )
-from chemanimate.styles import AtomStyle, style_from_theme
+from chemanimate.styles import PRESENTATION_PALETTE, ScenePalette
 
-CARD_FILL = "#161C22"
-CARD_BACK = "#0E1319"
-CAPTION = "#78909C"
 _ARROWS = frozenset({"->", "<-", "<=>", "<->"})
+
+
+def circular_layout(
+    keys: tuple[str, ...],
+    *,
+    radius: tuple[float, float] = (5.0, 2.25),
+    start_angle: float = math.pi,
+) -> dict[str, np.ndarray]:
+    """Deterministic elliptical layout, stable in declaration order."""
+    count = max(len(keys), 1)
+    rx, ry = radius
+    return {
+        key: np.array(
+            [
+                rx * math.cos(start_angle - 2 * math.pi * index / count),
+                ry * math.sin(start_angle - 2 * math.pi * index / count),
+                0.0,
+            ]
+        )
+        for index, key in enumerate(keys)
+    }
 
 
 def _wrapped_text(
@@ -36,7 +55,7 @@ def _wrapped_text(
     *,
     max_width: float,
     font_size: int = 22,
-    color: str = CAPTION,
+    color: str,
     line_buff: float = 0.06,
 ) -> VGroup:
     """Word-wrap into a left-aligned stack of Text lines."""
@@ -81,7 +100,7 @@ def _badge(
     *,
     template,
     color: str,
-    fill: str = CARD_BACK,
+    fill: str,
     font_size: int = 15,
     pad: tuple[float, float] = (0.2, 0.13),
 ) -> VGroup:
@@ -141,27 +160,6 @@ def _ph(value: float | tuple[float, float]) -> str:
     return rf"\mathrm{{pH}}\approx{value:g}"
 
 
-def _circular_layout(
-    keys: tuple[str, ...],
-    *,
-    radius: tuple[float, float] = (5.0, 2.25),
-    start_angle: float = math.pi,
-) -> dict[str, np.ndarray]:
-    """Deterministic elliptical layout, stable in declaration order."""
-    count = max(len(keys), 1)
-    rx, ry = radius
-    return {
-        key: np.array(
-            [
-                rx * math.cos(start_angle - 2 * math.pi * index / count),
-                ry * math.sin(start_angle - 2 * math.pi * index / count),
-                0.0,
-            ]
-        )
-        for index, key in enumerate(keys)
-    }
-
-
 class _ChemicalStateCard(VGroup):
     """Compact composition and observable card for one chemical state."""
 
@@ -170,7 +168,7 @@ class _ChemicalStateCard(VGroup):
         state: ChemicalState,
         *,
         template,
-        style: AtomStyle,
+        palette: ScenePalette,
         width: float = 3.15,
         title_font_size: int = 20,
         formula_font_size: int = 25,
@@ -178,19 +176,20 @@ class _ChemicalStateCard(VGroup):
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
-        accent = style.color_for("Ca" if state.phase == "aq" else "S")
+        aqueous = state.phase is not None and "aq" in state.phase
+        accent = palette.aqua if aqueous else palette.organic
         inner = width - 0.34
         title = _wrapped_text(
             state.title,
             max_width=inner,
             font_size=title_font_size,
-            color=style.color_for("H"),
+            color=palette.ink,
         )
         body = _composition(state.composition, include_phase=True)
         self.composition = MathTex(
             formula_to_tex(body),
             font_size=formula_font_size,
-            color=style.color_for("H"),
+            color=palette.ink,
             tex_template=template,
         )
         if self.composition.width > inner:
@@ -208,7 +207,8 @@ class _ChemicalStateCard(VGroup):
                 _badge(
                     source,
                     template=template,
-                    color=style.positive_charge_color,
+                    color=palette.cation,
+                    fill=palette.canvas,
                     font_size=badge_font_size,
                 )
             )
@@ -226,7 +226,7 @@ class _ChemicalStateCard(VGroup):
             height=max(1.25, rows.height + 0.34),
             corner_radius=0.13,
             color=accent,
-            fill_color=CARD_FILL,
+            fill_color=palette.panel,
             fill_opacity=0.97,
             stroke_width=2.2,
         )
@@ -235,7 +235,7 @@ class _ChemicalStateCard(VGroup):
             width=self.card.width + 0.14,
             height=self.card.height + 0.14,
             corner_radius=0.18,
-            color=style.positive_charge_color,
+            color=palette.cation,
             stroke_width=4,
             fill_opacity=0,
         ).move_to(self.card)
@@ -248,32 +248,34 @@ class ReactionNetworkMobject(VGroup):
 
     Reversible transitions receive arrowheads at both ends, reciprocal
     transitions bow to opposite sides, and self-transitions route as loops.
+    Pass ``layout`` to place nodes; otherwise :func:`circular_layout` is used.
     """
 
     def __init__(
         self,
         network: ReactionNetwork,
         *,
-        style: AtomStyle | None = None,
+        palette: ScenePalette | None = None,
         node_width: float = 3.15,
         radius: tuple[float, float] = (5.0, 2.2),
+        layout: Mapping[str, np.ndarray] | None = None,
         edge_labels: bool = True,
         fit: tuple[float, float] | None = (13.6, 6.2),
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.network = network
-        style = style or style_from_theme()
-        self.edge_color = style.bond_color
-        self.edge_label_color = style.positive_charge_color
-        self.active_color = style.positive_charge_color
+        palette = palette or PRESENTATION_PALETTE
+        self.edge_color = palette.frame
+        self.edge_label_color = palette.cation
+        self.active_color = palette.cation
         self.template = chem_tex_template()
-        positions = _circular_layout(network.keys, radius=radius)
+        positions = self._positions(network.keys, radius=radius, layout=layout)
         self.nodes = {
             state.key: _ChemicalStateCard(
                 state,
                 template=self.template,
-                style=style,
+                palette=palette,
                 width=node_width,
             ).move_to(positions[state.key])
             for state in network.states
@@ -282,12 +284,26 @@ class ReactionNetworkMobject(VGroup):
         self.edges: dict[str, _FlowConnector] = {}
         self.edge_group = VGroup()
         self.label_group = VGroup()
-        self._connect(edge_labels)
+        self._connect(edge_labels, palette)
         self.add(self.edge_group, self.label_group, self.node_group)
         if fit is not None:
             self._fit_into(*fit)
 
-    def _connect(self, edge_labels: bool) -> None:
+    @staticmethod
+    def _positions(
+        keys: tuple[str, ...],
+        *,
+        radius: tuple[float, float],
+        layout: Mapping[str, np.ndarray] | None,
+    ) -> dict[str, np.ndarray]:
+        if layout is None:
+            return circular_layout(keys, radius=radius)
+        missing = [key for key in keys if key not in layout]
+        if missing:
+            raise KeyError(f"layout is missing state(s): {missing}")
+        return {key: np.asarray(layout[key], dtype=float) for key in keys}
+
+    def _connect(self, edge_labels: bool, palette: ScenePalette) -> None:
         for transition in self.network.transitions:
             connector, label_point = self._connector(transition)
             connector.set_stroke(color=self.edge_color, width=2.5, opacity=0.85)
@@ -311,7 +327,7 @@ class ReactionNetworkMobject(VGroup):
                     height=equation.height + 0.1,
                     corner_radius=0.06,
                     stroke_width=0,
-                    fill_color=CARD_BACK,
+                    fill_color=palette.canvas,
                     fill_opacity=0.92,
                 )
                 label = VGroup(backdrop, equation)
@@ -440,3 +456,9 @@ class ReactionNetworkMobject(VGroup):
         connector.pop_tips()
         connector.set_stroke(color=self.active_color, width=7, opacity=1)
         return ShowPassingFlash(connector, time_width=0.5, run_time=run_time)
+
+
+__all__ = [
+    "ReactionNetworkMobject",
+    "circular_layout",
+]

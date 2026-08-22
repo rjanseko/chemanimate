@@ -19,9 +19,8 @@ from chemanimate.models.chemistry import (
     mol_from_smiles,
 )
 from chemanimate.styles import (
-    AtomStyle,
-    DEFAULT_STYLE,
     MoleculeRenderStyle,
+    PRESENTATION_PALETTE,
     charge_label_text,
     resolve_molecule_render_style,
 )
@@ -35,9 +34,6 @@ class Molecule(VGroup):
         Input SMILES string (ignored if ``mol`` is provided).
     mol:
         Pre-built RDKit molecule.
-    style:
-        Legacy atom/bond drawing preferences. Supplying this explicitly opts
-        into the legacy renderer.
     render_style:
         One of ``skeletal``, ``ball-and-stick``, ``space-filling``, or
         ``presentation`` (or an immutable :class:`MoleculeRenderStyle`).
@@ -47,7 +43,7 @@ class Molecule(VGroup):
         Named ``embed_dim`` so it does not clash with Manim's geometric ``dim``.
     target_span:
         Approximate on-screen width/height of the structure.
-        show_charges:
+    show_charges:
         Draw formal-charge badges on charged atoms.
     caption:
         Optional species label drawn underneath (e.g. ``"[MesH]⁺"``, ``"OH⁻"``).
@@ -58,7 +54,6 @@ class Molecule(VGroup):
         smiles: str | None = None,
         *,
         mol: Chem.Mol | None = None,
-        style: AtomStyle | None = None,
         render_style: str | MoleculeRenderStyle | None = None,
         embed_dim: int = 2,
         target_span: float = 5.0,
@@ -74,12 +69,7 @@ class Molecule(VGroup):
         if mol is None:
             mol = mol_from_smiles(smiles, add_hs=add_hs)  # type: ignore[arg-type]
 
-        if style is not None and render_style is not None:
-            raise ValueError("Use either style= or render_style=, not both")
-        self.style = style or DEFAULT_STYLE
-        self.render_style = (
-            None if style is not None else resolve_molecule_render_style(render_style)
-        )
+        self.render_style = resolve_molecule_render_style(render_style)
         self.embed_dim = embed_dim
         self.show_charges = show_charges
         self._target_span = target_span
@@ -180,73 +170,8 @@ class Molecule(VGroup):
         )
 
     def _build_atoms(self, atoms: Iterable[Atom]) -> VGroup:
-        if self.render_style is not None:
-            return self._build_render_style_atoms(atoms)
-        group = VGroup()
-        style = self.style
-        for atom in atoms:
-            draw = style.should_draw_atom(atom.symbol)
-            label = style.should_label_atom(atom.symbol)
-            charged = self.show_charges and atom.formal_charge != 0
-
-            if not draw and not label and not charged:
-                anchor = Dot(point=atom.position, radius=0.01, fill_opacity=0)
-                self._atom_mobjects[atom.index] = VGroup(anchor)
-                group.add(anchor)
-                continue
-
-            parts = VGroup()
-            if draw or charged:
-                color = style.color_for(atom.symbol)
-                radius = style.radius_for(atom.symbol)
-                if charged and not draw:
-                    # Always show a disc under charge centers (e.g. carboxylate O).
-                    draw = True
-                if draw:
-                    circle = Circle(
-                        radius=radius,
-                        color=color,
-                        fill_color=color,
-                        fill_opacity=1.0,
-                        stroke_width=1.5,
-                    )
-                    circle.move_to(atom.position)
-                    parts.add(circle)
-
-            if label:
-                text = Text(
-                    atom.symbol,
-                    font_size=style.font_size,
-                    color=style.label_color,
-                )
-                text.move_to(atom.position)
-                parts.add(text)
-
-            if charged:
-                badge = Text(
-                    charge_label_text(atom.formal_charge),
-                    font_size=style.charge_font_size,
-                    color=style.charge_color_for(atom.formal_charge),
-                )
-                badge.move_to(
-                    atom.position
-                    + np.array([0.0, style.radius_for(atom.symbol) + 0.28, 0.0])
-                )
-                self._charge_mobjects[atom.index] = badge
-                parts.add(badge)
-
-            if len(parts) == 0:
-                anchor = Dot(point=atom.position, radius=0.01, fill_opacity=0)
-                parts.add(anchor)
-
-            self._atom_mobjects[atom.index] = parts
-            group.add(parts)
-        return group
-
-    def _build_render_style_atoms(self, atoms: Iterable[Atom]) -> VGroup:
         group = VGroup()
         style = self.render_style
-        assert style is not None
         for atom in atoms:
             parts = VGroup()
             is_hetero = atom.symbol not in ("C", "H")
@@ -258,7 +183,7 @@ class Molecule(VGroup):
                 color = style.color_for(atom.symbol)
                 circle = Circle(
                     radius=style.radius_for(atom.symbol),
-                    color="#F6F3E8" if style.atom_mode == "presentation" else color,
+                    color=style.stroke_color_for(atom.symbol),
                     fill_color=color,
                     fill_opacity=0.92 if style.atom_mode == "space_filling" else 1.0,
                     stroke_width=1.8 if style.atom_mode != "space_filling" else 1.1,
@@ -310,11 +235,11 @@ class Molecule(VGroup):
     ) -> VGroup:
         group = VGroup()
         pos = {a.index: a.position for a in atoms}
-        style = self.style
-        render_style = self.render_style
-        if render_style is not None and not render_style.show_bonds:
+        style = self.render_style
+        if not style.show_bonds:
             return group
 
+        atom_by_index = {a.index: a for a in atoms}
         for bond in bonds:
             p0 = pos[bond.begin]
             p1 = pos[bond.end]
@@ -322,7 +247,7 @@ class Molecule(VGroup):
             is_aromatic = 1.4 <= order < 1.6
             if order >= 2.9:
                 n_lines = 3
-            elif order >= (1.9 if render_style is not None else 1.4):
+            elif order >= 1.9:
                 n_lines = 2
             else:
                 n_lines = 1
@@ -333,26 +258,22 @@ class Molecule(VGroup):
                 continue
             unit = direction / length
             perp = np.array([-unit[1], unit[0], 0.0])
-            if render_style is not None:
-                atom_by_index = {a.index: a for a in atoms}
-                a0 = atom_by_index[bond.begin]
-                a1 = atom_by_index[bond.end]
-                if render_style.atom_mode == "skeletal":
-                    trim0 = 0.18 if a0.symbol not in ("C", "H") else 0.0
-                    trim1 = 0.18 if a1.symbol not in ("C", "H") else 0.0
-                else:
-                    trim0 = render_style.radius_for(a0.symbol) * 0.72
-                    trim1 = render_style.radius_for(a1.symbol) * 0.72
-                if trim0 + trim1 < length * 0.75:
-                    p0 = p0 + unit * trim0
-                    p1 = p1 - unit * trim1
+            a0 = atom_by_index[bond.begin]
+            a1 = atom_by_index[bond.end]
+            if style.atom_mode == "skeletal":
+                trim0 = 0.18 if a0.symbol not in ("C", "H") else 0.0
+                trim1 = 0.18 if a1.symbol not in ("C", "H") else 0.0
+            else:
+                trim0 = style.radius_for(a0.symbol) * 0.72
+                trim1 = style.radius_for(a1.symbol) * 0.72
+            if trim0 + trim1 < length * 0.75:
+                p0 = p0 + unit * trim0
+                p1 = p1 - unit * trim1
 
             if n_lines == 2:
-                gap = render_style.bond_gap if render_style else style.bond_gap
-                offsets = [-gap / 2, gap / 2]
+                offsets = [-style.bond_gap / 2, style.bond_gap / 2]
             elif n_lines == 3:
-                gap = render_style.bond_gap if render_style else style.bond_gap
-                offsets = [-gap, 0.0, gap]
+                offsets = [-style.bond_gap, 0.0, style.bond_gap]
             else:
                 offsets = [0.0]
 
@@ -360,22 +281,18 @@ class Molecule(VGroup):
                 line = Line(
                     p0 + perp * off,
                     p1 + perp * off,
-                    color=render_style.bond_color if render_style else style.bond_color,
-                    stroke_width=(
-                        render_style.bond_width
-                        if render_style
-                        else style.bond_stroke_width
-                    ),
-                    stroke_opacity=render_style.bond_opacity if render_style else 1.0,
+                    color=style.bond_color,
+                    stroke_width=style.bond_width,
+                    stroke_opacity=style.bond_opacity,
                 )
                 group.add(line)
-            if is_aromatic and render_style is not None:
+            if is_aromatic:
                 aromatic = DashedLine(
-                    p0 + perp * render_style.bond_gap,
-                    p1 + perp * render_style.bond_gap,
-                    color=render_style.bond_color,
-                    stroke_width=max(1.2, render_style.bond_width * 0.62),
-                    stroke_opacity=render_style.bond_opacity,
+                    p0 + perp * style.bond_gap,
+                    p1 + perp * style.bond_gap,
+                    color=style.bond_color,
+                    stroke_width=max(1.2, style.bond_width * 0.62),
+                    stroke_opacity=style.bond_opacity,
                     dash_length=0.08,
                     dashed_ratio=0.55,
                 )
@@ -391,7 +308,7 @@ class Molecule(VGroup):
 
         group = VGroup()
         style = self.render_style
-        if style is None or style.glow_layers <= 0:
+        if style.glow_layers <= 0:
             return group
         pos = {a.index: a.position for a in atoms}
         for layer in range(style.glow_layers, 0, -1):
@@ -424,14 +341,21 @@ class Molecule(VGroup):
         return group
 
     def highlight_atoms(
-        self, indices: Iterable[int], *, color: str = "#EAE788", radius: float = 0.32
+        self,
+        indices: Iterable[int],
+        *,
+        color: str | None = None,
+        radius: float = 0.32,
     ) -> VGroup:
         """Create visible rings centered on logical atoms."""
 
         positions = self.atom_positions
+        ring_color = color or PRESENTATION_PALETTE.active
         return VGroup(
             *(
-                Circle(radius=radius, color=color, stroke_width=4).move_to(positions[index])
+                Circle(radius=radius, color=ring_color, stroke_width=4).move_to(
+                    positions[index]
+                )
                 for index in indices
             )
         )
