@@ -239,6 +239,20 @@ class TestDemoNetwork:
         assert [term.key for term in SALT_STEP.products] == ["mescalinium", "dihydrogen_citrate"]
         assert CRYSTAL_STEP.kind == "association"
 
+    def test_cielo_from_water_balances_and_compiles(self):
+        from chemanimate.demos.cielo_chemistry import (
+            CIELO_FROM_WATER_TRANSITION_PATH,
+            cielo_from_water_network,
+            cielo_from_water_pathway,
+        )
+
+        network = cielo_from_water_network()
+        assert network.validate() == []
+        pathway = cielo_from_water_pathway()
+        assert pathway.transition_ids == CIELO_FROM_WATER_TRANSITION_PATH
+        assert pathway.state_ids[0] == "wet"
+        assert pathway.state_ids[-1] == "crystal"
+
 
 def test_circular_layout_covers_declared_order():
     import numpy as np

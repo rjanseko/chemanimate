@@ -121,8 +121,10 @@ reactants while `step_animations()` runs on the substrate molecule; a second
 `scene.play()` pulses the products and morphs to the product structure.
 Mapped hops overlay the product using the Step's atom map so corresponding
 atoms interpolate; phase hops have no map, so the molecule
-`ReplacementTransform`s by identity. The Scene owns camera and optional
-scenery — it does not author chemistry Indicates. Substrate is the Term with
+`ReplacementTransform`s by identity. Pass `overlay=` so scenery (jars, bowls,
+lattices) rides those clocks without authoring chemistry Indicates.
+`show_graph=False` hides the network mobject when the Scene is scenery-first.
+The Scene owns camera and optional scenery. Substrate is the Term with
 `role="substrate"`, else `step.reactants[0]`.
 
 ```python
@@ -151,8 +153,10 @@ manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 ```
 
 **`CieloFromWater`** is the single Scene: `PathwayPlayer` walks the basing
-network, then the conceptual path from water-on-crumbs through partition to a
-schematic `(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives in
+network, then a second player walks water-on-crumbs through partition to a
+schematic `(MesH)H2Cit * 1.5 H2O` lattice. Act 3 scenery (bowl, jar, lattice)
+subscribes to beat index through `PathwayOverlay`; the Scene does not author
+equations or `step_animations()`. Chemistry data lives in
 `demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
 solved crystal.
 

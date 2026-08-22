@@ -115,6 +115,14 @@ MESCALINE_CITRATE_TRANSITION_PATH = (
     "oil_out",
 )
 
+CIELO_FROM_WATER_TRANSITION_PATH = (
+    "lime_reservoir",
+    "deprotonate",
+    "oil_out",
+    "citrate_salt",
+    "crystallize",
+)
+
 
 def mescaline_citrate_network() -> ReactionNetwork:
     """Acid/base populations, precipitation and phase exchange during basing."""
@@ -256,7 +264,72 @@ def mescaline_citrate_pathway() -> ChemicalPathway:
     )
 
 
+def cielo_from_water_network() -> ReactionNetwork:
+    """Editorial states for water-on-crumbs through citrate crystals."""
+    states = (
+        ChemicalState(
+            "wet",
+            "Wetted crumbs",
+            (MESCALINIUM, LIME, WATER),
+            phase="aq + s",
+        ),
+        ChemicalState(
+            "alkaline",
+            "Lime dissolved",
+            (MESCALINIUM, CALCIUM, HYDROXIDE),
+            phase="aq",
+        ),
+        ChemicalState(
+            "freebase_aq",
+            "Neutral freebase",
+            (MESCALINE,),
+            phase="aq",
+        ),
+        ChemicalState(
+            "oil",
+            "Separated freebase",
+            (MESCALINE_OIL,),
+            phase="l + aq",
+        ),
+        ChemicalState(
+            "salt",
+            "Citrate salt",
+            (MESCALINIUM, DIHYDROGEN_CITRATE),
+            phase="aq",
+        ),
+        ChemicalState(
+            "crystal",
+            "Sesquihydrate lattice",
+            (MESCALINE_CITRATE,),
+            phase="s",
+        ),
+    )
+    transitions = (
+        StateTransition("lime_reservoir", "wet", "alkaline", LIME_STEP),
+        StateTransition("deprotonate", "alkaline", "freebase_aq", DEPROTONATE_STEP),
+        StateTransition("oil_out", "freebase_aq", "oil", OIL_OUT_STEP),
+        StateTransition("citrate_salt", "oil", "salt", SALT_STEP),
+        StateTransition("crystallize", "salt", "crystal", CRYSTAL_STEP),
+    )
+    return ReactionNetwork(
+        title="Cielo from water — conceptual path",
+        states=states,
+        transitions=transitions,
+    )
+
+
+def cielo_from_water_pathway() -> ChemicalPathway:
+    """Compile crumbs-to-crystals chemistry after water has been added."""
+    return compile_chemical_pathway(
+        cielo_from_water_network(),
+        transition_ids=CIELO_FROM_WATER_TRANSITION_PATH,
+        source="wet",
+        target="crystal",
+    )
+
+
 __all__ = [
+    "CIELO_FROM_WATER_TRANSITION_PATH",
     "CITRIC_ACID",
     "CRYSTAL_STEP",
     "DEPROTONATE_STEP",
@@ -274,6 +347,8 @@ __all__ = [
     "OIL_OUT_STEP",
     "SALT_STEP",
     "WATER",
+    "cielo_from_water_network",
+    "cielo_from_water_pathway",
     "mescaline_citrate_network",
     "mescaline_citrate_pathway",
 ]

@@ -19,7 +19,6 @@ from manim import (
     LEFT,
     Line,
     RIGHT,
-    ReplacementTransform,
     RoundedRectangle,
     Scene,
     Text,
@@ -29,33 +28,19 @@ from manim import (
     Circle,
     DashedLine,
     Dot,
-    Arrow,
     Polygon,
 )
 
 from chemanimate.demos.cielo_chemistry import (
-    CITRIC_ACID,
-    CRYSTAL_STEP,
-    DEPROTONATE_STEP,
     DIHYDROGEN_CITRATE,
-    LIME_STEP,
     MESCALINE,
-    MESCALINE_STEP,
     MESCALINIUM,
-    OIL_OUT_STEP,
-    SALT_STEP,
-    WATER,
+    cielo_from_water_network,
+    cielo_from_water_pathway,
     mescaline_citrate_network,
     mescaline_citrate_pathway,
 )
-from chemanimate.drawing import (
-    ChemicalEquation,
-    Molecule,
-    PathwayPlayer,
-    chemistry_label,
-    step_animations,
-)
-from chemanimate.models import Step
+from chemanimate.drawing import Molecule, PathwayOverlay, PathwayPlayer
 from chemanimate.styles import PALETTE
 
 
@@ -168,18 +153,134 @@ def repeat_cell(*, mes_span: float = 1.55, cit_span: float = 1.45, water_scale: 
     return cell
 
 
-def _ion(text: str, color: str, radius: float = 0.28) -> VGroup:
-    disc = Circle(
-        radius=radius,
-        color=color,
-        fill_color=PALETTE.panel,
-        fill_opacity=0.95,
-        stroke_width=2.2,
-    )
-    label = Text(text, font_size=16, color=color)
-    if label.width > radius * 1.6:
-        label.scale_to_fit_width(radius * 1.6)
-    return VGroup(disc, label)
+class _CieloPathOverlay(PathwayOverlay):
+    """Bowls, jar, and lattice for the water-to-crystals walk. No chemistry Indicates."""
+
+    _PROLOGUE = 2
+
+    def __init__(self, scene: CieloFromWater) -> None:
+        self.scene = scene
+        self.actors: list = []
+        self.organic_center = None
+
+    def present(self, scene, player, beat) -> None:
+        self.scene._mark(beat.index + self._PROLOGUE)
+        key = beat.transition.key
+        if key == "lime_reservoir":
+            self._lime()
+        elif key == "deprotonate":
+            self._matrix()
+        elif key == "oil_out":
+            self._jar()
+        elif key == "citrate_salt":
+            self._salt_note()
+        elif key == "crystallize":
+            self._lattice()
+
+    def products(self, player, beat) -> list:
+        if beat.transition.key != "oil_out" or not self.actors:
+            return []
+        center = self.organic_center
+        return [
+            actor.animate.move_to(center + RIGHT * dx)
+            for actor, dx in zip(self.actors, (-1.15, 0.0, 1.15))
+        ]
+
+    def _lime(self) -> None:
+        note = Text(
+            "dissolution equilibrium  ·  Ca(OH)2 reservoir",
+            font_size=16,
+            color=PALETTE.active,
+        ).move_to([-2.4, 0.35, 0])
+        self.scene._swap(
+            VGroup(note),
+            "Available lime supplies a reversible Ca²⁺ / OH⁻ reservoir",
+        )
+
+    def _matrix(self) -> None:
+        matrix = RoundedRectangle(
+            width=2.15,
+            height=3.0,
+            corner_radius=0.18,
+            color=PALETTE.matrix,
+            fill_color=PALETTE.matrix,
+            fill_opacity=0.22,
+            stroke_width=2,
+        ).move_to([-4.4, 0.05, 0])
+        label = Text("plant matrix\n(schematic)", font_size=16, color=PALETTE.matrix).move_to(
+            matrix
+        )
+        self.scene._swap(
+            VGroup(matrix, label),
+            "OH⁻ deprotonates mescalinium at the primary ammonium",
+        )
+
+    def _jar(self) -> None:
+        jar = RoundedRectangle(
+            width=5.4,
+            height=3.15,
+            corner_radius=0.12,
+            color=PALETTE.ink,
+            stroke_width=3,
+        ).move_to([-1.15, 0.15, 0])
+        organic = RoundedRectangle(
+            width=5.28,
+            height=1.35,
+            corner_radius=0.04,
+            color=PALETTE.organic,
+            fill_color=PALETTE.organic,
+            fill_opacity=0.55,
+            stroke_width=0,
+        ).move_to(jar.get_center() + UP * 0.68)
+        aqueous = RoundedRectangle(
+            width=5.28,
+            height=1.55,
+            corner_radius=0.04,
+            color=PALETTE.aqua,
+            fill_color=PALETTE.wet,
+            fill_opacity=0.7,
+            stroke_width=0,
+        ).move_to(jar.get_center() + DOWN * 0.62)
+        org_label = Text("organic region (schematic)", font_size=14, color=PALETTE.active)
+        org_label.move_to(organic.get_top() + DOWN * 0.22 + LEFT * 0.85)
+        aq_label = Text("wetted matrix / aqueous", font_size=14, color=PALETTE.contact)
+        aq_label.move_to(aqueous.get_bottom() + UP * 0.22 + LEFT * 0.85)
+        badge = Text(
+            "physical partition  ·  not a covalent reaction",
+            font_size=16,
+            color=PALETTE.active,
+        )
+        badge.next_to(jar, UP, buff=0.08)
+        self.actors = [Molecule(MESCALINE, target_span=1.05).scale(0.85) for _ in range(3)]
+        for actor, dx in zip(self.actors, (-1.15, 0.0, 1.15)):
+            actor.move_to(aqueous.get_center() + RIGHT * dx)
+        self.organic_center = organic.get_center()
+        self.scene._swap(
+            VGroup(jar, organic, aqueous, org_label, aq_label, badge, *self.actors),
+            "Two schematic regions: aqueous matrix and organic solvent",
+        )
+
+    def _salt_note(self) -> None:
+        flag = Text(
+            "ionic salt formation  ·  not a new covalent skeleton",
+            font_size=16,
+            color=PALETTE.active,
+        ).move_to([-2.2, 1.35, 0])
+        self.scene._swap(
+            VGroup(flag),
+            "Citric acid protonates the freebase; the ions associate",
+        )
+
+    def _lattice(self) -> None:
+        cells = VGroup()
+        for x, y in ((-3.15, 0.55), (-0.35, 0.55), (-3.15, -1.05), (-0.35, -1.05)):
+            cell = repeat_cell().scale(0.36).move_to([x, y, 0])
+            cells.add(cell)
+        frames = VGroup(*[cell_outline(cell, shear=0.10) for cell in cells])
+        self.scene._swap(
+            VGroup(cells, frames),
+            "End state: mescalinium, hydrogen citrate, and water in a 1 : 1 : 1.5 lattice",
+        )
 
 
 class CieloFromWater(Scene):
@@ -206,12 +307,6 @@ class CieloFromWater(Scene):
         if target.width > 12.4:
             target.scale_to_fit_width(12.4)
         self.play(Transform(self.caption, target), run_time=0.28)
-
-    def _equation(self, step: Step, **kwargs) -> ChemicalEquation:
-        equation = ChemicalEquation.from_step(step, **kwargs)
-        if equation.width > 12.4:
-            equation.scale_to_fit_width(12.4)
-        return equation
 
     def _act_network(self) -> None:
         heading = Text("Basing reaction network", font_size=28, color=PALETTE.ink).to_edge(
@@ -242,20 +337,19 @@ class CieloFromWater(Scene):
         self._mark(1)
         self._add_water()
         self.wait(0.35)
-        self._mark(2)
-        self._lime()
-        self.wait(0.35)
-        self._mark(3)
-        self._deprotonate()
-        self.wait(0.35)
-        self._mark(4)
-        self._partition()
-        self.wait(0.35)
-        self._mark(5)
-        self._citrate()
-        self.wait(0.35)
-        self._mark(6)
-        self._crystals()
+        PathwayPlayer(
+            cielo_from_water_network(),
+            cielo_from_water_pathway(),
+            include_phase=True,
+            molecule_span=2.2,
+            molecule_center=np.array([5.15, 0.2, 0.0]),
+            equation_font_size=28,
+        ).play(
+            self,
+            overlay=_CieloPathOverlay(self),
+            show_graph=False,
+            outro=False,
+        )
         self.wait(1.0)
 
     def _roadmap(self) -> VGroup:
@@ -386,147 +480,10 @@ class CieloFromWater(Scene):
         meniscus.shift(UP * 0.35)
         note = Text("water wets and swells the crumb matrix (schematic)", font_size=16, color=PALETTE.contact)
         note.next_to(wet, DOWN, buff=0.16)
-        water_mol = Molecule(WATER, target_span=1.1).next_to(wet, RIGHT, buff=0.45)
-        water_tag = chemistry_label("H2O", font_size=28).next_to(water_mol, DOWN, buff=0.12)
         self.play(FadeOut(drops), FadeOut(self.stage), FadeIn(wet), FadeIn(meniscus), run_time=0.55)
-        self.play(FadeIn(note), FadeIn(water_mol), FadeIn(water_tag), run_time=0.4)
-        self.stage = VGroup(wet, meniscus, note, water_mol, water_tag)
+        self.play(FadeIn(note), run_time=0.4)
+        self.stage = VGroup(wet, meniscus, note)
         self._say("Water is added: aqueous microregions form around the crumbs")
-
-    def _lime(self) -> None:
-        equation = self._equation(LIME_STEP, include_phase=True, font_size=36)
-        equation.move_to([0, 0.35, 0])
-        note = Text(
-            "dissolution equilibrium  ·  Ca(OH)2 reservoir",
-            font_size=16,
-            color=PALETTE.active,
-        ).next_to(equation, DOWN, buff=0.32)
-        self._swap(
-            VGroup(equation, note),
-            "Available lime supplies a reversible Ca²⁺ / OH⁻ reservoir",
-        )
-        self.play(*equation.pulse(*equation.reactant_keys, *equation.product_keys), run_time=0.45)
-
-    def _deprotonate(self) -> None:
-        matrix = RoundedRectangle(
-            width=2.15,
-            height=3.0,
-            corner_radius=0.18,
-            color=PALETTE.matrix,
-            fill_color=PALETTE.matrix,
-            fill_opacity=0.22,
-            stroke_width=2,
-        ).move_to([-4.4, 0.05, 0])
-        matrix_label = Text("plant matrix\n(schematic)", font_size=16, color=PALETTE.matrix).move_to(matrix)
-        cation = Molecule(MESCALINIUM, target_span=2.35).move_to([-1.15, 0.15, 0])
-        oh = _ion("OH⁻", PALETTE.aqua, 0.32).move_to([1.25, 0.15, 0])
-        arrow = Arrow([1.85, 0.15, 0], [2.55, 0.15, 0], color=PALETTE.active, buff=0)
-        freebase = Molecule(MESCALINE, target_span=2.35).move_to([4.35, 0.15, 0])
-        equation = self._equation(DEPROTONATE_STEP, font_size=32).to_edge_equation()
-        self._swap(
-            VGroup(matrix, matrix_label, cation, oh, arrow, equation),
-            "OH⁻ deprotonates mescalinium at the primary ammonium",
-        )
-        self.play(
-            *step_animations(cation, MESCALINE_STEP),
-            *equation.pulse("mescalinium", "hydroxide"),
-            run_time=0.55,
-        )
-        water = chemistry_label("H2O", font_size=30).move_to([1.25, -1.35, 0])
-        self.play(
-            ReplacementTransform(cation, freebase),
-            ReplacementTransform(oh, water),
-            *equation.pulse("mescaline", "water"),
-            run_time=0.85,
-        )
-        self.stage = VGroup(matrix, matrix_label, freebase, water, arrow, equation)
-
-    def _partition(self) -> None:
-        jar = RoundedRectangle(
-            width=6.4,
-            height=3.35,
-            corner_radius=0.12,
-            color=PALETTE.ink,
-            stroke_width=3,
-        ).move_to([0, 0.05, 0])
-        organic = RoundedRectangle(
-            width=6.28,
-            height=1.45,
-            corner_radius=0.04,
-            color=PALETTE.organic,
-            fill_color=PALETTE.organic,
-            fill_opacity=0.55,
-            stroke_width=0,
-        ).move_to(jar.get_center() + UP * 0.72)
-        aqueous = RoundedRectangle(
-            width=6.28,
-            height=1.7,
-            corner_radius=0.04,
-            color=PALETTE.aqua,
-            fill_color=PALETTE.wet,
-            fill_opacity=0.7,
-            stroke_width=0,
-        ).move_to(jar.get_center() + DOWN * 0.68)
-        org_label = Text("organic region (schematic)", font_size=15, color=PALETTE.active)
-        org_label.move_to(organic.get_top() + DOWN * 0.22 + LEFT * 1.35)
-        aq_label = Text("wetted matrix / aqueous", font_size=15, color=PALETTE.contact)
-        aq_label.move_to(aqueous.get_bottom() + UP * 0.22 + LEFT * 1.25)
-        actors = [Molecule(MESCALINE, target_span=1.15).scale(0.85) for _ in range(3)]
-        for actor, dx in zip(actors, (-1.5, 0.0, 1.5)):
-            actor.move_to(aqueous.get_center() + RIGHT * dx)
-        equation = self._equation(OIL_OUT_STEP, include_phase=True, font_size=28)
-        equation.next_to(jar, DOWN, buff=0.12)
-        badge = Text("physical partition  ·  not a covalent reaction", font_size=16, color=PALETTE.active)
-        badge.next_to(jar, UP, buff=0.12)
-        self._swap(
-            VGroup(jar, organic, aqueous, org_label, aq_label, equation, *actors),
-            "Two schematic regions: aqueous matrix and organic solvent",
-        )
-        self.play(FadeIn(badge), run_time=0.25)
-        self.play(
-            *equation.pulse(*equation.reactant_keys, *equation.product_keys),
-            *[actor.animate.move_to(organic.get_center() + RIGHT * dx) for actor, dx in zip(actors, (-1.5, 0.0, 1.5))],
-            run_time=0.85,
-        )
-        self.stage.add(badge)
-        self._say("Neutral mescaline redistributes into the organic region")
-
-    def _citrate(self) -> None:
-        mes = Molecule(MESCALINE, target_span=2.4)
-        plus = Text("+", font_size=36, color=PALETTE.muted)
-        citric = Molecule(CITRIC_ACID, target_span=2.5)
-        arrow = Arrow(LEFT * 0.4, RIGHT * 0.4, color=PALETTE.active, buff=0)
-        salt_left = Molecule(MESCALINIUM, target_span=2.15)
-        salt_right = Molecule(DIHYDROGEN_CITRATE, target_span=2.15)
-        left = VGroup(mes, plus, citric).arrange(RIGHT, buff=0.28).move_to([-2.4, 0.15, 0])
-        products = VGroup(salt_left, salt_right).arrange(DOWN, buff=0.22).move_to([3.35, 0.1, 0])
-        row = VGroup(left, arrow, products).arrange(RIGHT, buff=0.35)
-        equation = self._equation(SALT_STEP, font_size=30).next_to(row, DOWN, buff=0.22)
-        flag = Text("ionic salt formation  ·  not a new covalent skeleton", font_size=16, color=PALETTE.active)
-        flag.next_to(equation, DOWN, buff=0.12)
-        self._swap(
-            VGroup(row, equation, flag),
-            "Citric acid protonates the freebase; the ions associate",
-        )
-        self.play(
-            *step_animations(mes, SALT_STEP),
-            *equation.pulse("mescaline", "citric_acid"),
-            run_time=0.55,
-        )
-
-    def _crystals(self) -> None:
-        cells = VGroup()
-        for x, y in ((-2.35, 0.42), (2.35, 0.42), (-2.35, -1.18), (2.35, -1.18)):
-            cell = repeat_cell().scale(0.44).move_to([x, y, 0])
-            cells.add(cell)
-        frames = VGroup(*[cell_outline(cell, shear=0.10) for cell in cells])
-        equation = self._equation(CRYSTAL_STEP, include_phase=True, font_size=28)
-        equation.next_to(cells, DOWN, buff=0.16)
-        self._swap(VGroup(cells, frames), "Nuclei grow into a schematic sesquihydrate lattice")
-        self.play(FadeIn(equation), run_time=0.4)
-        self.play(*equation.pulse(*equation.product_keys), run_time=0.4)
-        self.stage.add(equation)
-        self._say("End state: mescalinium, hydrogen citrate, and water in a 1 : 1 : 1.5 lattice")
 
 
 __all__ = ["CieloFromWater"]

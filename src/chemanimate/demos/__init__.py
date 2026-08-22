@@ -7,6 +7,8 @@ from chemanimate.demos.cielo_chemistry import (
     MESCALINE_CITRATE_TRANSITION_PATH,
     MESCALINE_SMILES,
     MESCALINIUM_SMILES,
+    cielo_from_water_network,
+    cielo_from_water_pathway,
     mescaline_citrate_network,
     mescaline_citrate_pathway,
 )
@@ -31,6 +33,8 @@ __all__ = [
     "MESCALINE_CITRATE_TRANSITION_PATH",
     "MESCALINE_SMILES",
     "MESCALINIUM_SMILES",
+    "cielo_from_water_network",
+    "cielo_from_water_pathway",
     "mescaline_citrate_network",
     "mescaline_citrate_pathway",
 ]

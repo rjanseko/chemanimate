@@ -98,6 +98,28 @@ def product_track(
     ]
 
 
+class PathwayOverlay:
+    """Scene-owned scenery that rides :class:`PathwayPlayer` clocks.
+
+    Override any hook. Chemistry (equation, molecule, ``step_animations``,
+    morph) stays on the player. Return extra animations to merge into a
+    shared ``scene.play()``; use :meth:`present` when scenery needs its own
+    clock (chip highlights, jar swaps).
+    """
+
+    def intro(self, scene, player: PathwayPlayer) -> list:
+        return []
+
+    def present(self, scene, player: PathwayPlayer, beat: PathwayBeat) -> None:
+        """Called after equation/molecule staging, before the reactant clock."""
+
+    def reactants(self, player: PathwayPlayer, beat: PathwayBeat) -> list:
+        return []
+
+    def products(self, player: PathwayPlayer, beat: PathwayBeat) -> list:
+        return []
+
+
 class PathwayPlayer:
     """Play one :class:`ChemicalPathway` as synchronized graph / equation / molecule beats.
 
@@ -107,10 +129,9 @@ class PathwayPlayer:
 
     Each :class:`StateTransition` is one hop. The reactant clock and the
     product clock are each a single ``scene.play()`` shared by all tracks.
-    Phase hops still flash the graph and equation; the molecule morphs by
-    identity because there is no atom map. Mapped hops overlay the product on
-    the substrate using :class:`~chemanimate.models.chemistry.AtomMap` so the
-    skeleton interpolates instead of cross-fading as two blobs.
+    Pass ``overlay=`` so scenery rides those clocks without authoring
+    chemistry Indicates. ``show_graph=False`` hides the network mobject
+    when the Scene is scenery-first (Cielo act 3).
     """
 
     def __init__(
@@ -122,6 +143,7 @@ class PathwayPlayer:
         layout=None,
         include_phase: bool = False,
         molecule_span: float = 3.2,
+        molecule_center=None,
         equation_font_size: int = 32,
     ) -> None:
         for state in pathway.states:
@@ -140,7 +162,11 @@ class PathwayPlayer:
         self.equation: ChemicalEquation | None = None
         self.molecule: Molecule | None = None
         self._step_key: str | None = None
-        self._molecule_center = np.array([4.35, 0.35, 0.0])
+        self._molecule_center = (
+            np.array(molecule_center, dtype=float)
+            if molecule_center is not None
+            else np.array([4.35, 0.35, 0.0])
+        )
 
     @property
     def graph(self) -> ReactionNetworkMobject:
@@ -166,46 +192,68 @@ class PathwayPlayer:
         self,
         scene,
         *,
+        overlay: PathwayOverlay | None = None,
+        show_graph: bool = True,
         run_time: float = 0.7,
         stage_time: float = 0.28,
         intro_time: float = 0.6,
         outro: bool = True,
     ) -> None:
         """Walk every hop on ``scene``. Timing stays here; chemistry stays on the Step."""
-        self.prepare()
-        self._intro(scene, intro_time=intro_time)
+        hooks = overlay or PathwayOverlay()
+        if show_graph:
+            self.prepare()
+        self._intro(scene, hooks, show_graph=show_graph, intro_time=intro_time)
         for beat in self.beats:
             self._present(scene, beat, stage_time=stage_time)
             if self.equation is None or self.molecule is None:
                 raise RuntimeError("PathwayPlayer hop is missing an equation or molecule")
-            scene.play(
-                *self.graph.focus_state(beat.target.key),
-                self.graph.animate_transition(
-                    beat.transition.key, run_time=run_time
-                ),
+            hooks.present(scene, self, beat)
+            reactant_clock = [
                 *reactant_track(self.equation, self.molecule, beat.step),
-                run_time=run_time,
-            )
+                *hooks.reactants(self, beat),
+            ]
+            if show_graph:
+                reactant_clock = [
+                    *self.graph.focus_state(beat.target.key),
+                    self.graph.animate_transition(
+                        beat.transition.key, run_time=run_time
+                    ),
+                    *reactant_clock,
+                ]
+            scene.play(*reactant_clock, run_time=run_time)
             product = self._make_molecule(beat.product)
             product.move_to(self.molecule.get_center())
             scene.play(
                 *product_track(self.equation, self.molecule, product, beat.step),
+                *hooks.products(self, beat),
                 run_time=run_time,
             )
             self.molecule = product
         if outro and self._graph is not None:
             scene.play(*self.graph.unfocus(), run_time=0.35)
 
-    def _intro(self, scene, *, intro_time: float) -> None:
-        shown = [FadeIn(self.graph)]
+    def _intro(
+        self,
+        scene,
+        overlay: PathwayOverlay,
+        *,
+        show_graph: bool,
+        intro_time: float,
+    ) -> None:
+        shown = []
+        if show_graph:
+            shown.append(FadeIn(self.graph))
         if self.beats:
             first = self.beats[0]
             self.equation = self._make_equation(first.step)
             self.molecule = self._make_molecule(first.substrate)
             self._step_key = first.step.key
             shown.extend((FadeIn(self.equation), FadeIn(self.molecule)))
-        scene.play(*shown, run_time=intro_time)
-        if self.pathway.states:
+        shown.extend(overlay.intro(scene, self))
+        if shown:
+            scene.play(*shown, run_time=intro_time)
+        if show_graph and self.pathway.states:
             scene.play(
                 *self.graph.focus_state(self.pathway.states[0].key),
                 run_time=0.35,
@@ -257,6 +305,7 @@ class PathwayPlayer:
 
 __all__ = [
     "PathwayBeat",
+    "PathwayOverlay",
     "PathwayPlayer",
     "compile_pathway_beats",
     "product_track",

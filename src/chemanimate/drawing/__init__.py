@@ -7,7 +7,7 @@ from chemanimate.drawing.equation import (
 )
 from chemanimate.drawing.molecule import Molecule
 from chemanimate.drawing.network import ReactionNetworkMobject
-from chemanimate.drawing.playback import PathwayBeat, PathwayPlayer
+from chemanimate.drawing.playback import PathwayBeat, PathwayOverlay, PathwayPlayer
 from chemanimate.drawing.step import (
     TransformMatchingAtoms,
     electron_arrows,
@@ -19,6 +19,7 @@ __all__ = [
     "ChemicalEquation",
     "Molecule",
     "PathwayBeat",
+    "PathwayOverlay",
     "PathwayPlayer",
     "ReactionNetworkMobject",
     "chem_tex_template",

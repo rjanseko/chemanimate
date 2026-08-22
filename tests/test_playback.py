@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from manim import FadeIn, Indicate, ReplacementTransform, ShowPassingFlash
 
-from chemanimate.drawing import ChemicalEquation, Molecule, PathwayPlayer
+from chemanimate.drawing import ChemicalEquation, Molecule, PathwayOverlay, PathwayPlayer
 from chemanimate.drawing.playback import (
     compile_pathway_beats,
     product_track,
@@ -250,3 +250,90 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     assert player.molecule is not None
     assert player.molecule.term is not None
     assert player.molecule.term.key == "ammonium"
+
+
+class RecordingOverlay(PathwayOverlay):
+    def __init__(self) -> None:
+        self.presented: list[int] = []
+        self.reactant_beats: list[int] = []
+        self.product_beats: list[int] = []
+        self.intro_called = False
+
+    def intro(self, scene, player) -> list:
+        self.intro_called = True
+        return []
+
+    def present(self, scene, player, beat) -> None:
+        self.presented.append(beat.index)
+
+    def reactants(self, player, beat) -> list:
+        from manim import Dot, FadeIn
+
+        self.reactant_beats.append(beat.index)
+        return [FadeIn(Dot())]
+
+    def products(self, player, beat) -> list:
+        self.product_beats.append(beat.index)
+        return []
+
+
+def test_overlay_hooks_ride_the_player_clocks():
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    player = PathwayPlayer(network, pathway)
+    scene = FakeScene()
+    overlay = RecordingOverlay()
+    player.play(scene, overlay=overlay, run_time=0.2, intro_time=0.1)
+
+    assert overlay.intro_called
+    assert overlay.presented == [0]
+    assert overlay.reactant_beats == [0]
+    assert overlay.product_beats == [0]
+    kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
+    assert FadeIn in kinds[2]
+
+
+def test_show_graph_false_skips_network_flashes():
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    player = PathwayPlayer(network, pathway)
+    scene = FakeScene()
+    player.play(scene, show_graph=False, run_time=0.2, intro_time=0.1, outro=True)
+
+    kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
+    assert ShowPassingFlash not in {kind for group in kinds for kind in group}
+    assert player._graph is None
+    assert TransformMatchingAtoms in kinds[-1]
+
+
+def test_cielo_from_water_player_walks_editorial_hops():
+    from chemanimate.demos.cielo_chemistry import (
+        CIELO_FROM_WATER_TRANSITION_PATH,
+        cielo_from_water_network,
+        cielo_from_water_pathway,
+    )
+
+    player = PathwayPlayer(cielo_from_water_network(), cielo_from_water_pathway())
+    assert (
+        tuple(beat.transition.key for beat in player.beats)
+        == CIELO_FROM_WATER_TRANSITION_PATH
+    )
+    assert [beat.mapped for beat in player.beats] == [False, True, False, True, False]
+    assert player.beats[1].substrate.key == "mescalinium"
+    assert player.beats[3].substrate.key == "mescaline"
+
+
+def test_cielo_scene_does_not_author_chemistry_indicates():
+    import inspect
+
+    from chemanimate.demos import cielo
+
+    source = inspect.getsource(cielo.CieloFromWater)
+    assert "step_animations" not in source
+    assert "ChemicalEquation" not in source
+    assert "MESCALINE_STEP" not in source
+    assert issubclass(cielo._CieloPathOverlay, PathwayOverlay)

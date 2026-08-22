@@ -47,8 +47,10 @@ def test_headless_api_imports_with_manim_blocked():
         "step = transform(Term('ammonia', 'N', tex='NH3'), '[N:1]>>[N+:1]', key='ammonium', tex='NH4+'); "
         "assert isinstance(step, Step) and step.atom_changes; "
         "assert Conditions(note='OH-').note == 'OH-'; "
-        "from chemanimate.demos.cielo_chemistry import mescaline_citrate_network; "
-        "assert mescaline_citrate_network().validate() == []"
+        "from chemanimate.demos.cielo_chemistry import mescaline_citrate_network, "
+        "cielo_from_water_network; "
+        "assert mescaline_citrate_network().validate() == []; "
+        "assert cielo_from_water_network().validate() == []"
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
