@@ -81,15 +81,17 @@ def step_animations(
     """
     stroke = color or PALETTE.active
     anims: list = []
-    targets = VGroup(
-        *(
-            molecule.atom(index)
-            for index in _focus_atoms(step)
-            if molecule.has_atom(index)
-        )
-    )
-    if len(targets):
-        anims.append(Indicate(targets, color=stroke, scale_factor=1.12))
+    # Indicate each existing child. Wrapping them in a new VGroup makes
+    # Manim scene.add that group, which dissolves the parent gallery.
+    for index in _focus_atoms(step):
+        if molecule.has_atom(index):
+            anims.append(
+                Indicate(
+                    molecule.atom(index),
+                    color=stroke,
+                    scale_factor=1.12,
+                )
+            )
 
     if mutate:
         for change in step.atom_changes:

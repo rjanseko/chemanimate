@@ -338,6 +338,9 @@ def test_step_animations_indicate_charge_change():
     assert FadeOut in kinds
     faded = next(anim for anim in anims if isinstance(anim, FadeOut))
     assert not faded.remover
+    for anim in anims:
+        if isinstance(anim, Indicate):
+            assert anim.mobject in cation.get_family()
 
 
 def test_step_animations_flash_bond_changes():

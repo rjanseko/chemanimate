@@ -162,8 +162,9 @@ class PathwayPlayer:
     chemistry Indicates. ``show_graph=False`` hides the network mobject
     when the Scene is scenery-first. The graph draws only the compiled
     walk. When an equation is staged, every reactant and product is also
-    drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Mapped hops
-    morph the substrate in its gallery slot; phase hops only fade products.
+    drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Chemistry
+    lives in one ``stage`` group; hops fade that group, never its children.
+    Mapped hops pulse the substrate in place; phase hops only fade products.
     """
 
     def __init__(
@@ -199,7 +200,7 @@ class PathwayPlayer:
         self._product_items: list = []
         self._reactant_mobs: list = []
         self._reactant_molecules: list = []
-        self._on_stage: list = []
+        self.stage: VGroup | None = None
         self._step_key: str | None = None
         self._molecule_center = (
             np.array(molecule_center, dtype=float)
@@ -278,28 +279,12 @@ class PathwayPlayer:
                     *reactant_clock,
                 ]
             scene.play(*reactant_clock, run_time=run_time)
-            extras = [Restore(item) for item in self._product_items]
-            if mapped:
-                morph = self._morph_target(beat.step)
-                scene.play(
-                    *product_track(
-                        self.equation,
-                        self.molecule,
-                        morph,
-                        beat.step,
-                        extra=extras,
-                    ),
-                    *hooks.products(self, beat),
-                    run_time=run_time,
-                )
-                self._install_substrate(morph)
-            else:
-                scene.play(
-                    *self.equation.pulse(*self.equation.product_keys),
-                    *extras,
-                    *hooks.products(self, beat),
-                    run_time=run_time,
-                )
+            scene.play(
+                *self.equation.pulse(*self.equation.product_keys),
+                *[Restore(item) for item in self._product_items],
+                *hooks.products(self, beat),
+                run_time=run_time,
+            )
         if outro and self._graph is not None:
             scene.play(*self.graph.unfocus(), run_time=0.35)
 
@@ -317,12 +302,10 @@ class PathwayPlayer:
         if self.beats:
             first = self.beats[0]
             self._stage_step(first.step)
-            shown.extend((FadeIn(self.equation), FadeIn(self.gallery)))
+            shown.append(FadeIn(self.stage))
         shown.extend(overlay.intro(scene, self))
         if shown:
             scene.play(*shown, run_time=intro_time)
-        if self.equation is not None and self.gallery is not None:
-            self._on_stage = [self.equation, self.gallery]
         if show_graph and self.pathway.states:
             scene.play(
                 *self.graph.focus_state(self.pathway.states[0].key),
@@ -336,15 +319,16 @@ class PathwayPlayer:
         )
         if not restage:
             return
-        outgoing = list(self._on_stage)
+        outgoing = self.stage
         self._stage_step(beat.step)
-        incoming = [self.equation, self.gallery]
-        self._on_stage = list(incoming)
-        scene.play(
-            *[FadeOut(mob) for mob in outgoing],
-            *[FadeIn(mob) for mob in incoming],
-            run_time=stage_time,
-        )
+        if outgoing is None:
+            scene.play(FadeIn(self.stage), run_time=stage_time)
+            return
+        scene.play(FadeOut(outgoing), FadeIn(self.stage), run_time=stage_time)
+        remove = getattr(scene, "remove", None)
+        roots = getattr(scene, "mobjects", None)
+        if callable(remove) and roots is not None and outgoing in roots:
+            remove(outgoing)
 
     def _stage_step(self, step: Step) -> None:
         self.equation = self._make_equation(step)
@@ -357,31 +341,11 @@ class PathwayPlayer:
         if packed.height > 6.4:
             packed.scale_to_fit_height(6.4)
         packed.move_to([0.0, 0.7, 0.0])
+        self.stage = packed
         for item in self._product_items:
             item.save_state()
             item.fade(1)
         self._step_key = step.key
-
-    def _morph_target(self, step: Step) -> Molecule:
-        """Product drawing scaled onto the gallery substrate, not the right-hand slot."""
-        target = self._make_species_molecule(step.product)
-        source = self.molecule
-        if source is not None and target.width > 1e-6 and source.width > 1e-6:
-            target.scale(source.width / target.width)
-        return target
-
-    def _install_substrate(self, new: Molecule) -> None:
-        """Keep ``self.molecule`` in the gallery after an in-slot morph."""
-        old = self.molecule
-        if old is not None and self.gallery is not None and old is not new:
-            for group in self.gallery.get_family():
-                children = getattr(group, "submobjects", None)
-                if children and old in children:
-                    group.submobjects = [
-                        new if item is old else item for item in children
-                    ]
-                    break
-        self.molecule = new
 
     def _make_equation(self, step: Step) -> ChemicalEquation:
         equation = ChemicalEquation.from_step(

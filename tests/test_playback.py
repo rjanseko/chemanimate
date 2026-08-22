@@ -263,12 +263,18 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert FadeIn in kinds[0]
     assert ShowPassingFlash in kinds[2]
-    assert TransformMatchingAtoms in kinds[3]
+    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
     assert player.molecule is not None
     assert player.molecule.term is not None
-    assert player.molecule.term.key == "ammonium"
-    assert player.molecule in player.gallery.get_family()
+    assert player.molecule.term.key == "ammonia"
+    assert player.stage is not None
+    assert player.molecule in player.stage.get_family()
     assert player.gallery is not None
+    assert any(
+        isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonia"
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule)
+    )
     assert any(
         isinstance(mob, Molecule) and mob.term is not None and mob.term.key == "ammonium"
         for mob in player.gallery.get_family()
@@ -331,9 +337,9 @@ def test_show_graph_false_skips_network_flashes():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert ShowPassingFlash not in {kind for group in kinds for kind in group}
     assert player._graph is None
-    assert TransformMatchingAtoms in kinds[-1]
-    assert player.molecule in player.gallery.get_family()
-    assert player.molecule.term.key == "ammonium"
+    assert TransformMatchingAtoms not in {kind for group in kinds for kind in group}
+    assert player.molecule in player.stage.get_family()
+    assert player.molecule.term.key == "ammonia"
 
 
 def test_cielo_from_water_player_walks_editorial_hops():
@@ -436,3 +442,63 @@ def test_cielo_scene_plays_molecules_and_equations():
     assert "WaterGlyph" not in source
     assert "RoundedRectangle" not in source
     assert "_act_network" not in source
+
+
+def test_cielo_player_keeps_one_stage_root_on_a_real_scene():
+    """Indicate/morph must not dissolve the gallery into scene-level leftovers."""
+    from manim import Group, Scene, tempconfig
+
+    from chemanimate.demos.cielo_chemistry import (
+        cielo_from_water_network,
+        cielo_from_water_pathway,
+    )
+
+    records = []
+
+    class Probe(Scene):
+        def construct(self) -> None:
+            player = PathwayPlayer(
+                cielo_from_water_network(),
+                cielo_from_water_pathway(),
+                include_phase=True,
+                gallery_span=2.2,
+            )
+            orig = Scene.play.__get__(self, Scene)
+
+            def play(*anims, **kwargs):
+                orig(*anims, **kwargs)
+                records.append(
+                    {
+                        "n": len(self.mobjects),
+                        "stage": player.stage in self.mobjects,
+                        "root_mols": sum(
+                            isinstance(mob, Molecule) for mob in self.mobjects
+                        ),
+                        "groups": sum(
+                            type(mob) is Group for mob in self.mobjects
+                        ),
+                    }
+                )
+
+            self.play = play
+            player.play(self, show_graph=False)
+
+    with tempconfig(
+        {
+            "dry_run": True,
+            "write_to_movie": False,
+            "disable_caching": True,
+            "verbosity": "ERROR",
+            "pixel_height": 180,
+            "pixel_width": 320,
+            "frame_rate": 5,
+        }
+    ):
+        Probe().render()
+
+    assert records
+    for row in records:
+        assert row["n"] == 1, row
+        assert row["stage"], row
+        assert row["root_mols"] == 0, row
+        assert row["groups"] == 0, row
