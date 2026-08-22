@@ -10,6 +10,7 @@ from chemanimate.models import (
     ReactionNetwork,
     StateTransition,
     compile_chemical_pathway,
+    formula_to_tex,
 )
 from chemanimate.styles import (
     DEFAULT_MOLECULE_RENDER_STYLE,
@@ -24,9 +25,8 @@ _LAZY = {
     "Molecule": ("chemanimate.models", "Molecule"),
     "ChemicalEquation": ("chemanimate.models", "ChemicalEquation"),
     "chemistry_label": ("chemanimate.models", "chemistry_label"),
-    "formula_to_tex": ("chemanimate.models", "formula_to_tex"),
     "ReactionNetworkMobject": (
-        "chemanimate.models.network",
+        "chemanimate.models.state",
         "ReactionNetworkMobject",
     ),
     "CieloFromWater": (

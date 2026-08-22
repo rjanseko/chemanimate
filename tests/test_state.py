@@ -66,6 +66,12 @@ class TestReactionNetwork:
         with pytest.raises(KeyError):
             network.transition("nope")
 
+    def test_transition_equation_tex_is_headless(self, network):
+        hop = network.transition("ab")
+        assert hop.equation_arrow == "<=>"
+        assert hop.equation_tex() == r"\ce{H2O <=> H2O}"
+        assert network.state("a").terms_tex() == "H2O (l)"
+
     def test_reachability(self, network):
         # reachable() reports discovered states only, never the source itself.
         reached = network.reachable("a")

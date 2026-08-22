@@ -18,6 +18,8 @@ from chemanimate.models.chemistry import (
     ensure_3d_coords,
     extract_atoms,
     extract_bonds,
+    format_terms,
+    formula_to_tex,
     mol_from_smiles,
     reagent,
 )
@@ -26,19 +28,19 @@ from chemanimate.models.state import (
     ChemicalState,
     ReactionNetwork,
     StateTransition,
+    circular_layout,
     compile_chemical_pathway,
 )
 
 _LAZY = {
     "Molecule": ("chemanimate.models.molecule", "Molecule"),
-    "ChemicalEquation": ("chemanimate.models.equation", "ChemicalEquation"),
-    "chemistry_label": ("chemanimate.models.equation", "chemistry_label"),
-    "formula_to_tex": ("chemanimate.models.equation", "formula_to_tex"),
+    "ChemicalEquation": ("chemanimate.models.chemistry", "ChemicalEquation"),
+    "chemistry_label": ("chemanimate.models.chemistry", "chemistry_label"),
+    "chem_tex_template": ("chemanimate.models.chemistry", "chem_tex_template"),
     "ReactionNetworkMobject": (
-        "chemanimate.models.network",
+        "chemanimate.models.state",
         "ReactionNetworkMobject",
     ),
-    "circular_layout": ("chemanimate.models.network", "circular_layout"),
 }
 
 
@@ -64,6 +66,7 @@ __all__ = [
     "StateTransition",
     "Term",
     "center_and_scale",
+    "chem_tex_template",
     "chemistry_label",
     "circular_layout",
     "compile_chemical_pathway",
@@ -72,6 +75,7 @@ __all__ = [
     "ensure_3d_coords",
     "extract_atoms",
     "extract_bonds",
+    "format_terms",
     "formula_to_tex",
     "mol_from_smiles",
     "reagent",

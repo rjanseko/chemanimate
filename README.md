@@ -54,7 +54,10 @@ balls = mol.with_style("ball-and-stick")
 ```
 src/chemanimate/
 ├── styles.py     Element palettes, render treatments, scene colors
-├── models/       Records, reagents, reaction networks, Molecule, network drawing
+├── models/
+│   ├── chemistry.py  Reagents, SMARTS, mhchem strings; equation drawing (lazy)
+│   ├── state.py      Reaction networks, pathways; network drawing (lazy)
+│   └── molecule.py   Molecule mobject (lazy)
 └── demos/        CieloFromWater — styles, network, water-to-crystals
 ```
 
@@ -65,8 +68,8 @@ src/chemanimate/
 | **`chemanimate.demos`** | One Scene: styles, basing network, conceptual CIELO path |
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
-`ReactionNetworkMobject`, `CieloFromWater`) load lazily. Graph types live in
-`models/state.py`.
+`ReactionNetworkMobject`, `CieloFromWater`) load lazily. Graph types and
+notation live in `models/state.py` and `models/chemistry.py`.
 
 ## Reaction networks
 

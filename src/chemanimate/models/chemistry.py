@@ -1,9 +1,10 @@
-"""Manim-free chemistry: structure records, reagents, and SMARTS derivation.
+"""Chemistry records, reagents, SMARTS derivation, and mhchem notation.
 
 Atom/Bond helpers feed :class:`~chemanimate.models.molecule.Molecule`.
 :class:`Reagent` is a multiset of RDKit components, so ions, salts and
 fractional hydrates (``1.5 H2O``) all describe one bench-level species.
-Reaction networks in ``chemanimate.models.state`` consume those chemistry models.
+Reaction networks consume these models. mhchem string helpers are headless;
+:class:`ChemicalEquation` and :func:`chemistry_label` load Manim on first use.
 """
 
 from __future__ import annotations
@@ -260,6 +261,27 @@ class Term:
     phase: str | None = None
     marker: str | None = None
 
+    def as_tex(self, *, include_phase: bool = True) -> str:
+        """mhchem fragment for this term (coefficient, formula, optional phase)."""
+        coefficient = "" if abs(self.count - 1.0) < BALANCE_TOL else f"{self.count:g}"
+        body = " ".join(part for part in (coefficient, self.reagent.tex) if part)
+        phase = (self.phase or self.reagent.phase) if include_phase else None
+        if phase:
+            body += f" ({phase})"
+        if self.marker:
+            body += f" {self.marker}"
+        return body
+
+
+def format_terms(terms: tuple[Term, ...], *, include_phase: bool = True) -> str:
+    """Join terms as an mhchem sum, e.g. ``2 H2O (l) + OH-``."""
+    return " + ".join(term.as_tex(include_phase=include_phase) for term in terms)
+
+
+def formula_to_tex(formula: str) -> str:
+    """Wrap a chemical formula or equation body for mhchem."""
+    return rf"\ce{{{formula}}}"
+
 
 @lru_cache(maxsize=None)
 def _apply_smarts(smarts: str, smiles: str) -> tuple[str, ...]:
@@ -318,17 +340,159 @@ def derive(
     )
 
 
+_DRAWING = frozenset(
+    {"ChemicalEquation", "chem_tex_template", "chemistry_label"}
+)
+
+
+def _install_drawing() -> None:
+    from manim import (
+        DOWN,
+        FadeIn,
+        Indicate,
+        LaggedStart,
+        MathTex,
+        RIGHT,
+        TexTemplate,
+        VGroup,
+    )
+
+    from chemanimate.styles import PRESENTATION_PALETTE
+
+    def chem_tex_template() -> TexTemplate:
+        """Build the package's required mhchem-enabled Manim TeX template."""
+        template = TexTemplate()
+        template.add_to_preamble(r"\usepackage[version=4]{mhchem}")
+        return template
+
+    def chemistry_label(formula: str, **kwargs):
+        """Create a Manim MathTex label with mhchem."""
+        kwargs.setdefault("color", PRESENTATION_PALETTE.ink)
+        return MathTex(
+            formula_to_tex(formula),
+            tex_template=chem_tex_template(),
+            **kwargs,
+        )
+
+    class ChemicalEquation(VGroup):
+        """A LaTeX equation split into named, highlightable parts."""
+
+        def __init__(
+            self,
+            *parts: tuple[str, str],
+            font_size: int = 44,
+            color=PRESENTATION_PALETTE.ink,
+            buff: float = 0.25,
+            **kwargs,
+        ) -> None:
+            super().__init__(**kwargs)
+            self._order: list[str] = []
+            self._tex: dict[str, str] = {}
+            self.parts: dict[str, MathTex] = {}
+            self._base_color = color
+            mobs = []
+            for key, tex in parts:
+                mob = MathTex(
+                    tex,
+                    font_size=font_size,
+                    color=color,
+                    tex_template=chem_tex_template(),
+                )
+                self.parts[key] = mob
+                self._tex[key] = tex
+                self._order.append(key)
+                mobs.append(mob)
+            self._row = VGroup(*mobs).arrange(RIGHT, buff=buff)
+            self.add(self._row)
+
+        def __getitem__(self, key: str) -> MathTex:
+            return self.parts[key]
+
+        def piece(self, *keys: str) -> VGroup:
+            return VGroup(*(self.parts[k] for k in keys))
+
+        def reset_colors(self) -> None:
+            for mob in self.parts.values():
+                mob.set_color(self._base_color)
+
+        def flash_anims(self, *keys: str, color=PRESENTATION_PALETTE.active):
+            return [self.parts[k].animate.set_color(color) for k in keys]
+
+        def unflash_anims(self, *keys: str):
+            return [self.parts[k].animate.set_color(self._base_color) for k in keys]
+
+        def reveal_anims(self):
+            """Instant full-glyph appearance for each fragment (no stroke Write)."""
+            return [FadeIn(self.parts[k], run_time=0.05) for k in self._order]
+
+        def reveal(self, *, lag: float = 0.0, run_time: float | None = None):
+            """Show the equation as finished text.
+
+            Default: whole row snaps in. If ``lag > 0``, fragments pop in sequence
+            (pause between parts) — each fragment is still fully formed, never
+            letter-stroked.
+            """
+            n = max(len(self._order), 1)
+            if lag <= 0 or n == 1:
+                return FadeIn(self, run_time=0.12 if run_time is None else run_time)
+            rt = run_time if run_time is not None else max(0.2, lag * (n - 1) + 0.1)
+            return LaggedStart(
+                *self.reveal_anims(), lag_ratio=min(lag, 0.9), run_time=rt
+            )
+
+        def snap_on(self, scene) -> None:
+            """Add the fully-formed equation with no animation."""
+            scene.add(self)
+
+        def pulse(
+            self, *keys: str, color=PRESENTATION_PALETTE.active, scale: float = 1.15
+        ):
+            """Indicate named fragments (good paired with molecule Indicate)."""
+            return [
+                Indicate(self.parts[k], color=color, scale_factor=scale) for k in keys
+            ]
+
+        def to_edge_equation(self, *, buff: float | None = None):
+            """Park the equation near the bottom with standard padding."""
+            self.to_edge(DOWN, buff=0.88 if buff is None else buff)
+            return self
+
+    globals().update(
+        {
+            "ChemicalEquation": ChemicalEquation,
+            "chem_tex_template": chem_tex_template,
+            "chemistry_label": chemistry_label,
+        }
+    )
+
+
+def __getattr__(name: str):
+    if name not in _DRAWING:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    _install_drawing()
+    return globals()[name]
+
+
+def __dir__():
+    return sorted(set(globals()) | _DRAWING)
+
+
 __all__ = [
     "Atom",
     "Bond",
+    "ChemicalEquation",
     "Reagent",
     "Term",
     "center_and_scale",
+    "chem_tex_template",
+    "chemistry_label",
     "derive",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",
     "extract_bonds",
+    "format_terms",
+    "formula_to_tex",
     "mol_from_smiles",
     "reagent",
 ]

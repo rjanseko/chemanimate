@@ -147,7 +147,7 @@ def test_circular_layout_covers_declared_order():
 
 
 def test_network_layout_requires_every_state():
-    from chemanimate.models.network import ReactionNetworkMobject
+    from chemanimate.models.state import ReactionNetworkMobject
 
     with pytest.raises(KeyError, match="missing state"):
         ReactionNetworkMobject._positions(
@@ -167,13 +167,17 @@ def test_with_style_preserves_geometry():
 
 
 def test_formula_to_tex_wraps_mhchem_source():
-    from chemanimate.models import formula_to_tex
+    from chemanimate.models import formula_to_tex, format_terms, reagent, Term
 
     assert formula_to_tex("H2O") == r"\ce{H2O}"
     assert formula_to_tex("NH4+") == r"\ce{NH4+}"
     assert formula_to_tex("(MesH)H2Cit * 1.5 H2O") == (
         r"\ce{(MesH)H2Cit * 1.5 H2O}"
     )
+    water = Term(reagent("water", "O", tex="H2O", phase="l"), count=2)
+    assert water.as_tex() == "2 H2O (l)"
+    assert water.as_tex(include_phase=False) == "2 H2O"
+    assert format_terms((water,)) == "2 H2O (l)"
 
 
 def test_chemical_equation_is_exported():
@@ -182,7 +186,7 @@ def test_chemical_equation_is_exported():
     from chemanimate.models import ChemicalEquation
 
     assert issubclass(ChemicalEquation, VGroup)
-    from chemanimate.models.equation import chem_tex_template
+    from chemanimate.models.chemistry import chem_tex_template
 
     assert "mhchem" in chem_tex_template().preamble
     for method in ("piece", "flash_anims", "unflash_anims", "reveal", "pulse"):
