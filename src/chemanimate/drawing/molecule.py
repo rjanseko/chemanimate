@@ -26,6 +26,7 @@ from chemanimate.styles import (
     resolve_molecule_render_style,
 )
 
+
 class Molecule(VGroup):
     """A Manim ``VGroup`` built from an RDKit molecule.
 

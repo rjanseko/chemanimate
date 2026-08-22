@@ -7,9 +7,9 @@ Turn a SMILES string into an animatable Manim `VGroup`, or model a
 reaction network as a headless graph and render one pathway through it.
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
-`ReactionNetworkMobject`, demo Scenes) load lazily. Canonical SMILES, formulas,
-masses, charges, and reaction SMARTS come from RDKit. Chemical labels require
-the TeX `mhchem` package.
+`ReactionNetworkMobject`) live in `chemanimate.drawing` and load lazily from
+the package root. Canonical SMILES, formulas, masses, charges, and reaction
+SMARTS come from RDKit. Chemical labels require the TeX `mhchem` package.
 
 ## Setup
 
@@ -54,22 +54,23 @@ balls = mol.with_style("ball-and-stick")
 ```
 src/chemanimate/
 ├── styles.py     Element palettes, render treatments, scene colors
-├── models/
-│   ├── chemistry.py  Term, Step, SMARTS transforms, mhchem; equation drawing (lazy)
-│   ├── state.py      Reaction networks, pathways; network drawing (lazy)
-│   └── molecule.py   Molecule mobject (lazy)
-└── demos/        CieloFromWater — styles, network, water-to-crystals
+├── models/       Term, Step, reaction networks (Manim-free)
+│   ├── chemistry.py
+│   └── state.py
+├── drawing/      Molecule, ChemicalEquation, ReactionNetworkMobject
+└── demos/        Cielo chemistry (headless) + CieloFromWater Scene
 ```
 
 | Package | Role |
 | --- | --- |
-| **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork`, `Molecule`, `ReactionNetworkMobject` |
+| **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork` |
+| **`chemanimate.drawing`** | Manim mobjects: `Molecule`, equations, network graph |
 | **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
-| **`chemanimate.demos`** | One Scene: styles, basing network, conceptual CIELO path |
+| **`chemanimate.demos`** | Headless Cielo network plus one Scene |
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
-`ReactionNetworkMobject`, `CieloFromWater`) load lazily. Graph types and
-notation live in `models/state.py` and `models/chemistry.py`.
+`ReactionNetworkMobject`, `CieloFromWater`) load lazily from the package root.
+Graph types and notation live in `models/state.py` and `models/chemistry.py`.
 
 ## Reaction networks
 
@@ -136,8 +137,9 @@ manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 **`CieloFromWater`** is the single Scene: four mescaline render styles, the
 basing reaction network and its canonical pathway, then the conceptual path
 from water-on-crumbs through partition to a schematic
-`(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives in that same script.
-The lattice is packing stoichiometry, not a solved crystal.
+`(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives in
+`demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
+solved crystal.
 
 ## Tests
 

@@ -22,13 +22,10 @@ from chemanimate.styles import (
 )
 
 _LAZY = {
-    "Molecule": ("chemanimate.models", "Molecule"),
-    "ChemicalEquation": ("chemanimate.models", "ChemicalEquation"),
-    "chemistry_label": ("chemanimate.models", "chemistry_label"),
-    "ReactionNetworkMobject": (
-        "chemanimate.models.state",
-        "ReactionNetworkMobject",
-    ),
+    "Molecule": ("chemanimate.drawing", "Molecule"),
+    "ChemicalEquation": ("chemanimate.drawing", "ChemicalEquation"),
+    "chemistry_label": ("chemanimate.drawing", "chemistry_label"),
+    "ReactionNetworkMobject": ("chemanimate.drawing", "ReactionNetworkMobject"),
     "CieloFromWater": (
         "chemanimate.demos.cielo",
         "CieloFromWater",

@@ -210,7 +210,7 @@ class TestCompileChemicalPathway:
 
 class TestDemoNetwork:
     def test_mescaline_citrate_balances_and_compiles(self):
-        from chemanimate.demos.cielo import (
+        from chemanimate.demos.cielo_chemistry import (
             MESCALINE_CITRATE_TRANSITION_PATH,
             mescaline_citrate_network,
             mescaline_citrate_pathway,
@@ -239,7 +239,7 @@ def test_circular_layout_covers_declared_order():
 def test_network_layout_requires_every_state():
     import numpy as np
 
-    from chemanimate.models.state import ReactionNetworkMobject
+    from chemanimate.drawing import ReactionNetworkMobject
 
     with pytest.raises(KeyError, match="missing state"):
         ReactionNetworkMobject._positions(

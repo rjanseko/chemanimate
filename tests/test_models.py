@@ -5,7 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemanimate.models import Molecule, Term, transform
+from chemanimate.drawing import Molecule
+from chemanimate.models import Term, transform
 from chemanimate.models.chemistry import (
     Atom,
     Bond,
@@ -227,11 +228,9 @@ def test_formula_to_tex_wraps_mhchem_source():
 def test_chemical_equation_is_exported():
     from manim import VGroup
 
-    from chemanimate.models import ChemicalEquation
+    from chemanimate.drawing import ChemicalEquation, chem_tex_template
 
     assert issubclass(ChemicalEquation, VGroup)
-    from chemanimate.models.chemistry import chem_tex_template
-
     assert "mhchem" in chem_tex_template().preamble
     for method in ("piece", "flash_anims", "unflash_anims", "reveal", "pulse"):
         assert callable(getattr(ChemicalEquation, method))
