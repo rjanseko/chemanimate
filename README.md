@@ -35,8 +35,7 @@ changes. `space-filling` is a 2D van-der-Waals-inspired representation, not a
 catalog.
 
 ```python
-from chemanimate import Molecule, list_molecule_render_styles
-from chemanimate.molecule.styles import list_themes
+from chemanimate import Molecule, list_molecule_render_styles, list_themes
 
 list_molecule_render_styles()
 list_themes()
@@ -48,8 +47,9 @@ balls = mol.with_style("ball-and-stick")
 
 | Package | Role |
 | --- | --- |
-| **`chemanimate.molecule`** | RDKit geometry, styles, ionic cartoons |
-| **`chemanimate.stage`** | Canvas palette, vessels, animation helpers |
+| **`chemanimate.models`** | `Atom`/`Bond` records, RDKit helpers, `Molecule`, `ChemicalEquation` |
+| **`chemanimate.styles`** | Element palettes, render treatments, `AtomStyle` (Manim-free) |
+| **`chemanimate.stage`** | Canvas palette, layout constants, animation helpers |
 | **`chemanimate.process`** | Reaction DAGs and chemical state diagrams |
 | **`chemanimate.scenes`** | Library Scenes (style catalog) |
 | **`chemanimate.demos`** | Example narratives; mescaline chemistry in `demos.mescaline` |
@@ -59,8 +59,6 @@ manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
 manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
 manim -pql src/chemanimate/scenes/molecule_styles.py MoleculeStylesScene
 ```
-
-List available scenes with `chemanimate --list-scenes`.
 
 `CieloFromWater` is the preferred conceptual CIELO animation: water on crumbs,
 lime, freebase, partition, citrate salt, then a schematic sesquihydrate

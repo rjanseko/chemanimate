@@ -24,10 +24,11 @@ from manim import (
     YELLOW,
 )
 
-from chemanimate.molecule import Molecule
-from chemanimate.molecule.styles import (
+from chemanimate.models import Molecule
+from chemanimate.styles import (
     MoleculeRenderStyle,
     resolve_molecule_render_style,
+    style_from_theme,
 )
 from chemanimate.process.chemtex import ChemTex, chem_tex_template
 from chemanimate.process.state_diagram import StateDiagramMobject
@@ -41,7 +42,6 @@ from chemanimate.process.state_molecules import (
 )
 from chemanimate.process.state_video import StateVideoPlan
 from chemanimate.stage.solution import ion_glyph
-from chemanimate.molecule.atom_style import style_from_theme
 
 
 class StateMoleculePresenter:

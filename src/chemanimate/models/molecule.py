@@ -8,10 +8,9 @@ import numpy as np
 from manim import VGroup, Circle, DashedLine, Line, Text, Dot, DOWN, WHITE
 from rdkit import Chem
 
-from chemanimate.molecule.atom_style import AtomStyle, DEFAULT_STYLE, charge_label_text
-from chemanimate.molecule.layout import (
-    AtomRecord,
-    BondRecord,
+from chemanimate.models.chem import (
+    Atom,
+    Bond,
     center_and_scale,
     ensure_2d_coords,
     ensure_3d_coords,
@@ -19,8 +18,11 @@ from chemanimate.molecule.layout import (
     extract_bonds,
     mol_from_smiles,
 )
-from chemanimate.molecule.styles import (
+from chemanimate.styles import (
+    AtomStyle,
+    DEFAULT_STYLE,
     MoleculeRenderStyle,
+    charge_label_text,
     resolve_molecule_render_style,
 )
 
@@ -93,7 +95,7 @@ class Molecule(VGroup):
             target_span=target_span,
         )
         atoms = [
-            AtomRecord(
+            Atom(
                 index=a.index,
                 symbol=a.symbol,
                 position=scaled[i],
@@ -177,7 +179,7 @@ class Molecule(VGroup):
             )
         )
 
-    def _build_atoms(self, atoms: Iterable[AtomRecord]) -> VGroup:
+    def _build_atoms(self, atoms: Iterable[Atom]) -> VGroup:
         if self.render_style is not None:
             return self._build_render_style_atoms(atoms)
         group = VGroup()
@@ -241,7 +243,7 @@ class Molecule(VGroup):
             group.add(parts)
         return group
 
-    def _build_render_style_atoms(self, atoms: Iterable[AtomRecord]) -> VGroup:
+    def _build_render_style_atoms(self, atoms: Iterable[Atom]) -> VGroup:
         group = VGroup()
         style = self.render_style
         assert style is not None
@@ -303,8 +305,8 @@ class Molecule(VGroup):
 
     def _build_bonds(
         self,
-        atoms: list[AtomRecord],
-        bonds: list[BondRecord],
+        atoms: list[Atom],
+        bonds: list[Bond],
     ) -> VGroup:
         group = VGroup()
         pos = {a.index: a.position for a in atoms}
@@ -382,8 +384,8 @@ class Molecule(VGroup):
 
     def _build_effects(
         self,
-        atoms: list[AtomRecord],
-        bonds: list[BondRecord],
+        atoms: list[Atom],
+        bonds: list[Bond],
     ) -> VGroup:
         """Build restrained halo layers for presentation style only."""
 

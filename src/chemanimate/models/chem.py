@@ -1,4 +1,4 @@
-"""RDKit → Manim coordinate helpers."""
+"""Manim-free chemistry records and RDKit coordinate helpers."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from rdkit.Chem import AllChem
 
 
 @dataclass(frozen=True)
-class AtomRecord:
+class Atom:
     index: int
     symbol: str
     position: np.ndarray  # shape (3,)
@@ -18,7 +18,7 @@ class AtomRecord:
 
 
 @dataclass(frozen=True)
-class BondRecord:
+class Bond:
     begin: int
     end: int
     order: float  # 1, 1.5 (aromatic), 2, 3, …
@@ -54,13 +54,13 @@ def ensure_3d_coords(mol: Chem.Mol, *, seed: int = 0xC0FFEE) -> Chem.Mol:
     return mol_h
 
 
-def extract_atoms(mol: Chem.Mol, conf_id: int = -1) -> list[AtomRecord]:
+def extract_atoms(mol: Chem.Mol, conf_id: int = -1) -> list[Atom]:
     conf = mol.GetConformer(conf_id)
-    atoms: list[AtomRecord] = []
+    atoms: list[Atom] = []
     for atom in mol.GetAtoms():
         pos = conf.GetAtomPosition(atom.GetIdx())
         atoms.append(
-            AtomRecord(
+            Atom(
                 index=atom.GetIdx(),
                 symbol=atom.GetSymbol(),
                 position=np.array([pos.x, pos.y, pos.z], dtype=float),
@@ -70,11 +70,11 @@ def extract_atoms(mol: Chem.Mol, conf_id: int = -1) -> list[AtomRecord]:
     return atoms
 
 
-def extract_bonds(mol: Chem.Mol) -> list[BondRecord]:
-    bonds: list[BondRecord] = []
+def extract_bonds(mol: Chem.Mol) -> list[Bond]:
+    bonds: list[Bond] = []
     for bond in mol.GetBonds():
         bonds.append(
-            BondRecord(
+            Bond(
                 begin=bond.GetBeginAtomIdx(),
                 end=bond.GetEndAtomIdx(),
                 order=float(bond.GetBondTypeAsDouble()),

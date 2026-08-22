@@ -29,8 +29,7 @@ from manim import (
 )
 
 from chemanimate.stage.canvas import ACTIVE, ANION, CANVAS, CATION, INK, MUTED, WATER
-from chemanimate.molecule.labels import chemistry_label
-from chemanimate.molecule import Molecule
+from chemanimate.models import Molecule, chemistry_label
 from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
 from chemanimate.demos.util import (
     WaterGlyph,

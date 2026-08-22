@@ -1,0 +1,50 @@
+"""Public API surface: lazy exports resolve and Manim-free paths stay Manim-free."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+import chemanimate
+
+
+def test_every_public_name_resolves():
+    for name in chemanimate.__all__:
+        assert getattr(chemanimate, name) is not None, name
+
+
+def test_runnable_scenes_are_exported():
+    from chemanimate import CieloFromWater, MoleculeStylesScene, SesquihydrateLattice
+    from chemanimate.demos import CieloFromWater as CieloExport
+    from chemanimate.demos import SesquihydrateLattice as LatticeExport
+    from chemanimate.scenes import MoleculeStylesScene as SceneExport
+
+    assert SceneExport is MoleculeStylesScene
+    assert CieloExport is CieloFromWater
+    assert LatticeExport is SesquihydrateLattice
+
+
+def test_styles_and_chem_models_import_with_manim_blocked():
+    script = (
+        "import sys; sys.modules['manim'] = None; "
+        "from chemanimate.styles import "
+        "list_molecule_render_styles, resolve_molecule_render_style, style_from_theme; "
+        "from chemanimate.models.chem import Atom, Bond, mol_from_smiles; "
+        "assert list_molecule_render_styles()[0] == 'skeletal'; "
+        "assert resolve_molecule_render_style().name == 'skeletal'; "
+        "assert style_from_theme('jmol').color_for('O') == '#FF0D0D'; "
+        "assert mol_from_smiles('CCO').GetNumAtoms() == 3"
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        filter(None, ["src", env.get("PYTHONPATH", "")])
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=os.path.dirname(os.path.dirname(__file__)),
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr

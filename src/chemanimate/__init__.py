@@ -2,11 +2,19 @@
 
 from importlib import import_module
 
-from chemanimate.molecule.styles import (
+from chemanimate.models import Atom, Bond
+from chemanimate.styles import (
+    AtomStyle,
+    CPK_COLORS,
     DEFAULT_MOLECULE_RENDER_STYLE,
+    DEFAULT_STYLE,
     MoleculeRenderStyle,
+    THEMES,
+    charge_label_text,
     list_molecule_render_styles,
+    list_themes,
     resolve_molecule_render_style,
+    style_from_theme,
 )
 from chemanimate.process import (
     ChemTex,
@@ -28,19 +36,10 @@ from chemanimate.process import (
 )
 
 _LAZY = {
-    "Molecule": ("chemanimate.molecule", "Molecule"),
-    "HydrationShell": ("chemanimate.molecule.ionic", "HydrationShell"),
-    "IonicContact": ("chemanimate.molecule.ionic", "IonicContact"),
-    "SaltLattice": ("chemanimate.molecule.ionic", "SaltLattice"),
-    "SaltUnit": ("chemanimate.molecule.ionic", "SaltUnit"),
-    "WaterMolecule": ("chemanimate.molecule.ionic", "WaterMolecule"),
-    "AtomStyle": ("chemanimate.molecule.atom_style", "AtomStyle"),
-    "CPK_COLORS": ("chemanimate.molecule.atom_style", "CPK_COLORS"),
-    "DEFAULT_STYLE": ("chemanimate.molecule.atom_style", "DEFAULT_STYLE"),
-    "charge_label_text": ("chemanimate.molecule.atom_style", "charge_label_text"),
-    "THEMES": ("chemanimate.molecule.styles", "THEMES"),
-    "list_themes": ("chemanimate.molecule.styles", "list_themes"),
-    "style_from_theme": ("chemanimate.molecule.atom_style", "style_from_theme"),
+    "Molecule": ("chemanimate.models", "Molecule"),
+    "ChemicalEquation": ("chemanimate.models", "ChemicalEquation"),
+    "chemistry_label": ("chemanimate.models", "chemistry_label"),
+    "formula_to_tex": ("chemanimate.models", "formula_to_tex"),
     "ProcessGraph": ("chemanimate.process.flowchart", "ProcessGraph"),
     "ProcessNode": ("chemanimate.process.flowchart", "ProcessNode"),
     "StateDiagramMobject": (
@@ -67,7 +66,6 @@ _LAZY = {
         "chemanimate.demos.cielo_from_water",
         "CieloFromWater",
     ),
-    "chemistry_label": ("chemanimate.molecule.labels", "chemistry_label"),
 }
 
 
@@ -81,7 +79,10 @@ def __getattr__(name: str):
 
 
 __all__ = [
+    "Atom",
+    "Bond",
     "Molecule",
+    "ChemicalEquation",
     "AtomStyle",
     "CPK_COLORS",
     "DEFAULT_STYLE",
@@ -90,11 +91,6 @@ __all__ = [
     "DEFAULT_MOLECULE_RENDER_STYLE",
     "list_molecule_render_styles",
     "resolve_molecule_render_style",
-    "IonicContact",
-    "SaltUnit",
-    "SaltLattice",
-    "WaterMolecule",
-    "HydrationShell",
     "THEMES",
     "list_themes",
     "style_from_theme",
@@ -115,7 +111,6 @@ __all__ = [
     "StateDiagramMobject",
     "ChemicalStateCard",
     "StateMoleculePresenter",
-    "TransitionMoleculeSpec",
     "compile_molecular_video",
     "compile_state_video",
     "segment_for_spec",
@@ -124,6 +119,7 @@ __all__ = [
     "MoleculeStylesScene",
     "SesquihydrateLattice",
     "chemistry_label",
+    "formula_to_tex",
     "__version__",
 ]
 

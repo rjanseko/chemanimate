@@ -5,9 +5,8 @@ from __future__ import annotations
 from manim import DOWN, FadeIn, RoundedRectangle, Scene, Text, UP, VGroup
 
 from chemanimate.demos.mescaline import MESCALINE_SMILES
-from chemanimate.molecule.layout import ensure_2d_coords, mol_from_smiles
-from chemanimate.molecule import Molecule
-from chemanimate.molecule.styles import (
+from chemanimate.models import Molecule, ensure_2d_coords, mol_from_smiles
+from chemanimate.styles import (
     list_molecule_render_styles,
     resolve_molecule_render_style,
 )

@@ -6,7 +6,7 @@ RDKit 2D structure. :class:`ProcessGraph` lays the cards out with
 :mod:`chemanimate.process.layered` and connects them with bezier
 :class:`FlowConnector` edges that bow around the node columns.
 
-Colors come from an :class:`~chemanimate.molecule.atom_style.AtomStyle`, so themes carry
+Colors come from an :class:`~chemanimate.styles.AtomStyle`, so themes carry
 through (``style_from_theme("wombat256")``).
 """
 
@@ -34,7 +34,7 @@ from chemanimate.process.chemtex import ChemTex, chem_tex_template
 from chemanimate.process.layered import place
 from chemanimate.process.model import BufferNote, Edge, Process, Step
 from chemanimate.stage import wrapped_text
-from chemanimate.molecule.atom_style import AtomStyle, style_from_theme
+from chemanimate.styles import AtomStyle, style_from_theme
 
 CARD_FILL = "#161C22"
 CARD_BACK = "#0E1319"
@@ -203,7 +203,7 @@ class ProcessNode(VGroup):
     index:
         1-based position in topological order, drawn in the corner badge.
     show_structure:
-        Draw the principal product with :class:`~chemanimate.molecule.Molecule`.
+        Draw the principal product with :class:`~chemanimate.models.Molecule`.
     """
 
     def __init__(
@@ -256,7 +256,7 @@ class ProcessNode(VGroup):
         rows.add(header)
 
         if show_structure and step.products:
-            from chemanimate.molecule import Molecule
+            from chemanimate.models import Molecule
 
             principal = step.products[0].reagent
             smiles = principal.structure_smiles or principal.components[0].smiles

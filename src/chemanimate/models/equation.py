@@ -1,4 +1,4 @@
-"""Readable titles and LaTeX equations with synced highlighting.
+"""Chemical notation: formula labels and highlightable LaTeX equations.
 
 Text / equation glyphs always appear as finished forms (FadeIn / opacity).
 Never use Manim ``Write`` here — it strokes characters slowly and fights
@@ -7,60 +7,54 @@ chemistry-first pacing.
 
 from __future__ import annotations
 
-from manim import (
-    BLUE_B,
-    DOWN,
-    FadeIn,
-    FadeOut,
-    Indicate,
-    LaggedStart,
-    MathTex,
-    RIGHT,
-    Text,
-    UP,
-    VGroup,
-    WHITE,
-    YELLOW,
-)
+import re
+
+from manim import DOWN, FadeIn, Indicate, LaggedStart, MathTex, RIGHT, VGroup, WHITE, YELLOW
+
+from chemanimate.process.chemtex import mhchem_available
+
+_TOKEN = re.compile(r"(\^\d*[+-]|[+-]|\d+(?:\.\d+)?|[A-Za-z]+|[()·*]|\s+)")
 
 
-def title_tex(s: str, *, font_size: int = 40, color=WHITE) -> Text:
-    """Large, high-contrast scene title."""
-    return Text(s, font_size=font_size, color=color)
+def formula_to_tex(formula: str, *, mhchem: bool | None = None) -> str:
+    """Convert a compact formula such as ``NH4+`` to MathTex source."""
+
+    if mhchem if mhchem is not None else mhchem_available():
+        return rf"\ce{{{formula}}}"
+    output: list[str] = []
+    previous = ""
+    for token in _TOKEN.findall(formula):
+        if token.isspace():
+            output.append(r"\,")
+        elif token in ("*", "·"):
+            output.append(r"\cdot")
+        elif token.startswith("^"):
+            output.append(rf"^{{{token[1:]}}}")
+        elif token in ("+", "-"):
+            output.append(rf"^{{{token}}}")
+        elif token[0].isdigit():
+            output.append(rf"_{{{token}}}" if previous in ("word", "close") else token)
+        elif token.isalpha():
+            output.append(rf"\mathrm{{{token}}}")
+        else:
+            output.append(token)
+        previous = "word" if token.isalpha() else "close" if token == ")" else "other"
+    return "".join(output)
 
 
-def body_tex(s: str, *, font_size: int = 24, color="#E8EAED") -> Text:
-    """Readable body / caption text."""
-    return Text(s, font_size=font_size, color=color)
+def chemistry_label(formula: str, **kwargs):
+    """Create a Manim MathTex label; uses mhchem when available."""
+
+    from manim import TexTemplate
+
+    use_mhchem = mhchem_available()
+    template = TexTemplate()
+    if use_mhchem:
+        template.add_to_preamble(r"\usepackage[version=4]{mhchem}")
+    return MathTex(formula_to_tex(formula, mhchem=use_mhchem), tex_template=template, **kwargs)
 
 
-def note_tex(s: str, *, font_size: int = 20, color=BLUE_B) -> Text:
-    return Text(s, font_size=font_size, color=color)
-
-
-def beat_note(s: str, *, font_size: int = 22, color: str = "#B0BEC5") -> Text:
-    """Short caption for one reaction beat (top of frame)."""
-    return Text(s, font_size=font_size, color=color)
-
-
-def place_beat_note(note: Text) -> Text:
-    from chemanimate.stage.layout import NOTE_TOP
-
-    note.to_edge(UP, buff=NOTE_TOP)
-    return note
-
-
-def swap_beat_note(scene, old, new, *, run_time: float = 0.4):
-    """Cross-fade captions between beats. Returns ``new``."""
-    place_beat_note(new)
-    if old is None:
-        scene.play(FadeIn(new), run_time=run_time)
-    else:
-        scene.play(FadeOut(old), FadeIn(new), run_time=run_time)
-    return new
-
-
-class ChemEquation(VGroup):
+class ChemicalEquation(VGroup):
     """A LaTeX equation split into named, highlightable parts."""
 
     def __init__(
@@ -130,9 +124,12 @@ class ChemEquation(VGroup):
         """Indicate named fragments (good paired with molecule Indicate)."""
         return [Indicate(self.parts[k], color=color, scale_factor=scale) for k in keys]
 
-    def to_edge_equation(self, *, buff: float | None = None) -> ChemEquation:
+    def to_edge_equation(self, *, buff: float | None = None) -> ChemicalEquation:
         """Park the equation near the bottom with standard stage padding."""
         from chemanimate.stage.layout import EQ_BOTTOM
 
         self.to_edge(DOWN, buff=EQ_BOTTOM if buff is None else buff)
         return self
+
+
+__all__ = ["ChemicalEquation", "chemistry_label", "formula_to_tex"]

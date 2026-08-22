@@ -475,7 +475,7 @@ def mescaline_citrate_video_plan() -> StateVideoPlan:
 
 
 def _salt_style():
-    from chemanimate.molecule.atom_style import style_from_theme
+    from chemanimate.styles import style_from_theme
 
     return style_from_theme(
         "wombat256",
@@ -488,7 +488,7 @@ def _salt_style():
 
 def mescaline(*, target_span: float = 2.8, style=None, caption: str | None = "Mes", caption_font_size: int = 20):
     """Freebase mescaline (Mes)."""
-    from chemanimate.molecule import Molecule
+    from chemanimate.models import Molecule
 
     return Molecule(
         MESCALINE_SMILES,
@@ -508,7 +508,7 @@ def mescalinium(
     caption_font_size: int = 20,
 ):
     """Mescalinium cation (MesH⁺)."""
-    from chemanimate.molecule import Molecule
+    from chemanimate.models import Molecule
 
     return Molecule(
         MESCALINIUM_SMILES,
@@ -528,7 +528,7 @@ def dihydrogen_citrate(
     caption_font_size: int = 20,
 ):
     """Dihydrogen citrate anion H₂Cit⁻."""
-    from chemanimate.molecule import Molecule
+    from chemanimate.models import Molecule
 
     return Molecule(
         DIHYDROGEN_CITRATE_SMILES,
@@ -547,7 +547,7 @@ def citric_acid(
     caption: str | None = "H₃Cit",
     caption_font_size: int = 20,
 ):
-    from chemanimate.molecule import Molecule
+    from chemanimate.models import Molecule
 
     return Molecule(
         CITRIC_ACID_SMILES,

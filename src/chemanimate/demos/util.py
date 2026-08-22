@@ -7,7 +7,7 @@ from manim import Circle, DashedLine, Line, Polygon, VGroup
 
 from chemanimate.stage.canvas import CONTACT, FRAME, WATER
 from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
-from chemanimate.molecule import Molecule
+from chemanimate.models import Molecule
 
 
 class WaterGlyph(VGroup):
