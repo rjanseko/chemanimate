@@ -25,7 +25,7 @@ from chemanimate.process.state import (
     ChemicalStateDiagram,
     StateTransition,
 )
-from chemanimate.process.state_video import StateVideoPlan, compile_state_video
+from chemanimate.process.plan import StatePlan, compile_state_plan
 
 
 PLANT_MATRIX = reagent(
@@ -311,10 +311,10 @@ def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
     )
 
 
-def cactus_to_citrate_video_plan() -> StateVideoPlan:
+def cactus_to_citrate_plan() -> StatePlan:
     """Compile the deterministic water-addition-to-crystal traversal."""
 
-    return compile_state_video(
+    return compile_state_plan(
         cactus_to_citrate_state_diagram(),
         transition_ids=CACTUS_TO_CRYSTALS_TRANSITION_PATH,
         source="dry_mix",
@@ -326,6 +326,6 @@ __all__ = [
     "CACTUS_TO_CRYSTALS_ACTS",
     "CACTUS_TO_CRYSTALS_TRANSITION_PATH",
     "ConceptualAct",
+    "cactus_to_citrate_plan",
     "cactus_to_citrate_state_diagram",
-    "cactus_to_citrate_video_plan",
 ]

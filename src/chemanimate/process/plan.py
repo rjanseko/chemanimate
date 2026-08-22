@@ -1,4 +1,4 @@
-"""Compile cyclic chemical state graphs into deterministic video traversals."""
+"""Compile cyclic chemical state graphs into deterministic linear plans."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ BranchPolicy = Literal["exclude", "announce"]
 
 
 @dataclass(frozen=True)
-class StateVideoSegment:
+class StateSegment:
     """One state arrival or directed transition in a selected traversal."""
 
     index: int
@@ -37,13 +37,13 @@ class StateVideoSegment:
 
 
 @dataclass(frozen=True)
-class StateVideoPlan:
+class StatePlan:
     """A linear, executable view of a graph that may contain cycles."""
 
     diagram: ChemicalStateDiagram
     states: tuple[ChemicalState, ...]
     transitions: tuple[StateTransition, ...]
-    segments: tuple[StateVideoSegment, ...]
+    segments: tuple[StateSegment, ...]
     reversed_transitions: tuple[bool, ...]
     branch_policy: BranchPolicy
     omitted_transition_ids: tuple[str, ...]
@@ -89,7 +89,7 @@ def _transition_for_pair(
     raise ValueError(f"No traversable transition from {source!r} to {target!r}")
 
 
-def compile_state_video(
+def compile_state_plan(
     diagram: ChemicalStateDiagram,
     *,
     transition_ids: Sequence[str] | None = None,
@@ -97,7 +97,7 @@ def compile_state_video(
     target: str | None = None,
     branch_policy: BranchPolicy = "exclude",
     presenters: Mapping[str, Callable[..., Any]] | None = None,
-) -> StateVideoPlan:
+) -> StatePlan:
     """Select a path and compile alternating state/transition segments.
 
     Supply explicit ``transition_ids`` for editorial control, or ``source`` and
@@ -141,10 +141,10 @@ def compile_state_video(
             chosen.append(transition)
             reversed_flags.append(reversed_edge)
 
-    segments: list[StateVideoSegment] = []
+    segments: list[StateSegment] = []
     if states:
         segments.append(
-            StateVideoSegment(
+            StateSegment(
                 index=0,
                 kind="state",
                 state=states[0],
@@ -155,7 +155,7 @@ def compile_state_video(
         chosen, reversed_flags, states, states[1:]
     ):
         segments.append(
-            StateVideoSegment(
+            StateSegment(
                 index=len(segments),
                 kind="transition",
                 transition=transition,
@@ -166,7 +166,7 @@ def compile_state_video(
             )
         )
         segments.append(
-            StateVideoSegment(
+            StateSegment(
                 index=len(segments),
                 kind="state",
                 state=right,
@@ -178,7 +178,7 @@ def compile_state_video(
     omitted = tuple(
         transition.key for transition in diagram.transitions if transition.key not in selected
     )
-    return StateVideoPlan(
+    return StatePlan(
         diagram=diagram,
         states=tuple(states),
         transitions=tuple(chosen),
@@ -191,7 +191,8 @@ def compile_state_video(
 
 __all__ = [
     "BranchPolicy",
-    "StateVideoPlan",
-    "StateVideoSegment",
-    "compile_state_video",
+    "SegmentKind",
+    "StatePlan",
+    "StateSegment",
+    "compile_state_plan",
 ]

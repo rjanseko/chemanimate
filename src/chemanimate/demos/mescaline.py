@@ -1,4 +1,4 @@
-"""Mescaline citrate → freebase by lime basing: process DAG and cyclic states.
+"""Mescaline citrate → freebase by lime basing: reagents and cyclic states.
 
 Chemistry, in order of what actually controls the pH:
 
@@ -29,10 +29,7 @@ from dataclasses import dataclass
 from chemanimate.process.model import (
     BufferNote,
     ConstantNote,
-    Process,
-    Step,
     Term,
-    Transform,
     derive,
     reagent,
 )
@@ -41,7 +38,7 @@ from chemanimate.process.state import (
     ChemicalStateDiagram,
     StateTransition,
 )
-from chemanimate.process.state_video import StateVideoPlan, compile_state_video
+from chemanimate.process.plan import StatePlan, compile_state_plan
 
 MESCALINE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
 MESCALINIUM_SMILES = "COc1cc(CC[NH3+])cc(OC)c1OC"
@@ -193,118 +190,6 @@ MESCALINE_CITRATE_TRANSITION_PATH = (
     "deprotonate",
     "oil_out",
 )
-
-
-def mescaline_citrate_basing() -> Process:
-    """The dissolution → lime → buffer → precipitation → freebase DAG."""
-    steps = (
-        Step(
-            key="salt_dissolution",
-            title="Citrate salt dissolves",
-            reactants=(Term(CITRATE_SALT),),
-            products=(
-                Term(MESCALINIUM),
-                Term(DIHYDROGEN_CITRATE),
-                Term(WATER, 1.5),
-            ),
-            over="H2O",
-            kind="dissolution",
-            ph=3.9,
-            caption=(
-                "Lattice breaks up; amphiprotic H2Cit- sets the starting pH near "
-                "half-way between pKa1 and pKa2."
-            ),
-        ),
-        Step(
-            key="lime_dissolution",
-            title="Lime feeds hydroxide",
-            reactants=(Term(LIME),),
-            products=(Term(CALCIUM), Term(HYDROXIDE, 2.0)),
-            arrow="<=>",
-            kind="equilibrium",
-            ph=12.4,
-            temperature_c=25.0,
-            note=ConstantNote("Ksp", LIME_KSP, (("Ca^2+", 1), ("OH-", 2))),
-            caption=(
-                "Sparingly soluble, so undissolved solid keeps replacing the "
-                "hydroxide the citrate consumes."
-            ),
-        ),
-        Step(
-            key="citrate_pka2",
-            title="Buffer stage — second citrate proton",
-            reactants=(Term(DIHYDROGEN_CITRATE), Term(HYDROXIDE)),
-            products=(Term(HYDROGEN_CITRATE), Term(WATER)),
-            kind="acid_base",
-            ph=PKA2,
-            pka=PKA2,
-            note=BufferNote("H2Cit-", "HCit^2-", PKA2, label="a2"),
-            transform=Transform(
-                CARBOXYL_DEPROTONATION, "dihydrogen_citrate", "hydrogen_citrate"
-            ),
-            caption="Hydroxide is spent on citrate, not on the alkaloid.",
-        ),
-        Step(
-            key="citrate_pka3",
-            title="Buffer stage — third citrate proton",
-            reactants=(Term(HYDROGEN_CITRATE), Term(HYDROXIDE)),
-            products=(Term(CITRATE), Term(WATER)),
-            kind="acid_base",
-            ph=PKA3,
-            pka=PKA3,
-            note=BufferNote("HCit^2-", "Cit^3-", PKA3, label="a3"),
-            transform=Transform(
-                CARBOXYL_DEPROTONATION, "hydrogen_citrate", "citrate"
-            ),
-            caption="Last citrate plateau; the pH still cannot reach the amine.",
-        ),
-        Step(
-            key="calcium_citrate",
-            title="Calcium citrate drops out",
-            reactants=(Term(CALCIUM, 3.0), Term(CITRATE, 2.0), Term(WATER, 4.0)),
-            products=(Term(CALCIUM_CITRATE, marker="v"),),
-            kind="precipitation",
-            ph=(PKA3, 9.0),
-            note=ConstantNote(
-                "Ksp", CALCIUM_CITRATE_KSP, (("Ca^2+", 3), ("Cit^3-", 2))
-            ),
-            caption=(
-                "Buffer capacity is removed from solution, not just titrated — "
-                "this is what lets the pH run past the amine."
-            ),
-        ),
-        Step(
-            key="freebase",
-            title="Mescalinium is deprotonated",
-            reactants=(Term(MESCALINIUM), Term(HYDROXIDE)),
-            products=(Term(MESCALINE), Term(WATER)),
-            kind="acid_base",
-            ph=(MESCALINIUM_PKA, 12.4),
-            pka=MESCALINIUM_PKA,
-            note=BufferNote("MesH+", "Mes", MESCALINIUM_PKA),
-            transform=Transform(
-                AMMONIUM_DEPROTONATION, "mescalinium", "mescaline"
-            ),
-            after=("citrate_pka3",),
-            caption="With the citrate buffer gone the pH clears pKa 9.5.",
-        ),
-        Step(
-            key="oil_out",
-            title="Freebase separates",
-            reactants=(Term(MESCALINE),),
-            products=(Term(MESCALINE_OIL, marker="v"),),
-            arrow="<=>",
-            kind="partition",
-            ph=(11.0, 12.4),
-            note=ConstantNote("logP", MESCALINE_LOGP),
-            caption="Neutral amine loses its water solubility and oils out.",
-        ),
-    )
-    return Process(
-        title="Mescaline citrate → freebase",
-        subtitle="lime basing, citrate buffer stages",
-        steps=steps,
-    )
 
 
 def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
@@ -462,10 +347,10 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
     )
 
 
-def mescaline_citrate_video_plan() -> StateVideoPlan:
+def mescaline_citrate_plan() -> StatePlan:
     """Compile the canonical acidic-to-oil traversal from this state model."""
 
-    return compile_state_video(
+    return compile_state_plan(
         mescaline_citrate_state_diagram(),
         transition_ids=MESCALINE_CITRATE_TRANSITION_PATH,
         source="acidic",
@@ -577,8 +462,7 @@ __all__ = [
     "citric_acid",
     "dihydrogen_citrate",
     "mescaline",
-    "mescaline_citrate_basing",
+    "mescaline_citrate_plan",
     "mescaline_citrate_state_diagram",
-    "mescaline_citrate_video_plan",
     "mescalinium",
 ]

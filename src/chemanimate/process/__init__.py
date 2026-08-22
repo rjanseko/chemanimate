@@ -1,4 +1,4 @@
-"""RDKit-backed chemical process graphs and layered layout."""
+"""RDKit-backed chemistry models, state diagrams, and plan compilation."""
 
 from chemanimate.process.chemtex import (
     ChemTex,
@@ -6,20 +6,10 @@ from chemanimate.process.chemtex import (
     mhchem_available,
     plain_formula,
 )
-from chemanimate.process.layered import (
-    Placement,
-    assign_layers,
-    assign_slots,
-    crossings,
-    order_layers,
-    place,
-)
 from chemanimate.process.model import (
     BufferNote,
     Component,
     ConstantNote,
-    Edge,
-    Process,
     Reagent,
     Step,
     Term,
@@ -33,18 +23,18 @@ from chemanimate.process.state import (
     ChemicalStateDiagram,
     StateTransition,
 )
-from chemanimate.process.state_video import (
-    StateVideoPlan,
-    StateVideoSegment,
-    compile_state_video,
+from chemanimate.process.plan import (
+    StatePlan,
+    StateSegment,
+    compile_state_plan,
 )
 from chemanimate.process.state_molecules import (
     ContinuityPair,
-    MolecularVideoSpec,
+    MolecularSpec,
     MoleculeActorSpec,
     StateMoleculeSpec,
     TransitionMoleculeSpec,
-    compile_molecular_video,
+    compile_molecular_spec,
     segment_for_spec,
     select_principal_species,
 )
@@ -57,31 +47,23 @@ __all__ = [
     "Component",
     "ConstantNote",
     "ContinuityPair",
-    "Edge",
-    "Placement",
-    "Process",
-    "Reagent",
-    "MolecularVideoSpec",
+    "MolecularSpec",
     "MoleculeActorSpec",
-    "Step",
-    "StateTransition",
+    "Reagent",
+    "StatePlan",
+    "StateSegment",
     "StateMoleculeSpec",
-    "StateVideoPlan",
-    "StateVideoSegment",
+    "StateTransition",
+    "Step",
     "Term",
     "Transform",
     "TransitionMoleculeSpec",
     "apply_smarts",
-    "assign_layers",
-    "assign_slots",
     "chem_tex_template",
-    "crossings",
-    "compile_state_video",
-    "compile_molecular_video",
+    "compile_molecular_spec",
+    "compile_state_plan",
     "derive",
     "mhchem_available",
-    "order_layers",
-    "place",
     "plain_formula",
     "reagent",
     "segment_for_spec",

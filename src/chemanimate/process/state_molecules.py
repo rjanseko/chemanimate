@@ -1,4 +1,4 @@
-"""Headless molecular presentation specifications for state-video roadmaps.
+"""Headless molecular presentation specifications for state plans.
 
 This module decides *what* to draw without importing Manim.  The corresponding
 runtime in :mod:`chemanimate.process.state_molecule_presenter` decides how to
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from chemanimate.process.model import Reagent, Term
-from chemanimate.process.state_video import StateVideoPlan, StateVideoSegment
+from chemanimate.process.plan import StatePlan, StateSegment
 
 ActorKind = Literal["structure", "ion", "association"]
 ContinuityMethod = Literal["scaffold_crossfade", "association", "phase_move"]
@@ -73,10 +73,10 @@ class TransitionMoleculeSpec:
 
 
 @dataclass(frozen=True)
-class MolecularVideoSpec:
-    """Complete, segment-indexed molecular view of a ``StateVideoPlan``."""
+class MolecularSpec:
+    """Complete, segment-indexed molecular view of a ``StatePlan``."""
 
-    plan: StateVideoPlan
+    plan: StatePlan
     states: tuple[StateMoleculeSpec, ...]
     transitions: tuple[TransitionMoleculeSpec, ...]
 
@@ -181,11 +181,11 @@ def _continuity(
     return tuple(pairs)
 
 
-def compile_molecular_video(
-    plan: StateVideoPlan,
+def compile_molecular_spec(
+    plan: StatePlan,
     *,
     selection_overrides: Mapping[str, Sequence[str]] | None = None,
-) -> MolecularVideoSpec:
+) -> MolecularSpec:
     """Compile molecular choices directly from every segment in ``plan``."""
 
     overrides = dict(selection_overrides or {})
@@ -238,15 +238,15 @@ def compile_molecular_video(
         )
     )
     if actual != expected:
-        raise ValueError("Molecular specification does not cover every video segment")
+        raise ValueError("Molecular specification does not cover every plan segment")
 
-    return MolecularVideoSpec(plan, tuple(state_specs), tuple(transition_specs))
+    return MolecularSpec(plan, tuple(state_specs), tuple(transition_specs))
 
 
 def segment_for_spec(
-    plan: StateVideoPlan, spec: StateMoleculeSpec | TransitionMoleculeSpec
-) -> StateVideoSegment:
-    """Return and validate the roadmap segment referenced by a molecular spec."""
+    plan: StatePlan, spec: StateMoleculeSpec | TransitionMoleculeSpec
+) -> StateSegment:
+    """Return and validate the plan segment referenced by a molecular spec."""
 
     segment = plan.segments[spec.segment_index]
     if isinstance(spec, StateMoleculeSpec):
@@ -261,11 +261,11 @@ __all__ = [
     "ActorKind",
     "ContinuityMethod",
     "ContinuityPair",
-    "MolecularVideoSpec",
+    "MolecularSpec",
     "MoleculeActorSpec",
     "StateMoleculeSpec",
     "TransitionMoleculeSpec",
-    "compile_molecular_video",
+    "compile_molecular_spec",
     "segment_for_spec",
     "select_principal_species",
 ]

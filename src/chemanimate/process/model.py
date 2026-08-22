@@ -1,18 +1,18 @@
-"""RDKit-backed process modelling — reagents, steps, and the process DAG.
+"""RDKit-backed chemistry types — reagents, terms, and balanced steps.
 
 Manim is never imported here, so the chemistry is unit-testable headlessly.
 
 A :class:`Reagent` is a multiset of RDKit components, so ions, salts and
 fractional hydrates (``1.5 H2O``) all describe one bench-level species. A
 :class:`Step` couples reactant/product terms with an optional single-substrate
-reaction SMARTS, and a :class:`Process` wires steps into a DAG by species flow
-plus explicit ordering edges.
+reaction SMARTS. :class:`ChemicalStateDiagram` (in ``state.py``) is the graph
+these types feed; there is no separate process DAG.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cached_property, lru_cache
+from functools import lru_cache
 
 from rdkit import Chem
 from rdkit.Chem import Descriptors, rdChemReactions, rdMolDescriptors
@@ -375,180 +375,4 @@ class Step:
                     f"{self.key}: declared product {expected.key!r} not among "
                     f"SMARTS products {derived}"
                 )
-        return issues
-
-
-@dataclass(frozen=True)
-class Edge:
-    """A directed link between steps, labelled with the species it carries."""
-
-    src: str
-    dst: str
-    species: tuple[str, ...] = ()
-
-    @property
-    def kind(self) -> str:
-        return "species" if self.species else "order"
-
-
-@dataclass
-class Process:
-    """Ordered steps plus the DAG they induce.
-
-    Edges come from species flow (a step's product consumed by a later step)
-    plus explicit ``Step.after`` ordering. ``spectators`` names ubiquitous
-    species (water by default) that never create an edge.
-    """
-
-    title: str
-    steps: tuple[Step, ...]
-    spectators: tuple[str, ...] = ("water",)
-    allow_cycles: bool = False
-    subtitle: str = ""
-
-    def __post_init__(self) -> None:
-        seen: set[str] = set()
-        for step in self.steps:
-            if step.key in seen:
-                raise ValueError(f"Duplicate step key {step.key!r}")
-            seen.add(step.key)
-
-    def __len__(self) -> int:
-        return len(self.steps)
-
-    def __iter__(self):
-        return iter(self.steps)
-
-    @property
-    def keys(self) -> tuple[str, ...]:
-        return tuple(s.key for s in self.steps)
-
-    def step(self, key: str) -> Step:
-        for step in self.steps:
-            if step.key == key:
-                return step
-        raise KeyError(f"No step {key!r} in {self.title!r}")
-
-    @cached_property
-    def reagents(self) -> dict[str, Reagent]:
-        found: dict[str, Reagent] = {}
-        for step in self.steps:
-            for term in step.reactants + step.products:
-                found.setdefault(term.key, term.reagent)
-        return found
-
-    @cached_property
-    def edges(self) -> tuple[Edge, ...]:
-        producers: dict[str, list[str]] = {}
-        for step in self.steps:
-            for term in step.products:
-                producers.setdefault(term.key, []).append(step.key)
-
-        carried: dict[tuple[str, str], list[str]] = {}
-        for step in self.steps:
-            for term in step.reactants:
-                if term.key in self.spectators:
-                    continue
-                for src in producers.get(term.key, ()):
-                    if src == step.key:
-                        continue
-                    species = carried.setdefault((src, step.key), [])
-                    if term.key not in species:
-                        species.append(term.key)
-        for step in self.steps:
-            for src in step.after:
-                carried.setdefault((src, step.key), [])
-
-        return tuple(
-            Edge(src, dst, tuple(species))
-            for (src, dst), species in carried.items()
-        )
-
-    @cached_property
-    def predecessors(self) -> dict[str, tuple[str, ...]]:
-        found: dict[str, list[str]] = {k: [] for k in self.keys}
-        for edge in self.edges:
-            if edge.dst in found and edge.src not in found[edge.dst]:
-                found[edge.dst].append(edge.src)
-        return {k: tuple(v) for k, v in found.items()}
-
-    @cached_property
-    def successors(self) -> dict[str, tuple[str, ...]]:
-        found: dict[str, list[str]] = {k: [] for k in self.keys}
-        for edge in self.edges:
-            if edge.src in found and edge.dst not in found[edge.src]:
-                found[edge.src].append(edge.dst)
-        return {k: tuple(v) for k, v in found.items()}
-
-    @cached_property
-    def topological_order(self) -> tuple[str, ...]:
-        """Kahn ordering, stable in declaration order. Raises on cycles."""
-        remaining = {k: list(self.predecessors[k]) for k in self.keys}
-        order: list[str] = []
-        while remaining:
-            ready = [k for k in self.keys if k in remaining and not remaining[k]]
-            if not ready:
-                if self.allow_cycles:
-                    order.extend(k for k in self.keys if k in remaining)
-                    break
-                raise ValueError(
-                    f"Cyclic process {self.title!r}: {sorted(remaining)}"
-                )
-            for key in ready:
-                order.append(key)
-                del remaining[key]
-            for deps in remaining.values():
-                deps[:] = [d for d in deps if d not in order]
-        return tuple(order)
-
-    @cached_property
-    def depths(self) -> dict[str, int]:
-        """Longest-path depth per step (layer index)."""
-        depth: dict[str, int] = {}
-        for key in self.topological_order:
-            parents = [depth[p] for p in self.predecessors[key] if p in depth]
-            depth[key] = 1 + max(parents) if parents else 0
-        return depth
-
-    def to_layers(self) -> tuple[tuple[str, ...], ...]:
-        """Steps grouped by depth, ordered by declaration within each layer."""
-        depths = self.depths
-        span = max(depths.values(), default=-1) + 1
-        buckets: list[list[str]] = [[] for _ in range(span)]
-        for key in self.keys:
-            buckets[depths[key]].append(key)
-        return tuple(tuple(bucket) for bucket in buckets)
-
-    def leaves(self) -> tuple[str, ...]:
-        return tuple(k for k in self.keys if not self.successors[k])
-
-    def roots(self) -> tuple[str, ...]:
-        return tuple(k for k in self.keys if not self.predecessors[k])
-
-    def path_to(self, key: str) -> tuple[str, ...]:
-        """Longest ancestor chain ending at ``key`` (a trace through the tree)."""
-        depths = self.depths
-        chain = [key]
-        current = key
-        while self.predecessors[current]:
-            current = max(self.predecessors[current], key=lambda k: depths[k])
-            chain.append(current)
-        return tuple(reversed(chain))
-
-    def validate(self) -> list[str]:
-        """Collect balance / SMARTS / wiring problems as warnings."""
-        issues: list[str] = []
-        known = set(self.keys)
-        for step in self.steps:
-            for dependency in step.after:
-                if dependency not in known:
-                    issues.append(f"{step.key}: unknown after={dependency!r}")
-            issues.extend(step.warnings())
-        for edge in self.edges:
-            if edge.src not in known or edge.dst not in known:
-                issues.append(f"edge {edge.src}→{edge.dst}: unknown endpoint")
-        try:
-            self.topological_order
-        except ValueError as exc:
-            issues.append(str(exc))
         return issues

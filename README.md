@@ -50,14 +50,15 @@ balls = mol.with_style("ball-and-stick")
 | **`chemanimate.models`** | `Atom`/`Bond` records, RDKit helpers, `Molecule`, `ChemicalEquation` |
 | **`chemanimate.styles`** | Element palettes, render treatments, `AtomStyle` (Manim-free) |
 | **`chemanimate.stage`** | Canvas palette, layout constants, animation helpers |
-| **`chemanimate.process`** | Reaction DAGs and chemical state diagrams |
-| **`chemanimate.scenes`** | Library Scenes (style catalog) |
+| **`chemanimate.process`** | RDKit reagents/steps, chemical state diagrams, plan compilation |
+| **`chemanimate.scenes`** | Library Scenes (style catalog, state-plan presenter) |
 | **`chemanimate.demos`** | Example narratives; mescaline chemistry in `demos.mescaline` |
 
 ```bash
 manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
 manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
 manim -pql src/chemanimate/scenes/molecule_styles.py MoleculeStylesScene
+manim -pql src/chemanimate/scenes/state_molecules.py StateMoleculeScene
 ```
 
 `CieloFromWater` is the preferred conceptual CIELO animation: water on crumbs,
@@ -68,53 +69,47 @@ mescalinium and hydrogen citrate combine with 1.5 water per formula unit
 the dark presentation canvas; they are schematic packing, not a solved
 crystal structure.
 
-## Process graphs
+## Chemical state diagrams
 
-Model a multi-step chemical process as a Manim-free RDKit DAG, then render it
-as a layered flowchart:
+State diagrams model possible species populations, protonation and phase
+states. Transitions may be reversible, reciprocal, self-looping or cyclic. The
+underlying chemistry types are Manim-free and RDKit-backed:
 
 ```python
-from chemanimate.process import Process, Step, Term, reagent
-from chemanimate.process.flowchart import ProcessGraph
+from chemanimate.process import Step, Term, reagent
 
 oh = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-", phase="aq")
 mes = reagent("mes", "mescaline", "COc1cc(CCN)cc(OC)c1OC", phase="aq")
 ```
 
-`Reagent` exposes canonical SMILES, formula, mass and charge. `Step` checks atom
-and charge balance, while `Process` validates edges, topological order and
-layers. `ChemTex` uses mhchem when available and includes a plain-LaTeX
-fallback.
-
-## Chemical state diagrams
-
-State diagrams model possible species populations, protonation and phase
-states. Unlike process DAGs, their transitions may be reversible, reciprocal,
-self-looping or cyclic.
+`Reagent` exposes canonical SMILES, formula, mass and charge; `Step` checks
+atom and charge balance. `ChemTex` uses mhchem when available and includes a
+plain-LaTeX fallback.
 
 ```python
-from chemanimate.process import compile_state_video
+from chemanimate.process import compile_state_plan
 from chemanimate.demos import mescaline_citrate_state_diagram
 
 model = mescaline_citrate_state_diagram()
 model.shortest_path("acidic", "oil")
 model.strongly_connected_components
-plan = compile_state_video(model, source="acidic", target="oil")
+plan = compile_state_plan(model, source="acidic", target="oil")
 ```
 
 `ChemicalStateDiagram` provides reachability, shortest paths, SCC detection and
-equilibrium-pair lookup. `compile_state_video()` selects a deterministic
+equilibrium-pair lookup. `compile_state_plan()` selects a deterministic
 traversal while retaining exact state and transition objects for the Manim
 presenter.
 
-## State-driven molecular videos
+## State-driven molecular presentation
 
-`compile_molecular_video()` turns the same selected state traversal into a
-Manim-free presentation specification. It selects principal species, supports
-ordered state overrides, and records scaffold, association and phase-movement
+`compile_molecular_spec()` turns a selected state traversal into a Manim-free
+presentation specification. It selects principal species, supports ordered
+state overrides, and records scaffold, association and phase-movement
 continuity for every segment.
 
 `StateMoleculePresenter` renders that specification with RDKit-derived
 structures while the state diagram remains visible as a navigation minimap.
 Water is suppressed, simple ions use compact glyphs, and inorganic association
-remains explicitly schematic.
+remains explicitly schematic. `StateMoleculeScene` runs the full pipeline on
+the mescaline citrate plan.

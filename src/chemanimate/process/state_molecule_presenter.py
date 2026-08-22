@@ -1,4 +1,4 @@
-"""Manim runtime for molecular views compiled from state-video roadmaps."""
+"""Manim runtime for molecular views compiled from state plans."""
 
 from __future__ import annotations
 
@@ -33,21 +33,21 @@ from chemanimate.styles import (
 from chemanimate.process.chemtex import ChemTex, chem_tex_template
 from chemanimate.process.state_diagram import StateDiagramMobject
 from chemanimate.process.state_molecules import (
-    MolecularVideoSpec,
+    MolecularSpec,
     MoleculeActorSpec,
     StateMoleculeSpec,
     TransitionMoleculeSpec,
-    compile_molecular_video,
+    compile_molecular_spec,
     segment_for_spec,
 )
-from chemanimate.process.state_video import StateVideoPlan
+from chemanimate.process.plan import StatePlan
 from chemanimate.stage.solution import ion_glyph
 
 
 class StateMoleculePresenter:
-    """Execute a ``StateVideoPlan`` as molecular panels beside its minimap.
+    """Execute a ``StatePlan`` as molecular panels beside its minimap.
 
-    The headless :class:`MolecularVideoSpec` remains the source of every actor
+    The headless :class:`MolecularSpec` remains the source of every actor
     choice.  RDKit structures are rebuilt with stable panel placement and
     transformed scaffold-to-scaffold; changed functional groups are highlighted
     before the transform.
@@ -55,14 +55,14 @@ class StateMoleculePresenter:
 
     def __init__(
         self,
-        plan: StateVideoPlan,
+        plan: StatePlan,
         *,
         selection_overrides: Mapping[str, Sequence[str]] | None = None,
         render_style: str | MoleculeRenderStyle | None = None,
     ) -> None:
         self.plan = plan
         self.diagram = plan.diagram
-        self.spec: MolecularVideoSpec = compile_molecular_video(
+        self.spec: MolecularSpec = compile_molecular_spec(
             plan, selection_overrides=selection_overrides
         )
         self.style = style_from_theme(

@@ -1,8 +1,8 @@
 """Headless chemical state diagrams with cyclic graph algorithms.
 
 States describe chemically meaningful populations or phases.  Transitions
-describe reactions/operations between them; unlike :class:`Process`, the graph
-is intentionally allowed to contain equilibria, reciprocal edges and cycles.
+describe reactions/operations between them. The graph is intentionally allowed
+to contain equilibria, reciprocal edges and cycles.
 """
 
 from __future__ import annotations

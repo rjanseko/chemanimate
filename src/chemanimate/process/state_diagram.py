@@ -21,7 +21,7 @@ from manim import (
 )
 
 from chemanimate.process.chemtex import ChemTex, chem_tex_template
-from chemanimate.process.flowchart import FlowConnector, GraphPalette, badge, palette_from_style
+from chemanimate.process.draw import FlowConnector, GraphPalette, badge, palette_from_style
 from chemanimate.process.state import (
     ChemicalState,
     ChemicalStateDiagram,
