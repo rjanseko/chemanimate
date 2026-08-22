@@ -44,6 +44,49 @@ class Bond:
     order: float  # 1, 1.5 (aromatic), 2, 3, …
 
 
+def contact_support(atoms: list[Atom], bonds: list[Bond], index: int) -> int | None:
+    """Neighbor a charged atom approaches through (C of C–N / C–O, else H)."""
+    by_index = {atom.index: atom for atom in atoms}
+    neighbors: list[Atom] = []
+    for bond in bonds:
+        other = (
+            bond.end
+            if bond.begin == index
+            else bond.begin
+            if bond.end == index
+            else None
+        )
+        if other is not None and other in by_index:
+            neighbors.append(by_index[other])
+    heavies = [atom for atom in neighbors if atom.symbol != "H"]
+    hydrogens = [atom for atom in neighbors if atom.symbol == "H"]
+    if heavies:
+        return heavies[0].index
+    if hydrogens:
+        return hydrogens[0].index
+    return None
+
+
+def contact_approach(
+    atoms: list[Atom], bonds: list[Bond], index: int
+) -> np.ndarray | None:
+    """Unit vector from the supporting neighbor through atom ``index``.
+
+    Ionic / hydrogen-bond approach, not a covalent bond angle. Ammonium
+    uses C→N so N–H···O can sit near 180°. Carboxylate uses C→O.
+    Hydroxide uses H→O. 2D layouts keep ``z = 0``.
+    """
+    support = contact_support(atoms, bonds, index)
+    if support is None:
+        return None
+    by_index = {atom.index: atom for atom in atoms}
+    vec = by_index[index].position - by_index[support].position
+    norm = float(np.linalg.norm(vec))
+    if norm < 1e-6:
+        return None
+    return vec / norm
+
+
 def mol_from_smiles(smiles: str, *, add_hs: bool = False) -> Chem.Mol:
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
@@ -89,20 +132,165 @@ def _scale_fragment(mol: Chem.Mol, factor: float) -> None:
         )
 
 
+def _rotate_xy(mol: Chem.Mol, angle: float, origin: np.ndarray) -> None:
+    conf = mol.GetConformer()
+    cos_a, sin_a = float(np.cos(angle)), float(np.sin(angle))
+    for index in range(mol.GetNumAtoms()):
+        pos = conf.GetAtomPosition(index)
+        x, y = pos.x - origin[0], pos.y - origin[1]
+        conf.SetAtomPosition(
+            index,
+            (origin[0] + cos_a * x - sin_a * y, origin[1] + sin_a * x + cos_a * y, pos.z),
+        )
+
+
+def _face_charged_atoms(mol: Chem.Mol, direction: np.ndarray) -> None:
+    """Rotate so the contact approach (C→N / C→O) matches ``direction``."""
+    atoms = extract_atoms(mol)
+    bonds = extract_bonds(mol)
+    charged = [atom for atom in atoms if atom.formal_charge != 0]
+    if not charged:
+        return
+    centroid = sum((atom.position[:2] for atom in atoms), start=np.zeros(2))
+    centroid /= max(len(atoms), 1)
+    target = np.asarray(direction, dtype=float)[:2]
+    site = max(
+        charged,
+        key=lambda atom: float(np.dot(atom.position[:2] - centroid, target)),
+    )
+    approach = contact_approach(atoms, bonds, site.index)
+    if approach is None:
+        vec = site.position[:2] - centroid
+        if float(np.linalg.norm(vec)) < 1e-6:
+            return
+        approach = np.array([vec[0], vec[1], 0.0])
+    angle = float(
+        np.arctan2(target[1], target[0]) - np.arctan2(approach[1], approach[0])
+    )
+    _rotate_xy(mol, angle, centroid)
+
+
+def _align_charge_axis(mol: Chem.Mol, axis: np.ndarray) -> None:
+    """Spread two charge sites along ``axis`` (fumarate between two cations)."""
+    atoms = extract_atoms(mol)
+    charged = [atom for atom in atoms if atom.formal_charge != 0]
+    if len(charged) < 2:
+        return
+    vec = charged[1].position[:2] - charged[0].position[:2]
+    if float(np.linalg.norm(vec)) < 1e-6:
+        return
+    target = np.asarray(axis, dtype=float)[:2]
+    angle = float(np.arctan2(target[1], target[0]) - np.arctan2(vec[1], vec[0]))
+    centroid = sum((atom.position[:2] for atom in atoms), start=np.zeros(2))
+    centroid /= max(len(atoms), 1)
+    _rotate_xy(mol, angle, centroid)
+
+
+def _orient_charged_fragments(mols: list[Chem.Mol]) -> None:
+    """Align each ion's C–N / C–O approach toward its opposite-charge neighbor."""
+    charges = [int(Chem.GetFormalCharge(mol)) for mol in mols]
+    for index, mol in enumerate(mols):
+        if charges[index] == 0:
+            continue
+        left = next(
+            (other for other in range(index - 1, -1, -1) if charges[other] * charges[index] < 0),
+            None,
+        )
+        right = next(
+            (other for other in range(index + 1, len(mols)) if charges[other] * charges[index] < 0),
+            None,
+        )
+        if left is not None and right is not None:
+            _align_charge_axis(mol, np.array([1.0, 0.0]))
+            continue
+        if right is not None:
+            _face_charged_atoms(mol, np.array([1.0, 0.0]))
+        elif left is not None:
+            _face_charged_atoms(mol, np.array([-1.0, 0.0]))
+
+
+def _translate_xy(mol: Chem.Mol, delta) -> None:
+    conf = mol.GetConformer()
+    dx, dy = float(delta[0]), float(delta[1])
+    for index in range(mol.GetNumAtoms()):
+        pos = conf.GetAtomPosition(index)
+        conf.SetAtomPosition(index, (pos.x + dx, pos.y + dy, pos.z))
+
+
+def _charged_xy(mol: Chem.Mol) -> np.ndarray | None:
+    conf = mol.GetConformer()
+    points = [
+        np.array([conf.GetAtomPosition(atom.GetIdx()).x, conf.GetAtomPosition(atom.GetIdx()).y])
+        for atom in mol.GetAtoms()
+        if atom.GetFormalCharge() != 0
+    ]
+    if not points:
+        return None
+    return sum(points) / len(points)
+
+
+def _center_fragment(mol: Chem.Mol, xy) -> None:
+    conf = mol.GetConformer()
+    count = mol.GetNumAtoms()
+    if count == 0:
+        return
+    cx = sum(conf.GetAtomPosition(i).x for i in range(count)) / count
+    cy = sum(conf.GetAtomPosition(i).y for i in range(count)) / count
+    _translate_xy(mol, (xy[0] - cx, xy[1] - cy))
+
+
+IONIC_PACK_DISTANCE = 1.55
+
+
+def _place_inorganic_salt(mols: list[Chem.Mol], *, contact: float = IONIC_PACK_DISTANCE) -> Chem.Mol | None:
+    """Pack a cation with its anions as one formula unit (HO–Ca–OH)."""
+    laid = [ensure_2d_coords(mol) for mol in mols]
+    charges = [int(Chem.GetFormalCharge(mol)) for mol in laid]
+    cations = [mol for mol, charge in zip(laid, charges) if charge > 0]
+    anions = [mol for mol, charge in zip(laid, charges) if charge < 0]
+    if len(cations) != 1 or not anions:
+        return None
+    cation = cations[0]
+    _center_fragment(cation, (0.0, 0.0))
+    count = len(anions)
+    for index, anion in enumerate(anions):
+        angle = np.pi if count == 2 and index == 0 else (
+            0.0 if count == 2 else index * (2.0 * np.pi / count)
+        )
+        direction = np.array([np.cos(angle), np.sin(angle)])
+        _face_charged_atoms(anion, -direction)
+        site = _charged_xy(anion)
+        if site is None:
+            _center_fragment(anion, direction * contact)
+            continue
+        desired = direction * contact
+        _translate_xy(anion, desired - site)
+    combined = cation
+    for extra in anions:
+        combined = Chem.CombineMols(combined, extra)
+    return combined
+
+
 def _place_fragments(mols: list[Chem.Mol], *, gap: float = 2.8) -> Chem.Mol:
     """Give each fragment its own 2D layout and sit them in a row.
 
     Combined salts otherwise share one RDKit canvas and pile on top of each
     other (mescalinium + citrate + water as one overlapping scribble).
-    Each connected piece is scaled to the largest fragment so hydrate water
-    stays readable next to an organic.
+    Inorganic salts such as Ca(OH)₂ pack around the cation instead of a row.
+    Each connected organic piece is scaled to the largest fragment so hydrate
+    water stays readable next to an organic.
     """
+    if mols and all(_inorganic_fragment(mol) for mol in mols):
+        packed = _place_inorganic_salt(mols)
+        if packed is not None:
+            return packed
     laid = [ensure_2d_coords(mol) for mol in mols]
     spans = [_fragment_span(piece) for piece in laid]
     target = max(spans) if spans else 0.0
     for piece, span in zip(laid, spans):
         if span > 1e-6 and target > 1e-6:
             _scale_fragment(piece, target / span)
+    _orient_charged_fragments(laid)
     cursor = 0.0
     for piece in laid:
         conf = piece.GetConformer()
@@ -110,7 +298,16 @@ def _place_fragments(mols: list[Chem.Mol], *, gap: float = 2.8) -> Chem.Mol:
         ys = [conf.GetAtomPosition(i).y for i in range(piece.GetNumAtoms())]
         min_x = min(xs)
         max_x = max(xs)
-        mid_y = 0.5 * (min(ys) + max(ys))
+        charged_ys = [
+            conf.GetAtomPosition(i).y
+            for i in range(piece.GetNumAtoms())
+            if piece.GetAtomWithIdx(i).GetFormalCharge() != 0
+        ]
+        mid_y = (
+            sum(charged_ys) / len(charged_ys)
+            if charged_ys
+            else 0.5 * (min(ys) + max(ys))
+        )
         for index in range(piece.GetNumAtoms()):
             pos = conf.GetAtomPosition(index)
             conf.SetAtomPosition(
@@ -148,17 +345,345 @@ def ensure_2d_coords(mol: Chem.Mol) -> Chem.Mol:
     return mol
 
 
-def ensure_3d_coords(mol: Chem.Mol, *, seed: int = 0xC0FFEE) -> Chem.Mol:
-    """Embed a 3D conformer (adds H implicitly via RDKit embed)."""
-    mol = Chem.Mol(mol)
-    mol_h = Chem.AddHs(mol)
+IONIC_PACK_DISTANCE_3D = 2.75
+CA_O_DISTANCE_3D = 2.40
+WATER_PACK_DISTANCE_3D = 2.80
+
+
+def _atom_xyz(mol: Chem.Mol, index: int) -> np.ndarray:
+    pos = mol.GetConformer().GetAtomPosition(index)
+    return np.array([pos.x, pos.y, pos.z], dtype=float)
+
+
+def _centroid_xyz(mol: Chem.Mol) -> np.ndarray:
+    count = mol.GetNumAtoms()
+    if count == 0:
+        return np.zeros(3)
+    return sum((_atom_xyz(mol, index) for index in range(count)), start=np.zeros(3)) / count
+
+
+def _translate_xyz(mol: Chem.Mol, delta) -> None:
+    conf = mol.GetConformer()
+    dx, dy, dz = float(delta[0]), float(delta[1]), float(delta[2])
+    for index in range(mol.GetNumAtoms()):
+        pos = conf.GetAtomPosition(index)
+        conf.SetAtomPosition(index, (pos.x + dx, pos.y + dy, pos.z + dz))
+
+
+def _rotate_about(mol: Chem.Mol, matrix: np.ndarray, origin: np.ndarray) -> None:
+    conf = mol.GetConformer()
+    origin = np.asarray(origin, dtype=float)
+    for index in range(mol.GetNumAtoms()):
+        pos = _atom_xyz(mol, index)
+        new = origin + matrix @ (pos - origin)
+        conf.SetAtomPosition(index, (float(new[0]), float(new[1]), float(new[2])))
+
+
+def _rotation_aligning(source: np.ndarray, target: np.ndarray) -> np.ndarray:
+    src = np.asarray(source, dtype=float)
+    dst = np.asarray(target, dtype=float)
+    src_n = float(np.linalg.norm(src))
+    dst_n = float(np.linalg.norm(dst))
+    if src_n < 1e-9 or dst_n < 1e-9:
+        return np.eye(3)
+    src = src / src_n
+    dst = dst / dst_n
+    cosine = float(np.clip(np.dot(src, dst), -1.0, 1.0))
+    if cosine > 1.0 - 1e-9:
+        return np.eye(3)
+    if cosine < -1.0 + 1e-9:
+        helper = np.array([1.0, 0.0, 0.0]) if abs(src[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        axis = np.cross(src, helper)
+        axis = axis / float(np.linalg.norm(axis))
+        return 2.0 * np.outer(axis, axis) - np.eye(3)
+    cross = np.cross(src, dst)
+    skew = np.array(
+        [
+            [0.0, -cross[2], cross[1]],
+            [cross[2], 0.0, -cross[0]],
+            [-cross[1], cross[0], 0.0],
+        ]
+    )
+    factor = (1.0 - cosine) / float(np.dot(cross, cross))
+    return np.eye(3) + skew + skew @ skew * factor
+
+
+def _charged_atoms(mol: Chem.Mol) -> list[Atom]:
+    return [atom for atom in extract_atoms(mol) if atom.formal_charge != 0]
+
+
+def _contact_site(mol: Chem.Mol, direction: np.ndarray) -> Atom | None:
+    charged = _charged_atoms(mol)
+    if not charged:
+        return None
+    centroid = _centroid_xyz(mol)
+    target = np.asarray(direction, dtype=float)
+    norm = float(np.linalg.norm(target))
+    if norm < 1e-9:
+        return charged[0]
+    target = target / norm
+    return max(
+        charged, key=lambda atom: float(np.dot(atom.position - centroid, target))
+    )
+
+
+def _face_charged_atoms_3d(mol: Chem.Mol, direction: np.ndarray) -> None:
+    """Rotate so the contact approach (C→N / C→O) matches ``direction``."""
+    site = _contact_site(mol, direction)
+    if site is None:
+        return
+    approach = contact_approach(extract_atoms(mol), extract_bonds(mol), site.index)
+    centroid = _centroid_xyz(mol)
+    if approach is None:
+        vec = site.position - centroid
+        if float(np.linalg.norm(vec)) < 1e-6:
+            return
+        approach = vec
+    _rotate_about(mol, _rotation_aligning(approach, direction), centroid)
+
+
+def _align_charge_axis_3d(mol: Chem.Mol, axis: np.ndarray) -> None:
+    charged = _charged_atoms(mol)
+    if len(charged) < 2:
+        return
+    vec = charged[1].position - charged[0].position
+    if float(np.linalg.norm(vec)) < 1e-6:
+        return
+    _rotate_about(mol, _rotation_aligning(vec, axis), _centroid_xyz(mol))
+
+
+def _combine_mols(mols: list[Chem.Mol]) -> Chem.Mol:
+    combined = mols[0]
+    for extra in mols[1:]:
+        combined = Chem.CombineMols(combined, extra)
+    return combined
+
+
+def _contact_distance_3d(left: Chem.Mol, right: Chem.Mol) -> float:
+    if _inorganic_fragment(left) or _inorganic_fragment(right):
+        return CA_O_DISTANCE_3D
+    return IONIC_PACK_DISTANCE_3D
+
+
+def _place_inorganic_salt_3d(
+    mols: list[Chem.Mol], *, contact: float = CA_O_DISTANCE_3D
+) -> Chem.Mol | None:
+    """Pack a cation with its anions as one formula unit (HO–Ca–OH)."""
+    charges = [int(Chem.GetFormalCharge(mol)) for mol in mols]
+    cations = [mol for mol, charge in zip(mols, charges) if charge > 0]
+    anions = [mol for mol, charge in zip(mols, charges) if charge < 0]
+    if len(cations) != 1 or not anions:
+        return None
+    cation = cations[0]
+    _translate_xyz(cation, -_centroid_xyz(cation))
+    count = len(anions)
+    for index, anion in enumerate(anions):
+        angle = (
+            np.pi
+            if count == 2 and index == 0
+            else (0.0 if count == 2 else index * (2.0 * np.pi / count))
+        )
+        direction = np.array([np.cos(angle), np.sin(angle), 0.0])
+        _face_charged_atoms_3d(anion, -direction)
+        site = _contact_site(anion, -direction)
+        desired = direction * contact
+        if site is None:
+            _translate_xyz(anion, desired - _centroid_xyz(anion))
+            continue
+        _translate_xyz(anion, desired - _atom_xyz(anion, site.index))
+    return _combine_mols([cation, *anions])
+
+
+def _pack_pair_3d(cation: Chem.Mol, anion: Chem.Mol) -> Chem.Mol:
+    axis = np.array([1.0, 0.0, 0.0])
+    _face_charged_atoms_3d(cation, axis)
+    _face_charged_atoms_3d(anion, -axis)
+    contact = _contact_distance_3d(cation, anion)
+    cation_site = _contact_site(cation, axis)
+    anion_site = _contact_site(anion, -axis)
+    if cation_site is not None:
+        _translate_xyz(cation, -_atom_xyz(cation, cation_site.index))
+    else:
+        _translate_xyz(cation, -_centroid_xyz(cation))
+    target = axis * contact
+    if anion_site is not None:
+        _translate_xyz(anion, target - _atom_xyz(anion, anion_site.index))
+    else:
+        _translate_xyz(anion, target - _centroid_xyz(anion))
+    return _combine_mols([cation, anion])
+
+
+def _pack_sandwich_3d(left: Chem.Mol, anion: Chem.Mol, right: Chem.Mol) -> Chem.Mol:
+    axis = np.array([1.0, 0.0, 0.0])
+    _align_charge_axis_3d(anion, axis)
+    _face_charged_atoms_3d(left, axis)
+    _face_charged_atoms_3d(right, -axis)
+    _translate_xyz(anion, -_centroid_xyz(anion))
+    charged = sorted(_charged_atoms(anion), key=lambda atom: atom.position[0])
+    left_oxygen, right_oxygen = charged[0], charged[-1]
+    left_site = _contact_site(left, axis)
+    right_site = _contact_site(right, -axis)
+    left_contact = _contact_distance_3d(left, anion)
+    right_contact = _contact_distance_3d(right, anion)
+    if left_site is not None:
+        _translate_xyz(
+            left,
+            (left_oxygen.position - axis * left_contact)
+            - _atom_xyz(left, left_site.index),
+        )
+    else:
+        _translate_xyz(
+            left, left_oxygen.position - axis * left_contact - _centroid_xyz(left)
+        )
+    if right_site is not None:
+        _translate_xyz(
+            right,
+            (right_oxygen.position + axis * right_contact)
+            - _atom_xyz(right, right_site.index),
+        )
+    else:
+        _translate_xyz(
+            right, right_oxygen.position + axis * right_contact - _centroid_xyz(right)
+        )
+    return _combine_mols([left, anion, right])
+
+
+def _orient_charged_fragments_3d(mols: list[Chem.Mol]) -> None:
+    charges = [int(Chem.GetFormalCharge(mol)) for mol in mols]
+    axis = np.array([1.0, 0.0, 0.0])
+    for index, mol in enumerate(mols):
+        if charges[index] == 0:
+            continue
+        left = next(
+            (
+                other
+                for other in range(index - 1, -1, -1)
+                if charges[other] * charges[index] < 0
+            ),
+            None,
+        )
+        right = next(
+            (
+                other
+                for other in range(index + 1, len(mols))
+                if charges[other] * charges[index] < 0
+            ),
+            None,
+        )
+        if left is not None and right is not None:
+            _align_charge_axis_3d(mol, axis)
+            continue
+        if right is not None:
+            _face_charged_atoms_3d(mol, axis)
+        elif left is not None:
+            _face_charged_atoms_3d(mol, -axis)
+
+
+def _pack_row_3d(mols: list[Chem.Mol], *, gap: float = 3.2) -> Chem.Mol:
+    _orient_charged_fragments_3d(mols)
+    cursor = 0.0
+    for piece in mols:
+        xs = [_atom_xyz(piece, index)[0] for index in range(piece.GetNumAtoms())]
+        min_x, max_x = min(xs), max(xs)
+        charged = _charged_atoms(piece)
+        mid = (
+            sum((atom.position[1:] for atom in charged), start=np.zeros(2)) / len(charged)
+            if charged
+            else _centroid_xyz(piece)[1:]
+        )
+        _translate_xyz(piece, (cursor - min_x, -float(mid[0]), -float(mid[1])))
+        cursor += (max_x - min_x) + gap
+    return _combine_mols(mols)
+
+
+def _place_waters_3d(waters: list[Chem.Mol], host: Chem.Mol) -> Chem.Mol:
+    if not waters:
+        return host
+    negative = [atom.position for atom in extract_atoms(host) if atom.formal_charge < 0]
+    anchor = (
+        sum(negative) / len(negative) if negative else _centroid_xyz(host)
+    )
+    packed = host
+    for index, water in enumerate(waters):
+        angle = index * (2.0 * np.pi / max(len(waters), 1))
+        offset = np.array(
+            [0.9 * np.cos(angle), 0.9 * np.sin(angle), WATER_PACK_DISTANCE_3D]
+        )
+        oxygen = next(
+            (
+                atom.GetIdx()
+                for atom in water.GetAtoms()
+                if atom.GetSymbol() == "O"
+            ),
+            0,
+        )
+        _translate_xyz(water, anchor + offset - _atom_xyz(water, oxygen))
+        packed = Chem.CombineMols(packed, water)
+    return packed
+
+
+def _pack_ions_3d(mols: list[Chem.Mol]) -> Chem.Mol:
+    charges = [int(Chem.GetFormalCharge(mol)) for mol in mols]
+    cations = [mol for mol, charge in zip(mols, charges) if charge > 0]
+    anions = [mol for mol, charge in zip(mols, charges) if charge < 0]
+    waters = [mol for mol, charge in zip(mols, charges) if charge == 0]
+    if len(cations) == 1 and len(anions) == 1:
+        return _place_waters_3d(waters, _pack_pair_3d(cations[0], anions[0]))
+    if len(cations) == 2 and len(anions) == 1:
+        return _place_waters_3d(
+            waters, _pack_sandwich_3d(cations[0], anions[0], cations[1])
+        )
+    return _pack_row_3d(mols)
+
+
+def _place_fragments_3d(mols: list[Chem.Mol]) -> Chem.Mol:
+    if len(mols) == 1:
+        return mols[0]
+    if all(_inorganic_fragment(mol) for mol in mols):
+        packed = _place_inorganic_salt_3d(mols)
+        if packed is not None:
+            return packed
+    return _pack_ions_3d(mols)
+
+
+def _embed_fragment_3d(mol: Chem.Mol, *, seed: int) -> Chem.Mol:
+    mol_h = Chem.AddHs(Chem.Mol(mol))
+    if mol_h.GetNumAtoms() == 0:
+        return mol_h
+    if mol_h.GetNumAtoms() == 1:
+        conf = Chem.Conformer(1)
+        conf.SetAtomPosition(0, (0.0, 0.0, 0.0))
+        mol_h.RemoveAllConformers()
+        mol_h.AddConformer(conf, assignId=True)
+        return mol_h
     params = AllChem.ETKDGv3()
-    params.randomSeed = seed
+    params.randomSeed = int(seed) % (2**31)
     status = AllChem.EmbedMolecule(mol_h, params)
+    if status != 0:
+        params.useRandomCoords = True
+        status = AllChem.EmbedMolecule(mol_h, params)
     if status != 0:
         raise RuntimeError("RDKit failed to embed a 3D conformer")
     AllChem.MMFFOptimizeMolecule(mol_h, maxIters=200)
     return mol_h
+
+
+def ensure_3d_coords(mol: Chem.Mol, *, seed: int = 0xC0FFEE) -> Chem.Mol:
+    """Embed each fragment in 3D, then pack ions at a contact distance.
+
+    Adds hydrogens for ETKDG+MMFF. Disconnected salts are not one
+    distance-geometry soup: opposite-charge sites face each other at an
+    N···O or Ca···O contact, and hydrate water sits above the anion.
+    """
+    mol = Chem.Mol(mol)
+    fragments = Chem.GetMolFrags(mol, asMols=True)
+    if not fragments:
+        fragments = (mol,)
+    embedded = [
+        _embed_fragment_3d(fragment, seed=seed + index * 17)
+        for index, fragment in enumerate(fragments)
+    ]
+    return _place_fragments_3d(list(embedded))
 
 
 def extract_atoms(mol: Chem.Mol, conf_id: int = -1) -> list[Atom]:
@@ -847,6 +1372,8 @@ __all__ = [
     "Step",
     "Term",
     "center_and_scale",
+    "contact_approach",
+    "contact_support",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",

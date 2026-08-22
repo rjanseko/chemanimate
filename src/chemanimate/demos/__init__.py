@@ -12,9 +12,21 @@ from chemanimate.demos.cielo_chemistry import (
     mescaline_citrate_network,
     mescaline_citrate_pathway,
 )
+from chemanimate.demos.cielo_fumarate_chemistry import (
+    MESCALINE_FUMARATE_FORMULA,
+    MESCALINE_FUMARATE_TRANSITION_PATH,
+    cielo_fumarate_from_water_network,
+    cielo_fumarate_from_water_pathway,
+    mescaline_fumarate_network,
+    mescaline_fumarate_pathway,
+)
 
 _LAZY = {
     "CieloFromWater": ("chemanimate.demos.cielo", "CieloFromWater"),
+    "CieloFumarateFromWater": (
+        "chemanimate.demos.cielo_fumarate",
+        "CieloFumarateFromWater",
+    ),
 }
 
 
@@ -29,12 +41,19 @@ def __getattr__(name: str):
 
 __all__ = [
     "CieloFromWater",
+    "CieloFumarateFromWater",
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
+    "MESCALINE_FUMARATE_FORMULA",
+    "MESCALINE_FUMARATE_TRANSITION_PATH",
     "MESCALINE_SMILES",
     "MESCALINIUM_SMILES",
     "cielo_from_water_network",
     "cielo_from_water_pathway",
+    "cielo_fumarate_from_water_network",
+    "cielo_fumarate_from_water_pathway",
     "mescaline_citrate_network",
     "mescaline_citrate_pathway",
+    "mescaline_fumarate_network",
+    "mescaline_fumarate_pathway",
 ]

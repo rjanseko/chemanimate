@@ -21,7 +21,7 @@ def test_headless_api_imports_with_manim_blocked():
         "from chemanimate.styles import PALETTE, ELEMENT_COLOR, element_color; "
         "from chemanimate.models import Term, Step, transform, Conditions, "
         "ElectronPush, ReactionNetwork, compile_chemical_pathway, "
-        "formula_to_tex; "
+        "compile_pathway_beats, PathwayBeat, formula_to_tex; "
         "from chemanimate.drawing.layout import circular_layout, process_layout; "
         "from chemanimate.models.chemistry import Atom, Bond, mol_from_smiles; "
         "from chemanimate import ( "
@@ -41,6 +41,7 @@ def test_headless_api_imports_with_manim_blocked():
         "assert RootTerm is Term and RootStep is Step and RootTransform is transform; "
         "assert RootConditions is Conditions and RootPush is ElectronPush; "
         "assert callable(compile_chemical_pathway) and callable(transform); "
+        "assert callable(compile_pathway_beats); "
         "water = Term('water', 'O', tex='H2O', phase='l'); "
         "assert water.formula == 'H2O'; "
         "lime = Term('lime', '[Ca+2].[OH-].[OH-]', tex='Ca(OH)2', phase='s'); "
@@ -50,8 +51,12 @@ def test_headless_api_imports_with_manim_blocked():
         "assert Conditions(note='OH-').note == 'OH-'; "
         "from chemanimate.demos.cielo_chemistry import mescaline_citrate_network, "
         "cielo_from_water_network; "
+        "from chemanimate.demos.cielo_fumarate_chemistry import "
+        "mescaline_fumarate_network, cielo_fumarate_from_water_network; "
         "assert mescaline_citrate_network().validate() == []; "
-        "assert cielo_from_water_network().validate() == []"
+        "assert cielo_from_water_network().validate() == []; "
+        "assert mescaline_fumarate_network().validate() == []; "
+        "assert cielo_fumarate_from_water_network().validate() == []"
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(

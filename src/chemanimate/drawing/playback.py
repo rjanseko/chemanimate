@@ -6,13 +6,11 @@ off a :class:`~chemanimate.models.chemistry.Step`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
-from manim import DOWN, FadeIn, FadeOut, Indicate, LEFT, Restore, RIGHT, Text, UP, VGroup
+from manim import DOWN, FadeIn, FadeOut, LEFT, Restore, RIGHT, Text, Transform, VGroup
 
 from chemanimate.drawing.equation import ChemicalEquation
-from chemanimate.drawing.molecule import Molecule
+from chemanimate.drawing.molecule import Molecule, draw_ionic_contact, orient_ions_in_row
 from chemanimate.drawing.network import ReactionNetworkMobject
 from chemanimate.drawing.step import (
     _fade_child,
@@ -23,63 +21,80 @@ from chemanimate.drawing.step import (
 from chemanimate.models.chemistry import Step, Term
 from chemanimate.models.state import (
     ChemicalPathway,
-    ChemicalState,
+    PathwayBeat,
     ReactionNetwork,
-    StateTransition,
+    compile_pathway_beats,
 )
 from chemanimate.styles import PALETTE, Palette
 
 
-@dataclass(frozen=True)
-class PathwayBeat:
-    """One hop on a compiled pathway: source state, transition, target state."""
-
-    index: int
-    source: ChemicalState
-    target: ChemicalState
-    transition: StateTransition
-    reversed: bool
-
-    @property
-    def step(self) -> Step:
-        return self.transition.step
-
-    @property
-    def substrate(self) -> Term:
-        return self.step.substrate
-
-    @property
-    def product(self) -> Term:
-        return self.step.product
-
-    @property
-    def mapped(self) -> bool:
-        return bool(self.step.mapping)
-
-
-def compile_pathway_beats(pathway: ChemicalPathway) -> tuple[PathwayBeat, ...]:
-    """Turn a linear pathway into indexable hops."""
-    return tuple(
-        PathwayBeat(
-            index=index,
-            source=source,
-            target=target,
-            transition=transition,
-            reversed=reversed_edge,
-        )
-        for index, (source, target, transition, reversed_edge) in enumerate(
-            zip(
-                pathway.states,
-                pathway.states[1:],
-                pathway.transitions,
-                pathway.reversed_transitions,
-            )
-        )
-    )
-
-
 def _same_graph(drawn: Term | None, term: Term) -> bool:
     return drawn is not None and drawn.structure_smiles == term.structure_smiles
+
+
+def _fade_ionic_contacts(molecule: Molecule) -> list:
+    """Fade dotted ion contacts in place. Do not FadeOut the parent VGroup."""
+    anims = []
+    for begin, end in molecule._ionic_pairs:
+        if not molecule.has_ionic_contact(begin, end):
+            continue
+        contact = molecule.ionic_contact(begin, end)
+        dots = [
+            mob
+            for mob in contact.get_family()
+            if mob is not contact
+        ] or [contact]
+        anims.extend(_fade_child(mob) for mob in dots)
+    return anims
+
+
+def _separate_ion_fragments(molecule: Molecule, *, distance: float = 0.85) -> list:
+    """Move anion pieces away from the cation. Do not wrap them in a new VGroup."""
+    from rdkit import Chem
+
+    by_index = {atom.index: atom for atom in molecule._atom_records}
+    anims = []
+    cations: list[list[int]] = []
+    anions: list[list[int]] = []
+    for members in Chem.GetMolFrags(molecule.rdkit_mol):
+        net = sum(by_index[index].formal_charge for index in members)
+        if net > 0:
+            cations.append(list(members))
+        elif net < 0:
+            anions.append(list(members))
+    if not cations:
+        return anims
+    cation_center = np.mean([by_index[index].position for index in cations[0]], axis=0)
+    member_sets = [set(members) for members in anions]
+    for members, member_set in zip(anions, member_sets):
+        anion_center = np.mean([by_index[index].position for index in members], axis=0)
+        direction = anion_center - cation_center
+        direction[2] = 0.0
+        norm = float(np.linalg.norm(direction))
+        if norm < 1e-6:
+            direction = np.array([1.0, 0.0, 0.0])
+            norm = 1.0
+        delta = direction / norm * distance
+        shifted = set()
+        for index in members:
+            if not molecule.has_atom(index):
+                continue
+            mob = molecule.atom(index)
+            if id(mob) in shifted:
+                continue
+            shifted.add(id(mob))
+            anims.append(Transform(mob, mob.copy().shift(delta)))
+        for bond in molecule._bond_records:
+            if bond.begin not in member_set or bond.end not in member_set:
+                continue
+            if not molecule.has_bond(bond.begin, bond.end):
+                continue
+            mob = molecule.bond(bond.begin, bond.end)
+            if id(mob) in shifted:
+                continue
+            shifted.add(id(mob))
+            anims.append(Transform(mob, mob.copy().shift(delta)))
+    return anims
 
 
 def reactant_track(
@@ -90,17 +105,13 @@ def reactant_track(
     mutate: bool = True,
     partners: tuple[Molecule, ...] = (),
 ) -> list:
-    """Equation reactant pulse plus mapped chemistry on the substrate molecule."""
-    stroke = PALETTE.active
-    return [
-        *equation.pulse(*equation.reactant_keys),
-        *step_animations(molecule, step, mutate=mutate),
-        *(
-            Indicate(partner, color=stroke, scale_factor=1.08)
-            for partner in partners
-            if partner is not molecule
-        ),
-    ]
+    """Mapped chemistry or dissolution on the substrate molecule."""
+    if step.kind == "dissolution":
+        return [
+            *_fade_ionic_contacts(molecule),
+            *_separate_ion_fragments(molecule),
+        ]
+    return list(step_animations(molecule, step, mutate=mutate))
 
 
 def product_track(
@@ -130,6 +141,27 @@ def _species_item(molecule: Molecule, term: Term) -> VGroup:
         return VGroup(molecule)
     badge.next_to(molecule, LEFT, buff=0.08)
     return VGroup(badge, molecule)
+
+
+def _opposite_charge_centers(
+    cation: Molecule, anion: Molecule
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Closest charged-atom anchors on two already-placed gallery species."""
+    best: tuple[np.ndarray, np.ndarray] | None = None
+    best_span = float("inf")
+    for plus in cation._atom_records:
+        if plus.formal_charge <= 0 or not cation.has_atom(plus.index):
+            continue
+        start = cation.atom(plus.index).get_center()
+        for minus in anion._atom_records:
+            if minus.formal_charge >= 0 or not anion.has_atom(minus.index):
+                continue
+            end = anion.atom(minus.index).get_center()
+            span = float(np.linalg.norm(start - end))
+            if span < best_span:
+                best_span = span
+                best = (start, end)
+    return best
 
 
 class PathwayOverlay:
@@ -170,7 +202,9 @@ class PathwayPlayer:
     drawn as a :class:`~chemanimate.drawing.molecule.Molecule`. Chemistry
     lives in one ``stage`` group; hops fade that group, never its children.
     Mapped hops Restore a product already parented in the substrate slot;
-    phase hops only fade the right-hand products.
+    phase hops only fade the right-hand products. Dissolution fades ionic
+    contacts on the solid, then Restores the free ions. Opposite-charge
+    product ions get a dotted contact that Restores with those products.
     """
 
     def __init__(
@@ -206,8 +240,10 @@ class PathwayPlayer:
         self._product_items: list = []
         self._reactant_mobs: list = []
         self._reactant_molecules: list = []
+        self._product_molecules: list = []
         self.stage: VGroup | None = None
         self._slot_product: Molecule | None = None
+        self._ionic_items: list = []
         self._step_key: str | None = None
         self._molecule_center = (
             np.array(molecule_center, dtype=float)
@@ -242,9 +278,10 @@ class PathwayPlayer:
         *,
         overlay: PathwayOverlay | None = None,
         show_graph: bool = True,
-        run_time: float = 0.7,
-        stage_time: float = 0.28,
-        intro_time: float = 0.6,
+        run_time: float = 1.8,
+        stage_time: float = 0.7,
+        intro_time: float = 1.2,
+        hold_time: float = 0.0,
         outro: bool = True,
     ) -> None:
         """Walk every hop on ``scene``. Timing stays here; chemistry stays on the Step."""
@@ -285,19 +322,25 @@ class PathwayPlayer:
                     ),
                     *reactant_clock,
                 ]
-            scene.play(*reactant_clock, run_time=run_time)
+            if reactant_clock:
+                scene.play(*reactant_clock, run_time=run_time)
             products = [
-                *self.equation.pulse(*self.equation.product_keys),
                 *[Restore(item) for item in self._product_items],
+                *[Restore(item) for item in self._ionic_items],
             ]
             if self._slot_product is not None:
                 products.append(Restore(self._slot_product))
+                products.append(_fade_child(self.molecule))
+            elif beat.step.kind == "dissolution":
                 products.append(_fade_child(self.molecule))
             scene.play(
                 *products,
                 *hooks.products(self, beat),
                 run_time=run_time,
             )
+            wait = getattr(scene, "wait", None)
+            if hold_time and callable(wait):
+                wait(hold_time)
         if outro and self._graph is not None:
             scene.play(*self.graph.unfocus(), run_time=0.35)
 
@@ -349,19 +392,21 @@ class PathwayPlayer:
             self._make_gallery(step)
         )
         packed = VGroup(self.gallery, self.equation).arrange(DOWN, buff=0.38)
-        if packed.width > 12.6:
-            packed.scale_to_fit_width(12.6)
-        if packed.height > 6.4:
-            packed.scale_to_fit_height(6.4)
+        if packed.height > 7.2:
+            packed.scale_to_fit_height(7.2)
         packed.move_to([0.0, 0.7, 0.0])
         self.stage = packed
         self._install_slot_product(step)
+        self._install_gallery_ionic(step)
         for item in self._product_items:
             item.save_state()
             item.fade(1)
         if self._slot_product is not None:
             self._slot_product.save_state()
             self._slot_product.fade(1)
+        for item in self._ionic_items:
+            item.save_state()
+            item.fade(1)
         self._step_key = step.key
 
     def _host_of(self, molecule: Molecule) -> VGroup:
@@ -386,6 +431,26 @@ class PathwayPlayer:
         self._host_of(source).add(overlay)
         self._slot_product = overlay
 
+    def _install_gallery_ionic(self, step: Step) -> None:
+        """Dashed-looking ion pair between opposite-charge product species.
+
+        Parent the dotted stroke on ``stage`` at build time. Dissolution
+        breaks contacts on the solid instead of drawing new ones here.
+        """
+        self._ionic_items = []
+        if step.kind == "dissolution" or self.stage is None:
+            return
+        cations = [mol for mol in self._product_molecules if mol.net_charge > 0]
+        anions = [mol for mol in self._product_molecules if mol.net_charge < 0]
+        for cation in cations:
+            for anion in anions:
+                points = _opposite_charge_centers(cation, anion)
+                if points is None:
+                    continue
+                line = draw_ionic_contact(*points)
+                self.stage.add(line)
+                self._ionic_items.append(line)
+
     def _make_equation(self, step: Step) -> ChemicalEquation:
         equation = ChemicalEquation.from_step(
             step,
@@ -408,6 +473,8 @@ class PathwayPlayer:
     def _make_gallery(self, step: Step) -> tuple[VGroup, Molecule, list, list]:
         reactant_mols = [self._make_species_molecule(term) for term in step.reactants]
         product_mols = [self._make_species_molecule(term) for term in step.products]
+        orient_ions_in_row(reactant_mols)
+        orient_ions_in_row(product_mols)
         reactant_items = [
             _species_item(molecule, term)
             for molecule, term in zip(reactant_mols, step.reactants)
@@ -416,22 +483,38 @@ class PathwayPlayer:
             _species_item(molecule, term)
             for molecule, term in zip(product_mols, step.products)
         ]
-        reactant_row, _ = self._plus_row(reactant_items)
-        product_row, product_pluses = self._plus_row(product_items)
+        reactant_parts, _ = self._plus_row(reactant_items)
+        product_parts, product_pluses = self._plus_row(product_items)
         arrow = Text("→", font_size=32, color=self.palette.ink)
-        row = VGroup(*reactant_row, arrow, *product_row).arrange(RIGHT, buff=0.28)
+        reactant_line = VGroup(*reactant_parts).arrange(RIGHT, buff=0.28)
+        product_line = VGroup(*product_parts).arrange(RIGHT, buff=0.28)
         max_width = 12.6 if self._graph is None else 6.6
-        if row.width > max_width:
-            row.scale_to_fit_width(max_width)
-        if row.height > 4.6:
-            row.scale_to_fit_height(4.6)
+        inline = reactant_line.width + arrow.width + product_line.width + 0.56
+        if inline > max_width:
+            gallery = VGroup(reactant_line, arrow, product_line).arrange(
+                DOWN, buff=0.32
+            )
+        else:
+            gallery = VGroup(reactant_line, arrow, product_line).arrange(
+                RIGHT, buff=0.28
+            )
+        if gallery.width > max_width:
+            gallery.scale_to_fit_width(max_width)
+        if gallery.height > 5.4:
+            gallery.scale_to_fit_height(5.4)
         self._reactant_molecules = reactant_mols
+        self._product_molecules = product_mols
         substrate = next(
             molecule
             for molecule, term in zip(reactant_mols, step.reactants)
             if term.key == step.substrate.key
         )
-        return row, substrate, [*reactant_row, arrow], [*product_pluses, *product_items]
+        return (
+            gallery,
+            substrate,
+            [*reactant_parts, arrow],
+            [*product_pluses, *product_items],
+        )
 
     def _plus_row(self, items: list, *, hidden: bool = False) -> tuple[list, list]:
         row: list = []

@@ -75,9 +75,10 @@ def step_animations(
 
     Highlights atoms that change charge or hydrogen count, flashes bonds that
     form, break, or change order, fades charge badges that disappear, and
-    fades in electron-push arrows. Charge fades and arrows stay on
-    ``molecule`` so a gallery parent can fade as a unit. Pass
-    ``mutate=False`` for phase hops that should not rewrite the reactant.
+    fades in electron-push arrows. Dissolution is handled by the player
+    (ionic contacts fade). Charge fades and arrows stay on ``molecule``
+    so a gallery parent can fade as a unit. Pass ``mutate=False`` for
+    phase hops that should not rewrite the reactant.
     """
     stroke = color or PALETTE.active
     anims: list = []
@@ -100,8 +101,6 @@ def step_animations(
                 continue
             if change.charge_to == 0:
                 anims.append(_fade_child(badge))
-            elif change.charge_from != change.charge_to:
-                anims.append(Indicate(badge, color=stroke))
 
     for bond in step.bond_changes:
         if molecule.has_bond(bond.begin, bond.end):

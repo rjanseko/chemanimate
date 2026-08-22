@@ -22,7 +22,7 @@ from chemanimate.styles import PALETTE
 
 
 class CieloFromWater(Scene):
-    """Walk the water-to-crystals pathway: every species and its equation."""
+    """Unknown cactus salt to citrate crystals: every species and its equation."""
 
     def construct(self) -> None:
         self.camera.background_color = PALETTE.canvas
@@ -32,8 +32,15 @@ class CieloFromWater(Scene):
             include_phase=True,
             gallery_span=2.2,
             equation_font_size=32,
-        ).play(self, show_graph=False)
-        self.wait(1.0)
+        ).play(
+            self,
+            show_graph=False,
+            run_time=1.8,
+            stage_time=0.7,
+            intro_time=1.2,
+            hold_time=0.6,
+        )
+        self.wait(2.0)
 
 
 __all__ = ["CieloFromWater"]

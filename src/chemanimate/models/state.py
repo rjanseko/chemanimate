@@ -4,8 +4,8 @@ A network is the full graph. States describe chemically meaningful
 populations or phases. Transitions describe reactions or operations
 between them. Equilibria, reciprocal edges, and cycles are allowed.
 A pathway is one selected route through the network.
-Graph types are headless. Node placement lives in
-:mod:`chemanimate.drawing.layout`.
+:func:`compile_pathway_beats` zips that walk into hops. Graph types are
+headless. Node placement lives in :mod:`chemanimate.drawing.layout`.
 """
 
 from __future__ import annotations
@@ -350,6 +350,54 @@ class ChemicalPathway:
         return tuple(transition.key for transition in self.transitions)
 
 
+@dataclass(frozen=True)
+class PathwayBeat:
+    """One hop on a compiled pathway: source state, transition, target state."""
+
+    index: int
+    source: ChemicalState
+    target: ChemicalState
+    transition: StateTransition
+    reversed: bool
+
+    @property
+    def step(self) -> Step:
+        return self.transition.step
+
+    @property
+    def substrate(self) -> Term:
+        return self.step.substrate
+
+    @property
+    def product(self) -> Term:
+        return self.step.product
+
+    @property
+    def mapped(self) -> bool:
+        return bool(self.step.mapping)
+
+
+def compile_pathway_beats(pathway: ChemicalPathway) -> tuple[PathwayBeat, ...]:
+    """Turn a linear pathway into indexable hops."""
+    return tuple(
+        PathwayBeat(
+            index=index,
+            source=source,
+            target=target,
+            transition=transition,
+            reversed=reversed_edge,
+        )
+        for index, (source, target, transition, reversed_edge) in enumerate(
+            zip(
+                pathway.states,
+                pathway.states[1:],
+                pathway.transitions,
+                pathway.reversed_transitions,
+            )
+        )
+    )
+
+
 def _edge_direction(
     transition: StateTransition,
     source: str,
@@ -440,4 +488,6 @@ __all__ = [
     "ReactionNetwork",
     "StateTransition",
     "compile_chemical_pathway",
+    "compile_pathway_beats",
+    "PathwayBeat",
 ]

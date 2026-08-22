@@ -11,11 +11,13 @@ import pytest
 
 from chemanimate.models import (
     ChemicalState,
+    PathwayBeat,
     ReactionNetwork,
     StateTransition,
     Step,
     Term,
     compile_chemical_pathway,
+    compile_pathway_beats,
 )
 
 
@@ -207,6 +209,33 @@ class TestCompileChemicalPathway:
         assert automatic.transition_ids == ("first",)
         assert explicit.transition_ids == ("second",)
 
+    def test_compile_pathway_beats_follow_the_pathway(self, network):
+        pathway = compile_chemical_pathway(
+            network, transition_ids=("ab", "bc"), source="a", target="c"
+        )
+        beats = compile_pathway_beats(pathway)
+        assert len(beats) == 2
+        first = beats[0]
+        assert isinstance(first, PathwayBeat)
+        assert first.index == 0
+        assert first.source.key == "a"
+        assert first.target.key == "b"
+        assert first.transition.key == "ab"
+        assert first.step.key == "ab"
+        assert not first.reversed
+        assert beats[1].index == 1
+        assert beats[1].source.key == "b"
+        assert beats[1].target.key == "c"
+
+    def test_reversed_beats_keep_the_edge_flag(self, network):
+        pathway = compile_chemical_pathway(
+            network, transition_ids=("ab",), source="b"
+        )
+        beat = compile_pathway_beats(pathway)[0]
+        assert beat.reversed
+        assert beat.source.key == "b"
+        assert beat.target.key == "a"
+
 
 class TestDemoNetwork:
     def test_mescaline_citrate_balances_and_compiles(self):
@@ -253,8 +282,89 @@ class TestDemoNetwork:
 
         network = cielo_from_water_network()
         assert network.validate() == []
+        assert [term.key for term in network.states[0].composition] == [
+            "mescaline_salt",
+            "lime",
+            "water",
+        ]
         pathway = cielo_from_water_pathway()
         assert pathway.transition_ids == CIELO_FROM_WATER_TRANSITION_PATH
+        assert pathway.state_ids[0] == "wet"
+        assert pathway.state_ids[-1] == "crystal"
+
+    def test_mescaline_fumarate_balances_and_compiles(self):
+        from chemanimate.demos.cielo_fumarate_chemistry import (
+            MESCALINE_FUMARATE_TRANSITION_PATH,
+            mescaline_fumarate_network,
+            mescaline_fumarate_pathway,
+        )
+
+        network = mescaline_fumarate_network()
+        assert network.validate() == []
+        pathway = mescaline_fumarate_pathway()
+        assert pathway.transition_ids == MESCALINE_FUMARATE_TRANSITION_PATH
+        assert pathway.state_ids[0] == "acidic"
+        assert pathway.state_ids[-1] == "oil"
+
+    def test_fumarate_storyboard_steps_balance_and_map_the_salt(self):
+        from chemanimate.demos.cielo_chemistry import (
+            DEPROTONATE_POWDER_STEP,
+            DEPROTONATE_STEP,
+            LIME_STEP,
+            MESCALINIUM,
+            OIL_OUT_STEP,
+        )
+        from chemanimate.demos.cielo_fumarate_chemistry import (
+            CRYSTAL_STEP,
+            FUMARATE,
+            MESCALINE_FUMARATE,
+            SALT_STEP,
+        )
+
+        for step in (
+            LIME_STEP,
+            DEPROTONATE_STEP,
+            DEPROTONATE_POWDER_STEP,
+            OIL_OUT_STEP,
+            SALT_STEP,
+            CRYSTAL_STEP,
+        ):
+            assert step.warnings() == [], step.warnings()
+        assert DEPROTONATE_POWDER_STEP.substrate.key == "mescaline_salt"
+        assert DEPROTONATE_POWDER_STEP.substrate.tex == "(MesH)X"
+        assert SALT_STEP.atom_changes
+        assert SALT_STEP.smarts
+        assert [term.key for term in SALT_STEP.reactants] == ["mescaline", "fumaric_acid"]
+        assert SALT_STEP.reactants[0].count == 2
+        assert [term.key for term in SALT_STEP.products] == [
+            "mescalinium",
+            "fumarate",
+        ]
+        assert SALT_STEP.products[0].count == 2
+        assert SALT_STEP.product.canonical_smiles == MESCALINIUM.canonical_smiles
+        assert SALT_STEP.products[1].canonical_smiles == FUMARATE.canonical_smiles
+        assert CRYSTAL_STEP.kind == "association"
+        assert CRYSTAL_STEP.reactants[0].count == 2
+        assert MESCALINE_FUMARATE.hydrate == 0
+        assert MESCALINE_FUMARATE.tex == "(MesH)2Fum"
+
+    def test_cielo_fumarate_from_water_balances_and_compiles(self):
+        from chemanimate.demos.cielo_fumarate_chemistry import (
+            CIELO_FUMARATE_FROM_WATER_TRANSITION_PATH,
+            cielo_fumarate_from_water_network,
+            cielo_fumarate_from_water_pathway,
+        )
+
+        network = cielo_fumarate_from_water_network()
+        assert network.validate() == []
+        assert [term.key for term in network.states[0].composition] == [
+            "mescaline_salt",
+            "lime",
+            "water",
+        ]
+        assert network.states[-1].composition[0].tex == "(MesH)2Fum"
+        pathway = cielo_fumarate_from_water_pathway()
+        assert pathway.transition_ids == CIELO_FUMARATE_FROM_WATER_TRANSITION_PATH
         assert pathway.state_ids[0] == "wet"
         assert pathway.state_ids[-1] == "crystal"
 

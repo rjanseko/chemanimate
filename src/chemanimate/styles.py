@@ -36,11 +36,19 @@ class Palette:
 
 PALETTE = Palette()
 
-BOND_WIDTH = 4.0
+BOND_WIDTH = 3.4
 BOND_GAP = 0.105
-HETERO_TRIM = 0.18
-LABEL_FONT_SIZE = 25
-CHARGE_FONT_SIZE = 28
+HETERO_TRIM = 0.20
+CARBON_RADIUS = 0.10
+HETERO_RADIUS = 0.20
+HYDROGEN_RADIUS = 0.14
+# On-screen O–H length for hydroxide / water after organic scaling.
+COMPACT_INORGANIC_BOND = 0.50
+ATOM_FILL = "#141A22"
+LABEL_FONT_SIZE = 20
+CHARGE_FONT_SIZE = 22
+IONIC_DOT_SPACING = 0.15
+IONIC_DOT_RADIUS = 0.032
 
 
 class FrozenMapping(Mapping[K, V], Generic[K, V]):
@@ -73,6 +81,7 @@ ELEMENT_COLOR: Mapping[str, str] = FrozenMapping(
         "C": PALETTE.muted,
         "N": PALETTE.cation,
         "O": PALETTE.anion,
+        "Ca": PALETTE.cation,
         "F": "#95E454",
         "Cl": "#95E454",
         "Br": PALETTE.anion,
@@ -99,11 +108,18 @@ def charge_label_text(charge: int) -> str:
 
 
 __all__ = [
+    "ATOM_FILL",
     "BOND_GAP",
     "BOND_WIDTH",
+    "CARBON_RADIUS",
     "CHARGE_FONT_SIZE",
+    "COMPACT_INORGANIC_BOND",
     "ELEMENT_COLOR",
+    "HETERO_RADIUS",
     "HETERO_TRIM",
+    "HYDROGEN_RADIUS",
+    "IONIC_DOT_RADIUS",
+    "IONIC_DOT_SPACING",
     "LABEL_FONT_SIZE",
     "PALETTE",
     "Palette",

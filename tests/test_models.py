@@ -302,8 +302,215 @@ def test_mol_from_term_keeps_salt_fragments_comparable():
     assert min(spans) > max(spans) * 0.35
 
 
+def test_ensure_3d_coords_embeds_a_single_molecule():
+    from chemanimate.models.chemistry import ensure_3d_coords, extract_atoms
+
+    mol = ensure_3d_coords(mol_from_smiles(MESCALINE))
+    assert mol.GetNumConformers() == 1
+    assert any(atom.GetSymbol() == "H" for atom in mol.GetAtoms())
+    positions = np.stack([atom.position for atom in extract_atoms(mol)])
+    assert float(np.ptp(positions[:, 2])) > 0.5
+
+
+def test_ensure_3d_coords_packs_salt_contacts():
+    from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
+    from chemanimate.drawing.molecule import ionic_contact_pairs
+    from chemanimate.models.chemistry import (
+        contact_approach,
+        ensure_3d_coords,
+        extract_atoms,
+        extract_bonds,
+        mol_from_term,
+    )
+
+    mol = ensure_3d_coords(mol_from_term(MESCALINE_CITRATE))
+    atoms = extract_atoms(mol)
+    bonds = extract_bonds(mol)
+    pairs = ionic_contact_pairs(atoms, bonds)
+    assert len(pairs) == 1
+    by_index = {atom.index: atom for atom in atoms}
+    begin, end = pairs[0]
+    span = float(np.linalg.norm(by_index[begin].position - by_index[end].position))
+    assert 2.4 < span < 3.2
+    toward = by_index[end].position - by_index[begin].position
+    toward /= np.linalg.norm(toward)
+    for index, expected in ((begin, toward), (end, -toward)):
+        approach = contact_approach(atoms, bonds, index)
+        if approach is None:
+            continue
+        assert float(np.dot(approach, expected)) > 0.85
+
+
+def test_ensure_3d_coords_packs_hemifumarate_sandwich():
+    from chemanimate.demos.cielo_fumarate_chemistry import MESCALINE_FUMARATE
+    from chemanimate.drawing.molecule import ionic_contact_pairs
+    from chemanimate.models.chemistry import (
+        ensure_3d_coords,
+        extract_atoms,
+        extract_bonds,
+        mol_from_term,
+    )
+
+    mol = ensure_3d_coords(mol_from_term(MESCALINE_FUMARATE))
+    atoms = extract_atoms(mol)
+    pairs = ionic_contact_pairs(atoms, extract_bonds(mol))
+    assert len(pairs) == 2
+    by_index = {atom.index: atom for atom in atoms}
+    for begin, end in pairs:
+        span = float(np.linalg.norm(by_index[begin].position - by_index[end].position))
+        assert 2.4 < span < 3.2
+    nitrogens = [atom.position for atom in atoms if atom.symbol == "N"]
+    anion = np.mean(
+        [atom.position for atom in atoms if atom.formal_charge < 0], axis=0
+    )
+    left, right = (pos - anion for pos in nitrogens)
+    assert float(np.dot(left, right)) < 0
+
+
+def test_ensure_3d_coords_packs_lime():
+    from chemanimate.demos.cielo_chemistry import LIME
+    from chemanimate.models.chemistry import ensure_3d_coords, extract_atoms, mol_from_term
+
+    mol = ensure_3d_coords(mol_from_term(LIME))
+    atoms = extract_atoms(mol)
+    calcium = next(atom.position for atom in atoms if atom.symbol == "Ca")
+    oxygens = [atom.position for atom in atoms if atom.symbol == "O"]
+    assert len(oxygens) == 2
+    distances = [float(np.linalg.norm(oxygen - calcium)) for oxygen in oxygens]
+    assert all(2.1 < distance < 2.7 for distance in distances)
+    assert float(np.dot(oxygens[0] - calcium, oxygens[1] - calcium)) < 0
+
+
+def test_ensure_3d_coords_keeps_hydrate_water_off_the_ions():
+    from rdkit import Chem
+
+    from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
+    from chemanimate.models.chemistry import ensure_3d_coords, extract_atoms, mol_from_term
+
+    mol = ensure_3d_coords(mol_from_term(MESCALINE_CITRATE))
+    positions = np.stack([atom.position for atom in extract_atoms(mol)])
+    water = None
+    ions = []
+    for fragment in Chem.GetMolFrags(mol):
+        symbols = {mol.GetAtomWithIdx(index).GetSymbol() for index in fragment}
+        if symbols <= {"O", "H"} and len(fragment) == 3:
+            water = list(fragment)
+        else:
+            ions.extend(fragment)
+    assert water is not None
+    water_pos = positions[water]
+    ion_pos = positions[ions]
+    nearest = float(
+        min(np.linalg.norm(w - ion) for w in water_pos for ion in ion_pos)
+    )
+    assert nearest > 1.4
+    anion_z = np.mean(
+        [atom.position[2] for atom in extract_atoms(mol) if atom.formal_charge < 0]
+    )
+    water_o = next(
+        atom.position[2]
+        for atom in extract_atoms(mol)
+        if atom.symbol == "O" and atom.index in set(water)
+    )
+    assert water_o > anion_z + 1.5
+
+
+def test_ionic_contact_pairs_skip_neutral_fragments():
+    from chemanimate.demos.cielo_chemistry import LIME, MESCALINE_CITRATE
+    from chemanimate.drawing.molecule import ionic_contact_pairs
+    from chemanimate.models.chemistry import mol_from_term
+
+    benzene = ensure_2d_coords(mol_from_smiles("c1ccccc1"))
+    assert ionic_contact_pairs(extract_atoms(benzene), extract_bonds(benzene)) == ()
+
+    lime = mol_from_term(LIME)
+    lime_pairs = ionic_contact_pairs(extract_atoms(lime), extract_bonds(lime))
+    assert len(lime_pairs) == 2
+    calcium = next(atom.index for atom in extract_atoms(lime) if atom.symbol == "Ca")
+    assert all(calcium in pair for pair in lime_pairs)
+
+    salt = mol_from_term(MESCALINE_CITRATE)
+    salt_pairs = ionic_contact_pairs(extract_atoms(salt), extract_bonds(salt))
+    assert len(salt_pairs) == 1
+
+
+def test_molecule_draws_ionic_contacts_on_salts():
+    from manim import Dot, VGroup
+
+    from chemanimate.demos.cielo_chemistry import LIME, MESCALINE_CITRATE
+    from chemanimate.demos.cielo_fumarate_chemistry import MESCALINE_FUMARATE
+
+    benzene = Molecule("c1ccccc1")
+    assert benzene._ionic_pairs == ()
+    assert len(benzene.ionic) == 0
+
+    lime = Molecule(LIME)
+    assert len(lime._ionic_pairs) == 2
+    assert len(lime.ionic) == 2
+    for begin, end in lime._ionic_pairs:
+        assert not lime.has_bond(begin, end)
+        assert lime.has_ionic_contact(begin, end)
+        contact = lime.ionic_contact(begin, end)
+        assert isinstance(contact, VGroup)
+        assert any(isinstance(mob, Dot) for mob in contact)
+
+    citrate = Molecule(MESCALINE_CITRATE)
+    fumarate = Molecule(MESCALINE_FUMARATE)
+    assert len(citrate._ionic_pairs) == 1
+    assert len(fumarate._ionic_pairs) == 2
+    assert citrate.ionic[0] in citrate.get_family()
+    for salt in (citrate, fumarate):
+        by_index = {atom.index: atom for atom in salt._atom_records}
+        for begin, end in salt._ionic_pairs:
+            span = float(
+                np.linalg.norm(by_index[begin].position - by_index[end].position)
+            )
+            assert span < 3.2
+
+
+def test_ionic_contacts_align_cn_and_co_approaches():
+    from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
+    from chemanimate.demos.cielo_fumarate_chemistry import MESCALINE_FUMARATE
+    from chemanimate.models.chemistry import contact_approach
+
+    for term in (MESCALINE_CITRATE, MESCALINE_FUMARATE):
+        salt = Molecule(term)
+        by_index = {atom.index: atom for atom in salt._atom_records}
+        for begin, end in salt._ionic_pairs:
+            toward = by_index[end].position - by_index[begin].position
+            toward[2] = 0.0
+            toward /= np.linalg.norm(toward[:2])
+            for index, expected in ((begin, toward), (end, -toward)):
+                approach = contact_approach(
+                    salt._atom_records, salt._bond_records, index
+                )
+                if approach is None:
+                    continue
+                assert float(np.dot(approach[:2], expected[:2])) > 0.85
+
+
+def test_skeleton_carbons_are_vertices_and_heteros_are_filled_disks():
+    from manim import Circle, Text
+
+    from chemanimate.styles import element_color
+
+    benzene = Molecule("c1ccccc1")
+    for index in benzene.atom_indices:
+        parts = benzene.atom(index).submobjects
+        assert not any(type(mob) is Circle for mob in parts)
+        assert not any(isinstance(mob, Text) and mob.text == "C" for mob in parts)
+
+    water = Molecule(Term("water", "O", tex="H2O", phase="l"))
+    oxygen = next(atom for atom in water._atom_records if atom.symbol == "O")
+    parts = water.atom(oxygen.index).submobjects
+    disk = next(mob for mob in parts if type(mob) is Circle)
+    assert disk.get_fill_color().to_hex().upper() == element_color("O").upper()
+    assert any(isinstance(mob, Text) and mob.text == "O" for mob in parts)
+
+
 def test_inorganic_ions_draw_explicit_hydrogens_and_all_salt_parts():
     from chemanimate.models.chemistry import mol_from_term
+    from chemanimate.styles import COMPACT_INORGANIC_BOND
 
     hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
     lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
@@ -320,12 +527,38 @@ def test_inorganic_ions_draw_explicit_hydrogens_and_all_salt_parts():
     assert oxygen.formal_charge == -1
     assert hydrogen.formal_charge == 0
     bond_len = float(np.linalg.norm(oxygen.position - hydrogen.position))
-    assert bond_len > 0.8
+    assert abs(bond_len - COMPACT_INORGANIC_BOND) < 0.05
+    pos = {atom.index: atom.position for atom in drawn_lime._atom_records}
+    sym = {atom.index: atom.symbol for atom in drawn_lime._atom_records}
+    lime_oh = [
+        float(np.linalg.norm(pos[bond.begin] - pos[bond.end]))
+        for bond in drawn_lime._bond_records
+        if {sym[bond.begin], sym[bond.end]} == {"O", "H"}
+    ]
+    assert lime_oh and all(abs(length - COMPACT_INORGANIC_BOND) < 0.05 for length in lime_oh)
     assert lime_symbols.count("Ca") == 1
     assert lime_symbols.count("O") == 2
     assert lime_symbols.count("H") == 2
     facts = mol_from_term(lime)
     assert facts.GetNumAtoms() == 5
+
+
+def test_lime_draws_as_compact_ho_ca_oh():
+    from chemanimate.demos.cielo_chemistry import LIME
+
+    lime = Molecule(LIME, target_span=2.2, min_source_span=2.2)
+    calcium = next(atom for atom in lime._atom_records if atom.symbol == "Ca")
+    oxygens = [atom for atom in lime._atom_records if atom.symbol == "O"]
+    assert len(oxygens) == 2
+    distances = [
+        float(np.linalg.norm(oxygen.position - calcium.position)) for oxygen in oxygens
+    ]
+    assert all(distance < 1.4 for distance in distances)
+    left = oxygens[0].position[:2] - calcium.position[:2]
+    right = oxygens[1].position[:2] - calcium.position[:2]
+    assert float(np.dot(left, right)) < 0
+    assert lime.width < 3.5
+    assert len(lime._ionic_pairs) == 2
 
 
 def test_step_animations_indicate_charge_change():

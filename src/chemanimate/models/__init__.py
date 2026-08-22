@@ -27,9 +27,11 @@ from chemanimate.models.chemistry import (
 from chemanimate.models.state import (
     ChemicalPathway,
     ChemicalState,
+    PathwayBeat,
     ReactionNetwork,
     StateTransition,
     compile_chemical_pathway,
+    compile_pathway_beats,
 )
 
 __all__ = [
@@ -42,12 +44,14 @@ __all__ = [
     "ChemicalState",
     "Conditions",
     "ElectronPush",
+    "PathwayBeat",
     "ReactionNetwork",
     "StateTransition",
     "Step",
     "Term",
     "center_and_scale",
     "compile_chemical_pathway",
+    "compile_pathway_beats",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",

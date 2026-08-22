@@ -1,4 +1,8 @@
-"""Headless Cielo chemistry: terms, SMARTS transforms, and the basing network."""
+"""Headless Cielo chemistry: terms, SMARTS transforms, and the basing network.
+
+From-water walks start as an unknown cactus mescaline salt ``(MesH)X``.
+The citrate basing network starts from known ``(MesH)H2Cit``.
+"""
 
 from __future__ import annotations
 
@@ -35,6 +39,10 @@ HYDROXIDE = Term("hydroxide", "[OH-]", tex="OH-")
 CALCIUM = Term("calcium", CALCIUM_ION_SMILES, tex="Ca^2+")
 LIME = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
 MESCALINIUM = Term("mescalinium", MESCALINIUM_SMILES, tex="MesH+")
+# Cactus powder: mescalinium with an unknown counterion. Same graph as MesH+.
+MESCALINE_SALT = Term(
+    "mescaline_salt", MESCALINIUM_SMILES, tex="(MesH)X", phase="s"
+)
 DIHYDROGEN_CITRATE = Term(
     "dihydrogen_citrate", DIHYDROGEN_CITRATE_SMILES, tex="H2Cit-"
 )
@@ -82,6 +90,19 @@ LIME_STEP = Step(
     reversible=True,
 )
 DEPROTONATE_STEP = MESCALINE_STEP.around(
+    key="deprotonate",
+    reagents=(HYDROXIDE.as_role("reagent"),),
+    coproducts=(WATER,),
+    reversible=True,
+    conditions=Conditions(note="OH-"),
+)
+DEPROTONATE_POWDER_STEP = transform(
+    MESCALINE_SALT,
+    AMMONIUM_DEPROTONATION,
+    key="mescaline",
+    tex="Mes",
+    phase="aq",
+).around(
     key="deprotonate",
     reagents=(HYDROXIDE.as_role("reagent"),),
     coproducts=(WATER,),
@@ -268,19 +289,19 @@ def mescaline_citrate_pathway() -> ChemicalPathway:
 
 
 def cielo_from_water_network() -> ReactionNetwork:
-    """Editorial states for water-on-crumbs through citrate crystals."""
+    """Editorial states: unknown cactus salt through citrate crystals."""
     states = (
         ChemicalState(
             "wet",
             "Wetted crumbs",
-            (MESCALINIUM, LIME, WATER),
+            (MESCALINE_SALT, LIME, WATER),
             phase="aq + s",
         ),
         ChemicalState(
             "alkaline",
             "Lime dissolved",
-            (MESCALINIUM, CALCIUM, HYDROXIDE),
-            phase="aq",
+            (MESCALINE_SALT, CALCIUM, HYDROXIDE),
+            phase="aq + s",
         ),
         ChemicalState(
             "freebase_aq",
@@ -309,7 +330,7 @@ def cielo_from_water_network() -> ReactionNetwork:
     )
     transitions = (
         StateTransition("lime_reservoir", "wet", "alkaline", LIME_STEP),
-        StateTransition("deprotonate", "alkaline", "freebase_aq", DEPROTONATE_STEP),
+        StateTransition("deprotonate", "alkaline", "freebase_aq", DEPROTONATE_POWDER_STEP),
         StateTransition("oil_out", "freebase_aq", "oil", OIL_OUT_STEP),
         StateTransition("citrate_salt", "oil", "salt", SALT_STEP),
         StateTransition("crystallize", "salt", "crystal", CRYSTAL_STEP),
@@ -335,6 +356,7 @@ __all__ = [
     "CIELO_FROM_WATER_TRANSITION_PATH",
     "CITRIC_ACID",
     "CRYSTAL_STEP",
+    "DEPROTONATE_POWDER_STEP",
     "DEPROTONATE_STEP",
     "DIHYDROGEN_CITRATE",
     "DIHYDROGEN_CITRATE_SMILES",
@@ -343,6 +365,7 @@ __all__ = [
     "MESCALINE_CITRATE",
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
+    "MESCALINE_SALT",
     "MESCALINE_STEP",
     "MESCALINE_SMILES",
     "MESCALINIUM",

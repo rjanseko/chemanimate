@@ -33,6 +33,10 @@ _LAZY = {
         "chemanimate.demos.cielo",
         "CieloFromWater",
     ),
+    "CieloFumarateFromWater": (
+        "chemanimate.demos.cielo_fumarate",
+        "CieloFumarateFromWater",
+    ),
 }
 
 
@@ -69,6 +73,7 @@ __all__ = [
     "PathwayPlayer",
     "PathwayOverlay",
     "CieloFromWater",
+    "CieloFumarateFromWater",
     "chemistry_label",
     "formula_to_tex",
     "__version__",

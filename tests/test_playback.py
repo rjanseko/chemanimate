@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from manim import FadeIn, Indicate, ReplacementTransform, Restore, ShowPassingFlash
+from manim import FadeIn, Indicate, ReplacementTransform, Restore, ShowPassingFlash, Text
 
 from chemanimate.drawing import ChemicalEquation, Molecule, PathwayOverlay, PathwayPlayer
 from chemanimate.drawing.playback import (
@@ -19,6 +19,7 @@ from chemanimate.models import (
     Step,
     Term,
     compile_chemical_pathway,
+    compile_pathway_beats as model_compile_pathway_beats,
     transform,
 )
 
@@ -59,6 +60,7 @@ def test_compile_pathway_beats_follow_the_pathway():
         network, transition_ids=("protonate",), source="gas", target="ion"
     )
     beats = compile_pathway_beats(pathway)
+    assert compile_pathway_beats is model_compile_pathway_beats
     assert len(beats) == 1
     beat = beats[0]
     assert beat.source.key == "gas"
@@ -109,6 +111,21 @@ def test_reactant_and_product_tracks_share_the_step():
     products = product_track(equation, molecule, product, step)
     assert any(isinstance(anim, Indicate) for anim in reactants)
     assert any(isinstance(anim, TransformMatchingAtoms) for anim in products)
+
+
+def test_dissolution_fades_ionic_contacts_without_flashing():
+    from manim import FadeOut, Indicate, Transform
+
+    from chemanimate.demos.cielo_chemistry import LIME, LIME_STEP
+
+    equation = ChemicalEquation.from_step(LIME_STEP)
+    lime = Molecule(LIME, target_span=1.8)
+    anims = reactant_track(equation, lime, LIME_STEP, mutate=False)
+    fades = [anim for anim in anims if isinstance(anim, FadeOut)]
+    assert len(fades) >= len(lime._ionic_pairs) == 2
+    assert all(not anim.remover for anim in fades)
+    assert not any(isinstance(anim, Indicate) for anim in anims)
+    assert any(isinstance(anim, Transform) for anim in anims)
 
 
 def test_mapped_morph_overlays_corresponding_atoms():
@@ -363,8 +380,30 @@ def test_cielo_from_water_player_walks_editorial_hops():
         == CIELO_FROM_WATER_TRANSITION_PATH
     )
     assert [beat.mapped for beat in player.beats] == [False, True, False, True, False]
-    assert player.beats[1].substrate.key == "mescalinium"
+    assert player.beats[1].substrate.key == "mescaline_salt"
+    assert player.beats[1].substrate.tex == "(MesH)X"
     assert player.beats[3].substrate.key == "mescaline"
+
+
+def test_cielo_fumarate_from_water_player_walks_editorial_hops():
+    from chemanimate.demos.cielo_fumarate_chemistry import (
+        CIELO_FUMARATE_FROM_WATER_TRANSITION_PATH,
+        cielo_fumarate_from_water_network,
+        cielo_fumarate_from_water_pathway,
+    )
+
+    player = PathwayPlayer(
+        cielo_fumarate_from_water_network(), cielo_fumarate_from_water_pathway()
+    )
+    assert (
+        tuple(beat.transition.key for beat in player.beats)
+        == CIELO_FUMARATE_FROM_WATER_TRANSITION_PATH
+    )
+    assert [beat.mapped for beat in player.beats] == [False, True, False, True, False]
+    assert player.beats[1].substrate.key == "mescaline_salt"
+    assert player.beats[3].step.key == "fumarate_salt"
+    assert player.beats[3].product.key == "mescalinium"
+    assert player.beats[4].step.kind == "association"
 
 
 def test_phase_hop_play_fades_products_without_morphing():
@@ -437,6 +476,69 @@ def test_gallery_draws_every_equation_term():
     assert [atom.symbol for atom in water._atom_records].count("H") == 2
 
 
+def test_gallery_salt_hop_restores_an_ionic_contact():
+    from chemanimate.demos.cielo_chemistry import LIME_STEP
+    from chemanimate.demos.cielo_fumarate_chemistry import CRYSTAL_STEP, SALT_STEP
+
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    player = PathwayPlayer(network, pathway, gallery_span=1.2)
+    player._stage_step(LIME_STEP)
+    assert player._ionic_items == []
+
+    player._stage_step(SALT_STEP)
+    assert len(player._ionic_items) == 1
+    line = player._ionic_items[0]
+    assert line in player.stage.get_family()
+    assert line.get_fill_opacity() == 0
+    cation = next(
+        mob
+        for mob in player._product_molecules
+        if mob.term is not None and mob.term.key == "mescalinium"
+    )
+    nitrogen = next(atom for atom in cation._atom_records if atom.symbol == "N")
+    nx = cation.atom(nitrogen.index).get_center()[0]
+    assert nx > 0.5 * (cation.get_left()[0] + cation.get_right()[0])
+
+    player._stage_step(CRYSTAL_STEP)
+    assert player._ionic_items == []
+    salt = next(
+        mob
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule)
+        and mob.term is not None
+        and mob.term.key == "mescaline_fumarate"
+    )
+    assert len(salt._ionic_pairs) == 2
+
+
+def test_wide_gallery_stacks_instead_of_shrinking_species():
+    from chemanimate.demos.cielo_chemistry import CRYSTAL_STEP
+
+    network = _tiny_network()
+    pathway = compile_chemical_pathway(
+        network, transition_ids=("protonate",), source="gas", target="ion"
+    )
+    player = PathwayPlayer(network, pathway, gallery_span=2.8)
+    player._stage_step(CRYSTAL_STEP)
+    mescalinium = next(
+        mob
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Molecule)
+        and mob.term is not None
+        and mob.term.key == "mescalinium"
+    )
+    arrow = next(
+        mob
+        for mob in player.gallery.get_family()
+        if isinstance(mob, Text) and getattr(mob, "text", None) == "→"
+    )
+    assert mescalinium.width > 1.6
+    assert arrow.get_center()[1] < mescalinium.get_center()[1] - 0.2
+
+
 def test_cielo_scene_plays_molecules_and_equations():
     import inspect
 
@@ -454,6 +556,20 @@ def test_cielo_scene_plays_molecules_and_equations():
     assert "WaterGlyph" not in source
     assert "RoundedRectangle" not in source
     assert "_act_network" not in source
+
+
+def test_cielo_fumarate_scene_plays_molecules_and_equations():
+    import inspect
+
+    from chemanimate.demos import cielo_fumarate
+
+    source = inspect.getsource(cielo_fumarate)
+    assert "PathwayPlayer" in source
+    assert "cielo_fumarate_from_water_pathway" in source
+    assert "show_graph=False" in source
+    assert "citrate" not in source
+    assert "step_animations" not in source
+    assert "ChemicalEquation" not in source
 
 
 def test_cielo_player_keeps_one_stage_root_on_a_real_scene():
@@ -493,7 +609,7 @@ def test_cielo_player_keeps_one_stage_root_on_a_real_scene():
                 )
 
             self.play = play
-            player.play(self, show_graph=False)
+            player.play(self, show_graph=False, hold_time=0)
 
     with tempconfig(
         {

@@ -121,7 +121,9 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 
 `PathwayPlayer` turns that walk into synchronized beats. Each hop is one
 `StateTransition`. When the equation is staged, every reactant and product is
-also drawn as a `Molecule`. Inorganic species such as water and hydroxide get
+also drawn as a `Molecule`. Wide steps stack the product row under the
+reactants instead of shrinking every species to fit one line. Inorganic
+species such as water and hydroxide get
 explicit hydrogens so they render as H–O–H / H–O⁻ rather than a lone oxygen.
 One `scene.play()` flashes the graph edge and pulses the reactants; a second
 `scene.play()` pulses the products and fades them in beside the arrow.
@@ -161,13 +163,18 @@ different subset.
 ```bash
 manim -pql src/chemanimate/demos/cielo.py CieloFromWater
 manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
+manim -pql src/chemanimate/demos/cielo_fumarate.py CieloFumarateFromWater
 ```
 
-**`CieloFromWater`** is the single Scene. `PathwayPlayer` walks the
-water-to-crystals pathway and, for each step, draws every species as a
+**`CieloFromWater`** is the citrate Scene. **`CieloFumarateFromWater`** is the
+same walk with fumaric acid. Both start from cactus powder as an unknown
+mescaline salt `(MesH)X` (the counterion is not identified). Citrate ends as
+the sesquihydrate; fumarate ends as anhydrous hemifumarate `(MesH)2Fum`.
+`PathwayPlayer` walks the pathway and, for each step, draws every species as a
 `Molecule` plus that step's chemical equation. Chemistry data lives in
-`demos/cielo_chemistry.py`. The acidic-to-oil basing network stays available
-as headless data; it is not the demo opening.
+`demos/cielo_chemistry.py` and `demos/cielo_fumarate_chemistry.py`. The
+acidic-to-oil basing networks stay available as headless data; they are not
+the demo opening.
 
 ## Tests
 
