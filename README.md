@@ -140,6 +140,4 @@ The lattice is packing stoichiometry, not a solved crystal.
 pytest
 ```
 
-Coverage includes public exports (and Manim-blocked headless imports), molecule
-models, styles, reagents/balance/SMARTS, reaction-network algorithms and pathway
-compilation, and a check that `mhchem.sty` is installed.
+Coverage is three files: public exports and mhchem (`test_api`), reagents/styles/Molecule (`test_models`), and reaction-network algorithms plus the demo integration check (`test_state`).

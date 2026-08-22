@@ -221,3 +221,28 @@ class TestDemoNetwork:
         assert pathway.transition_ids == MESCALINE_CITRATE_TRANSITION_PATH
         assert pathway.state_ids[0] == "acidic"
         assert pathway.state_ids[-1] == "oil"
+
+
+def test_circular_layout_covers_declared_order():
+    import numpy as np
+
+    from chemanimate.models import circular_layout
+
+    keys = ("a", "b", "c")
+    positions = circular_layout(keys)
+    assert tuple(positions) == keys
+    assert all(point.shape == (3,) for point in positions.values())
+    assert np.allclose(circular_layout(keys)["a"], positions["a"])
+
+
+def test_network_layout_requires_every_state():
+    import numpy as np
+
+    from chemanimate.models.state import ReactionNetworkMobject
+
+    with pytest.raises(KeyError, match="missing state"):
+        ReactionNetworkMobject._positions(
+            ("left", "right"),
+            radius=(1.0, 1.0),
+            layout={"left": np.zeros(3)},
+        )

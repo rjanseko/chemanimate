@@ -1,8 +1,9 @@
-"""Public API surface: lazy exports resolve and Manim-free paths stay Manim-free."""
+"""Public API surface, headless imports, and the TeX rendering requirement."""
 
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 
@@ -47,3 +48,19 @@ def test_headless_api_imports_with_manim_blocked():
         text=True,
     )
     assert done.returncode == 0, done.stderr
+
+
+def test_mhchem_is_installed():
+    kpsewhich = shutil.which("kpsewhich")
+    assert kpsewhich is not None, "TeX Live (kpsewhich) is required for rendering"
+
+    completed = subprocess.run(
+        [kpsewhich, "mhchem.sty"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert completed.returncode == 0
+    assert completed.stdout.strip(), (
+        "mhchem.sty is required; install the TeX Live chemistry collection"
+    )

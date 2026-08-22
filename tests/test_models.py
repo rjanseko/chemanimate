@@ -1,4 +1,4 @@
-"""Tests for chemanimate.models: records, RDKit helpers, and the Molecule mobject."""
+"""Chemistry records, styles, and the Molecule mobject."""
 
 from __future__ import annotations
 
@@ -136,27 +136,6 @@ def test_default_render_style_is_skeletal():
     assert molecule.render_style is DEFAULT_MOLECULE_RENDER_STYLE
 
 
-def test_circular_layout_covers_declared_order():
-    from chemanimate.models import circular_layout
-
-    keys = ("a", "b", "c")
-    positions = circular_layout(keys)
-    assert tuple(positions) == keys
-    assert all(point.shape == (3,) for point in positions.values())
-    assert np.allclose(circular_layout(keys)["a"], positions["a"])
-
-
-def test_network_layout_requires_every_state():
-    from chemanimate.models.state import ReactionNetworkMobject
-
-    with pytest.raises(KeyError, match="missing state"):
-        ReactionNetworkMobject._positions(
-            ("left", "right"),
-            radius=(1.0, 1.0),
-            layout={"left": np.zeros(3)},
-        )
-
-
 def test_with_style_preserves_geometry():
     molecule = Molecule(MESCALINE)
     alternate = molecule.with_style("presentation")
@@ -191,3 +170,70 @@ def test_chemical_equation_is_exported():
     assert "mhchem" in chem_tex_template().preamble
     for method in ("piece", "flash_anims", "unflash_anims", "reveal", "pulse"):
         assert callable(getattr(ChemicalEquation, method))
+
+
+def test_registry_lists_and_resolves_public_style_names():
+    from chemanimate.styles import (
+        DEFAULT_MOLECULE_RENDER_STYLE,
+        MoleculeRenderStyle,
+        list_molecule_render_styles,
+        resolve_molecule_render_style,
+    )
+
+    assert list_molecule_render_styles() == STYLE_NAMES
+    assert DEFAULT_MOLECULE_RENDER_STYLE.name == "skeletal"
+    assert resolve_molecule_render_style() is DEFAULT_MOLECULE_RENDER_STYLE
+    for name in STYLE_NAMES:
+        style = resolve_molecule_render_style(name)
+        assert isinstance(style, MoleculeRenderStyle)
+        assert style.name == name
+        assert resolve_molecule_render_style(name.replace("-", "_")) is style
+    with pytest.raises(ValueError, match="Unknown molecule render style"):
+        resolve_molecule_render_style("wireframe")
+
+
+def test_render_style_configuration_is_immutable():
+    from chemanimate.styles import resolve_molecule_render_style
+
+    style = resolve_molecule_render_style("skeletal")
+    with pytest.raises((AttributeError, TypeError)):
+        style.name = "changed"  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        style.colors["C"] = "#000000"  # type: ignore[index]
+
+
+def test_used_palettes_feed_the_render_styles():
+    from chemanimate.styles import (
+        CPK_HEX,
+        PRESENTATION,
+        PRESENTATION_HEX,
+        PRESENTATION_PALETTE,
+        SKELETAL,
+        resolve_molecule_render_style,
+    )
+
+    assert SKELETAL.colors is PRESENTATION_HEX
+    assert PRESENTATION.colors is PRESENTATION_HEX
+    assert resolve_molecule_render_style("ball-and-stick").colors is CPK_HEX
+    assert resolve_molecule_render_style("space-filling").colors is CPK_HEX
+    assert PRESENTATION_HEX["O"] == PRESENTATION_PALETTE.anion
+    assert CPK_HEX["O"] == "#FF0D0D"
+    assert CPK_HEX["N"] == "#3050F8"
+
+
+def test_presentation_stroke_follows_label_color():
+    from chemanimate.styles import PRESENTATION, resolve_molecule_render_style
+
+    balls = resolve_molecule_render_style("ball-and-stick")
+    assert PRESENTATION.stroke_color_for("O") == PRESENTATION.label_color
+    assert balls.stroke_color_for("O") == balls.color_for("O")
+
+
+def test_charge_label_text():
+    from chemanimate.styles import charge_label_text
+
+    assert charge_label_text(0) == ""
+    assert charge_label_text(1) == "+"
+    assert charge_label_text(-1) == "−"
+    assert charge_label_text(2) == "2+"
+    assert charge_label_text(-3) == "3−"
