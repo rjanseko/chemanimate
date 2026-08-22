@@ -11,7 +11,6 @@ import pytest
 
 import chemanimate
 import chemanimate.models as models
-import chemanimate.process as process
 
 
 def test_every_public_name_resolves():
@@ -19,21 +18,24 @@ def test_every_public_name_resolves():
         assert getattr(chemanimate, name) is not None, name
 
 
-def test_process_exports_only_the_headless_core():
-    assert set(process.__all__) == {
+def test_process_package_is_gone():
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("chemanimate.process")
+
+
+def test_state_types_live_on_models():
+    from chemanimate.models import state
+
+    for name in (
         "ChemicalPathway",
         "ChemicalState",
         "ReactionNetwork",
-        "Reagent",
         "StateTransition",
-        "Term",
         "compile_chemical_pathway",
-        "derive",
-        "reagent",
-    }
-    assert "ReactionNetworkMobject" not in process.__all__
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module("chemanimate.process.state_diagram")
+    ):
+        assert name in models.__all__
+        assert getattr(models, name) is getattr(state, name)
+        assert getattr(chemanimate, name) is getattr(state, name)
 
 
 def test_drawing_types_live_on_models():
@@ -51,26 +53,13 @@ def test_chemistry_models_have_canonical_models_exports():
     for name in ("Reagent", "Term", "derive", "reagent", "Atom", "Bond"):
         assert name in models.__all__
         assert getattr(models, name) is getattr(chemistry, name)
-    for name in ("Reagent", "Term", "derive", "reagent"):
-        assert getattr(process, name) is getattr(models, name)
 
 
-def test_runnable_scenes_are_exported():
-    from chemanimate import (
-        CieloFromWater,
-        MescalineReactionNetwork,
-        MoleculeStylesScene,
-        SesquihydrateLattice,
-    )
+def test_runnable_scene_is_exported():
+    from chemanimate import CieloFromWater
     from chemanimate.demos import CieloFromWater as CieloExport
-    from chemanimate.demos import MescalineReactionNetwork as NetworkExport
-    from chemanimate.demos import MoleculeStylesScene as StylesExport
-    from chemanimate.demos import SesquihydrateLattice as LatticeExport
 
-    assert StylesExport is MoleculeStylesScene
-    assert NetworkExport is MescalineReactionNetwork
     assert CieloExport is CieloFromWater
-    assert LatticeExport is SesquihydrateLattice
 
 
 def test_headless_api_imports_with_manim_blocked():
@@ -78,10 +67,9 @@ def test_headless_api_imports_with_manim_blocked():
         "import sys; sys.modules['manim'] = None; "
         "from chemanimate.styles import "
         "list_molecule_render_styles, resolve_molecule_render_style, THEMES; "
-        "from chemanimate.models import Term, reagent; "
+        "from chemanimate.models import Term, reagent, ReactionNetwork, "
+        "compile_chemical_pathway; "
         "from chemanimate.models.chemistry import Atom, Bond, mol_from_smiles; "
-        "from chemanimate.process import "
-        "ReactionNetwork, compile_chemical_pathway; "
         "from chemanimate import ReactionNetwork as RootNetwork; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "

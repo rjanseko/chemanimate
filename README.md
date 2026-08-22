@@ -55,21 +55,19 @@ balls = mol.with_style("ball-and-stick")
 ```
 src/chemanimate/
 ├── styles.py     Element palettes, render treatments, scene colors
-├── models/       Structure records, reagents, Molecule, network drawing
-├── process/      ReactionNetwork, ChemicalPathway (headless)
-└── demos/        Narratives and runnable Scenes
+├── models/       Records, reagents, reaction networks, Molecule, network drawing
+└── demos/        CieloFromWater — styles, network, water-to-crystals
 ```
 
 | Package | Role |
 | --- | --- |
-| **`chemanimate.models`** | RDKit helpers, reagents/terms, `Molecule`, `ReactionNetworkMobject` |
+| **`chemanimate.models`** | RDKit helpers, reagents, `ReactionNetwork`, `Molecule`, `ReactionNetworkMobject` |
 | **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
-| **`chemanimate.process`** | Headless reaction network and pathway compilation |
-| **`chemanimate.demos`** | Example chemistry and Scenes |
+| **`chemanimate.demos`** | One Scene: styles, basing network, conceptual CIELO path |
 
-`chemanimate.process` is headless on disk. Manim pieces
-(`ReactionNetworkMobject`, `Molecule`, demo Scenes) load lazily from
-`chemanimate.models` and the top-level `chemanimate` package.
+Chemistry modeling never imports Manim. Drawing types (`Molecule`,
+`ReactionNetworkMobject`, `CieloFromWater`) load lazily. Graph types live in
+`models/state.py`.
 
 ## Reaction networks
 
@@ -87,8 +85,7 @@ Transitions may be reversible, reciprocal, self-looping, or cyclic. A pathway
 is always linear: `state → transition → state → …`.
 
 ```python
-from chemanimate.models import Term, reagent
-from chemanimate.process import compile_chemical_pathway
+from chemanimate.models import Term, reagent, compile_chemical_pathway
 from chemanimate.demos import mescaline_citrate_network
 
 oh = reagent("hydroxide", "[OH-]", tex="OH-", phase="aq")
@@ -119,27 +116,21 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 
 `ReactionNetworkMobject` builds cards and routed edges and exposes animation
 factories (`focus_state`, `animate_transition`, `unfocus`). Pass `layout=` to
-place nodes; the default is `circular_layout()`. Scene timing stays in demos
-— see `MescalineReactionNetwork`.
+place nodes; the default is `circular_layout()`. Scene timing stays in the
+demo — see `CieloFromWater`.
 
-## Demos
+## Demo
 
 ```bash
-manim -pql src/chemanimate/demos/state_diagram.py MescalineReactionNetwork
-manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
-manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
-manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
+manim -pql src/chemanimate/demos/cielo.py CieloFromWater
+manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 ```
 
-- **`MescalineReactionNetwork`** — basing reaction network and its canonical pathway.
-- **`CieloFromWater`** — conceptual CIELO narrative (water, lime, freebase,
-  partition, citrate, schematic lattice).
-- **`SesquihydrateLattice`** — crystallization beat alone
-  (`(MesH)H2Cit * 1.5 H2O`; schematic packing, not a solved crystal).
-- **`MoleculeStylesScene`** — one mescaline geometry in all four render styles.
-
-Chemistry data for the network stories lives in `demos.mescaline` and
-`demos.cactus`; the library does not hard-code a specific molecule.
+**`CieloFromWater`** is the single Scene: four mescaline render styles, the
+basing reaction network and its canonical pathway, then the conceptual path
+from water-on-crumbs through partition to a schematic
+`(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives in that same script.
+The lattice is packing stoichiometry, not a solved crystal.
 
 ## Tests
 

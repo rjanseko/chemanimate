@@ -2,7 +2,15 @@
 
 from importlib import import_module
 
-from chemanimate.models import Atom, Bond
+from chemanimate.models import (
+    Atom,
+    Bond,
+    ChemicalPathway,
+    ChemicalState,
+    ReactionNetwork,
+    StateTransition,
+    compile_chemical_pathway,
+)
 from chemanimate.styles import (
     DEFAULT_MOLECULE_RENDER_STYLE,
     MoleculeRenderStyle,
@@ -12,13 +20,6 @@ from chemanimate.styles import (
     list_molecule_render_styles,
     list_themes,
     resolve_molecule_render_style,
-)
-from chemanimate.process import (
-    ChemicalPathway,
-    ChemicalState,
-    ReactionNetwork,
-    StateTransition,
-    compile_chemical_pathway,
 )
 
 _LAZY = {
@@ -30,20 +31,8 @@ _LAZY = {
         "chemanimate.models.network",
         "ReactionNetworkMobject",
     ),
-    "MoleculeStylesScene": (
-        "chemanimate.demos.molecule_styles",
-        "MoleculeStylesScene",
-    ),
-    "MescalineReactionNetwork": (
-        "chemanimate.demos.state_diagram",
-        "MescalineReactionNetwork",
-    ),
-    "SesquihydrateLattice": (
-        "chemanimate.demos.sesquihydrate_lattice",
-        "SesquihydrateLattice",
-    ),
     "CieloFromWater": (
-        "chemanimate.demos.cielo_from_water",
+        "chemanimate.demos.cielo",
         "CieloFromWater",
     ),
 }
@@ -78,9 +67,6 @@ __all__ = [
     "ReactionNetworkMobject",
     "compile_chemical_pathway",
     "CieloFromWater",
-    "MescalineReactionNetwork",
-    "MoleculeStylesScene",
-    "SesquihydrateLattice",
     "chemistry_label",
     "formula_to_tex",
     "__version__",

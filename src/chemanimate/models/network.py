@@ -19,7 +19,7 @@ from manim import (
 )
 
 from chemanimate.models.equation import chem_tex_template, formula_to_tex
-from chemanimate.process.state import (
+from chemanimate.models.state import (
     ChemicalState,
     ReactionNetwork,
     StateTransition,

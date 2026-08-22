@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from chemanimate.models import Term, derive, reagent
-from chemanimate.process import StateTransition
+from chemanimate.models import Term, derive, reagent, StateTransition
 
 
 def test_reagent_reports_rdkit_facts_and_hydrate_composition():

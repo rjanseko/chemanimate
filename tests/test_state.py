@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import pytest
 
-from chemanimate.models import Term, reagent
-from chemanimate.process import (
+from chemanimate.models import (
     ChemicalState,
     ReactionNetwork,
     StateTransition,
+    Term,
     compile_chemical_pathway,
+    reagent,
 )
 
 
@@ -174,7 +175,7 @@ class TestCompileChemicalPathway:
 
 class TestDemoNetwork:
     def test_mescaline_citrate_balances_and_compiles(self):
-        from chemanimate.demos.mescaline import (
+        from chemanimate.demos.cielo import (
             MESCALINE_CITRATE_TRANSITION_PATH,
             mescaline_citrate_network,
             mescaline_citrate_pathway,
