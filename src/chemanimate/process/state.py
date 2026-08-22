@@ -1,8 +1,9 @@
-"""Headless chemical state diagrams with cyclic graph algorithms.
+"""Reaction networks: chemical states connected by transitions.
 
-States describe chemically meaningful populations or phases.  Transitions
-describe reactions/operations between them. The graph is intentionally allowed
-to contain equilibria, reciprocal edges and cycles.
+A network is the full graph. States describe chemically meaningful
+populations or phases. Transitions describe reactions or operations
+between them. Equilibria, reciprocal edges, and cycles are allowed.
+A pathway is one selected route through the network.
 """
 
 from __future__ import annotations
@@ -109,8 +110,8 @@ class StateTransition:
 
 
 @dataclass
-class ChemicalStateDiagram:
-    """A directed, cycle-aware graph of chemical states and transitions."""
+class ReactionNetwork:
+    """The full graph of chemical states and the hops between them."""
 
     title: str
     states: tuple[ChemicalState, ...]

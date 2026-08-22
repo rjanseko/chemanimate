@@ -22,10 +22,10 @@ from chemanimate.demos.mescaline import (
 from chemanimate.models import Term, reagent
 from chemanimate.process import (
     ChemicalState,
-    ChemicalStateDiagram,
-    StatePathway,
+    ReactionNetwork,
+    ChemicalPathway,
     StateTransition,
-    compile_state_pathway,
+    compile_chemical_pathway,
 )
 
 
@@ -109,8 +109,8 @@ CACTUS_TO_CRYSTALS_ACTS = (
 )
 
 
-def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
-    """Return the semantic state graph used as the video's only roadmap."""
+def cactus_to_citrate_network() -> ReactionNetwork:
+    """Return the reaction network used as the video's only roadmap."""
 
     states = (
         ChemicalState(
@@ -260,18 +260,18 @@ def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(CITRATE_SALT),),
         ),
     )
-    return ChemicalStateDiagram(
+    return ReactionNetwork(
         title="From water addition to citrate crystals",
         states=states,
         transitions=transitions,
     )
 
 
-def cactus_to_citrate_pathway() -> StatePathway:
+def cactus_to_citrate_pathway() -> ChemicalPathway:
     """Compile the deterministic water-addition-to-crystal traversal."""
 
-    return compile_state_pathway(
-        cactus_to_citrate_state_diagram(),
+    return compile_chemical_pathway(
+        cactus_to_citrate_network(),
         transition_ids=CACTUS_TO_CRYSTALS_TRANSITION_PATH,
         source="dry_mix",
         target="crystals",
@@ -283,5 +283,5 @@ __all__ = [
     "CACTUS_TO_CRYSTALS_TRANSITION_PATH",
     "ConceptualAct",
     "cactus_to_citrate_pathway",
-    "cactus_to_citrate_state_diagram",
+    "cactus_to_citrate_network",
 ]

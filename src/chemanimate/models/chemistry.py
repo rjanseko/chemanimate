@@ -3,7 +3,7 @@
 Atom/Bond helpers feed :class:`~chemanimate.models.molecule.Molecule`.
 :class:`Reagent` is a multiset of RDKit components, so ions, salts and
 fractional hydrates (``1.5 H2O``) all describe one bench-level species.
-State diagrams in ``chemanimate.process`` consume those chemistry models.
+Reaction networks in ``chemanimate.process`` consume those chemistry models.
 """
 
 from __future__ import annotations

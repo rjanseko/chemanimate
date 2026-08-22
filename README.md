@@ -3,11 +3,11 @@
 Small-molecule visualization for [Manim Community](https://www.manim.community/)
 powered by [RDKit](https://www.rdkit.org/).
 
-Turn a SMILES string into an animatable Manim `VGroup`, or model a cyclic
-chemical state space as a headless graph and render a deterministic traversal.
+Turn a SMILES string into an animatable Manim `VGroup`, or model a
+reaction network as a headless graph and render one pathway through it.
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
-`StateDiagramMobject`, demo Scenes) load lazily. Canonical SMILES, formulas,
+`ReactionNetworkMobject`, demo Scenes) load lazily. Canonical SMILES, formulas,
 masses, charges, and reaction SMARTS come from RDKit. Chemical labels require
 the TeX `mhchem` package.
 
@@ -56,7 +56,7 @@ balls = mol.with_style("ball-and-stick")
 src/chemanimate/
 ├── styles.py     Element palettes, AtomStyle, presentation scene colors
 ├── models/       Structure records, reagents, Molecule, mhchem labels
-├── process/      ChemicalStateDiagram, StatePathway, state-diagram Manim
+├── process/      ReactionNetwork, ChemicalPathway, network Manim
 └── demos/        Narratives and runnable Scenes
 ```
 
@@ -64,31 +64,32 @@ src/chemanimate/
 | --- | --- |
 | **`chemanimate.models`** | RDKit helpers, reagents/terms, `Molecule`, chemical notation |
 | **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
-| **`chemanimate.process`** | Headless state graph and pathway compilation |
+| **`chemanimate.process`** | Headless reaction network and pathway compilation |
 | **`chemanimate.demos`** | Example chemistry and Scenes |
 
 `chemanimate.process` exports only headless types. Manim pieces
-(`StateDiagramMobject`, `Molecule`, demo Scenes) stay lazy on the top-level
+(`ReactionNetworkMobject`, `Molecule`, demo Scenes) stay lazy on the top-level
 `chemanimate` package.
 
-## Chemical state diagrams
+## Reaction networks
 
-The main process product is a **cyclic state diagram** compiled into a linear
-pathway, then drawn by `StateDiagramMobject`:
+The main process product is a **reaction network** — the full graph of states
+and hops. `compile_chemical_pathway()` selects one route through that network.
+`ReactionNetworkMobject` draws it:
 
 ```
-reagent() / Term  →  ChemicalStateDiagram  →  compile_state_pathway()  →  Scene
-                              ↓
-                     StateDiagramMobject
+reagent() / Term  →  ReactionNetwork  →  compile_chemical_pathway()  →  Scene
+                           ↓
+                  ReactionNetworkMobject
 ```
 
-Transitions may be reversible, reciprocal, self-looping, or cyclic. Pathways are
-always linear: `state → transition → state → …`.
+Transitions may be reversible, reciprocal, self-looping, or cyclic. A pathway
+is always linear: `state → transition → state → …`.
 
 ```python
 from chemanimate.models import Term, reagent
-from chemanimate.process import compile_state_pathway
-from chemanimate.demos import mescaline_citrate_state_diagram
+from chemanimate.process import compile_chemical_pathway
+from chemanimate.demos import mescaline_citrate_network
 
 oh = reagent("hydroxide", "[OH-]", tex="OH-", phase="aq")
 mes = reagent(
@@ -98,45 +99,45 @@ mes = reagent(
     phase="aq",
 )
 
-model = mescaline_citrate_state_diagram()
-model.shortest_path("acidic", "oil")
-model.strongly_connected_components
-model.validate()  # [] when transitions balance
+network = mescaline_citrate_network()
+network.shortest_path("acidic", "oil")
+network.strongly_connected_components
+network.validate()  # [] when transitions balance
 
 # Editorial pathway, or omit transition_ids and pass source=/target= for BFS
-pathway = compile_state_pathway(model, source="acidic", target="oil")
+pathway = compile_chemical_pathway(network, source="acidic", target="oil")
 ```
 
 `Reagent` exposes canonical SMILES, formula, mass, and charge.
 `StateTransition` is the single operation model and checks atom and charge
 balance directly. Labels use `mhchem` (`\ce{...}`).
 
-`compile_state_pathway()` accepts explicit `transition_ids` or a `source` /
+`compile_chemical_pathway()` accepts explicit `transition_ids` or a `source` /
 `target` pair. Reversible edges may be traversed backwards; irreversible ones
-may not. The resulting `StatePathway` stores one validated segment sequence;
-`states`, `transitions`, and reversal flags are derived properties.
+may not. The resulting `ChemicalPathway` is one ordered walk of
+`ChemicalState`s through the network.
 
-`StateDiagramMobject` builds cards and routed edges and exposes animation
+`ReactionNetworkMobject` builds cards and routed edges and exposes animation
 factories (`focus_state`, `animate_transition`, `unfocus`). Scene timing stays
-in demos — see `MescalineStateDiagram`.
+in demos — see `MescalineReactionNetwork`.
 
 ## Demos
 
 ```bash
-manim -pql src/chemanimate/demos/state_diagram.py MescalineStateDiagram
+manim -pql src/chemanimate/demos/state_diagram.py MescalineReactionNetwork
 manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
 manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
 manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
 ```
 
-- **`MescalineStateDiagram`** — cyclic basing state space and its canonical pathway.
+- **`MescalineReactionNetwork`** — basing reaction network and its canonical pathway.
 - **`CieloFromWater`** — conceptual CIELO narrative (water, lime, freebase,
   partition, citrate, schematic lattice).
 - **`SesquihydrateLattice`** — crystallization beat alone
   (`(MesH)H2Cit * 1.5 H2O`; schematic packing, not a solved crystal).
 - **`MoleculeStylesScene`** — one mescaline geometry in all four render styles.
 
-Chemistry data for the state stories lives in `demos.mescaline` and
+Chemistry data for the network stories lives in `demos.mescaline` and
 `demos.cactus`; the library does not hard-code a specific molecule.
 
 ## Tests
@@ -146,5 +147,5 @@ pytest
 ```
 
 Coverage includes public exports (and Manim-blocked headless imports), molecule
-models, styles, reagents/balance/SMARTS, state-graph algorithms and pathway
+models, styles, reagents/balance/SMARTS, reaction-network algorithms and pathway
 compilation, and a check that `mhchem.sty` is installed.

@@ -11,9 +11,9 @@ _LAZY = {
         "chemanimate.demos.cactus",
         "CACTUS_TO_CRYSTALS_TRANSITION_PATH",
     ),
-    "cactus_to_citrate_state_diagram": (
+    "cactus_to_citrate_network": (
         "chemanimate.demos.cactus",
-        "cactus_to_citrate_state_diagram",
+        "cactus_to_citrate_network",
     ),
     "cactus_to_citrate_pathway": (
         "chemanimate.demos.cactus",
@@ -29,9 +29,9 @@ _LAZY = {
         "chemanimate.demos.mescaline",
         "mescaline_citrate_pathway",
     ),
-    "mescaline_citrate_state_diagram": (
+    "mescaline_citrate_network": (
         "chemanimate.demos.mescaline",
-        "mescaline_citrate_state_diagram",
+        "mescaline_citrate_network",
     ),
     "CieloFromWater": (
         "chemanimate.demos.cielo_from_water",
@@ -41,9 +41,9 @@ _LAZY = {
         "chemanimate.demos.molecule_styles",
         "MoleculeStylesScene",
     ),
-    "MescalineStateDiagram": (
+    "MescalineReactionNetwork": (
         "chemanimate.demos.state_diagram",
-        "MescalineStateDiagram",
+        "MescalineReactionNetwork",
     ),
     "SesquihydrateLattice": (
         "chemanimate.demos.sesquihydrate_lattice",
@@ -68,11 +68,11 @@ __all__ = [
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_SMILES",
     "MESCALINIUM_SMILES",
-    "MescalineStateDiagram",
+    "MescalineReactionNetwork",
     "MoleculeStylesScene",
     "SesquihydrateLattice",
     "cactus_to_citrate_pathway",
-    "cactus_to_citrate_state_diagram",
+    "cactus_to_citrate_network",
     "mescaline_citrate_pathway",
-    "mescaline_citrate_state_diagram",
+    "mescaline_citrate_network",
 ]

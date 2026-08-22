@@ -29,10 +29,10 @@ from dataclasses import dataclass
 from chemanimate.models import Term, derive, reagent
 from chemanimate.process import (
     ChemicalState,
-    ChemicalStateDiagram,
-    StatePathway,
+    ReactionNetwork,
+    ChemicalPathway,
     StateTransition,
-    compile_state_pathway,
+    compile_chemical_pathway,
 )
 
 MESCALINE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
@@ -166,7 +166,7 @@ MESCALINE_CITRATE_TRANSITION_PATH = (
 )
 
 
-def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
+def mescaline_citrate_network() -> ReactionNetwork:
     """Acid/base populations, precipitation and phase exchange during basing."""
     states = (
         ChemicalState(
@@ -278,18 +278,18 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             conditions="H3O+",
         ),
     )
-    return ChemicalStateDiagram(
-        title="Mescaline citrate basing — state space",
+    return ReactionNetwork(
+        title="Mescaline citrate basing — reaction network",
         states=states,
         transitions=transitions,
     )
 
 
-def mescaline_citrate_pathway() -> StatePathway:
+def mescaline_citrate_pathway() -> ChemicalPathway:
     """Compile the canonical acidic-to-oil traversal from this state model."""
 
-    return compile_state_pathway(
-        mescaline_citrate_state_diagram(),
+    return compile_chemical_pathway(
+        mescaline_citrate_network(),
         transition_ids=MESCALINE_CITRATE_TRANSITION_PATH,
         source="acidic",
         target="oil",
@@ -400,6 +400,6 @@ __all__ = [
     "dihydrogen_citrate",
     "mescaline",
     "mescaline_citrate_pathway",
-    "mescaline_citrate_state_diagram",
+    "mescaline_citrate_network",
     "mescalinium",
 ]

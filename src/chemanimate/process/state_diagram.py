@@ -1,4 +1,4 @@
-"""Manim cards and routed arrows for cyclic chemical state diagrams."""
+"""Manim cards and routed arrows for a reaction network."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from manim import (
 from chemanimate.models.equation import chem_tex_template, formula_to_tex
 from chemanimate.process.state import (
     ChemicalState,
-    ChemicalStateDiagram,
+    ReactionNetwork,
     StateTransition,
 )
 from chemanimate.styles import AtomStyle, style_from_theme
@@ -243,8 +243,8 @@ class _ChemicalStateCard(VGroup):
         self.add(self.card, rows, self.halo)
 
 
-class StateDiagramMobject(VGroup):
-    """Cycle-capable visual graph for :class:`ChemicalStateDiagram`.
+class ReactionNetworkMobject(VGroup):
+    """Cycle-capable visual graph for :class:`ReactionNetwork`.
 
     Reversible transitions receive arrowheads at both ends, reciprocal
     transitions bow to opposite sides, and self-transitions route as loops.
@@ -252,7 +252,7 @@ class StateDiagramMobject(VGroup):
 
     def __init__(
         self,
-        diagram: ChemicalStateDiagram,
+        network: ReactionNetwork,
         *,
         style: AtomStyle | None = None,
         node_width: float = 3.15,
@@ -262,13 +262,13 @@ class StateDiagramMobject(VGroup):
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
-        self.diagram = diagram
+        self.network = network
         style = style or style_from_theme()
         self.edge_color = style.bond_color
         self.edge_label_color = style.positive_charge_color
         self.active_color = style.positive_charge_color
         self.template = chem_tex_template()
-        positions = _circular_layout(diagram.keys, radius=radius)
+        positions = _circular_layout(network.keys, radius=radius)
         self.nodes = {
             state.key: _ChemicalStateCard(
                 state,
@@ -276,9 +276,9 @@ class StateDiagramMobject(VGroup):
                 style=style,
                 width=node_width,
             ).move_to(positions[state.key])
-            for state in diagram.states
+            for state in network.states
         }
-        self.node_group = VGroup(*(self.nodes[key] for key in diagram.keys))
+        self.node_group = VGroup(*(self.nodes[key] for key in network.keys))
         self.edges: dict[str, _FlowConnector] = {}
         self.edge_group = VGroup()
         self.label_group = VGroup()
@@ -288,7 +288,7 @@ class StateDiagramMobject(VGroup):
             self._fit_into(*fit)
 
     def _connect(self, edge_labels: bool) -> None:
-        for transition in self.diagram.transitions:
+        for transition in self.network.transitions:
             connector, label_point = self._connector(transition)
             connector.set_stroke(color=self.edge_color, width=2.5, opacity=0.85)
             if transition.reversible:
@@ -386,7 +386,7 @@ class StateDiagramMobject(VGroup):
         return connector, midpoint + offset
 
     def _bend(self, transition: StateTransition) -> float:
-        reverse = self.diagram.transitions_between(transition.target, transition.source)
+        reverse = self.network.transitions_between(transition.target, transition.source)
         if not reverse:
             return 0.0
         # Direction reversal also reverses the normal, so the same signed bend

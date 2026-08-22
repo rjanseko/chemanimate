@@ -18,21 +18,24 @@ def test_every_public_name_resolves():
 
 def test_process_exports_only_the_headless_core():
     assert set(process.__all__) == {
+        "ChemicalPathway",
         "ChemicalState",
-        "ChemicalStateDiagram",
+        "ReactionNetwork",
         "Reagent",
-        "PathwaySegment",
-        "StatePathway",
         "StateTransition",
         "Term",
-        "compile_state_pathway",
+        "compile_chemical_pathway",
         "derive",
         "reagent",
     }
     assert "Step" not in chemanimate.__all__
     assert "ChemicalStateCard" not in chemanimate.__all__
-    assert "StatePlan" not in process.__all__
-    assert "compile_state_plan" not in process.__all__
+    assert "ChemicalStateDiagram" not in process.__all__
+    assert "StateDiagramMobject" not in chemanimate.__all__
+    assert "MescalineStateDiagram" not in chemanimate.__all__
+    assert "StatePathway" not in process.__all__
+    assert "PathwaySegment" not in process.__all__
+    assert "compile_state_pathway" not in process.__all__
 
 
 def test_chemistry_models_have_canonical_models_exports():
@@ -48,17 +51,17 @@ def test_chemistry_models_have_canonical_models_exports():
 def test_runnable_scenes_are_exported():
     from chemanimate import (
         CieloFromWater,
-        MescalineStateDiagram,
+        MescalineReactionNetwork,
         MoleculeStylesScene,
         SesquihydrateLattice,
     )
     from chemanimate.demos import CieloFromWater as CieloExport
-    from chemanimate.demos import MescalineStateDiagram as DiagramExport
+    from chemanimate.demos import MescalineReactionNetwork as NetworkExport
     from chemanimate.demos import MoleculeStylesScene as StylesExport
     from chemanimate.demos import SesquihydrateLattice as LatticeExport
 
     assert StylesExport is MoleculeStylesScene
-    assert DiagramExport is MescalineStateDiagram
+    assert NetworkExport is MescalineReactionNetwork
     assert CieloExport is CieloFromWater
     assert LatticeExport is SesquihydrateLattice
 
@@ -71,14 +74,14 @@ def test_headless_api_imports_with_manim_blocked():
         "from chemanimate.models import Term, reagent; "
         "from chemanimate.models.chemistry import Atom, Bond, mol_from_smiles; "
         "from chemanimate.process import "
-        "ChemicalStateDiagram, compile_state_pathway; "
-        "from chemanimate import ChemicalStateDiagram as RootDiagram; "
+        "ReactionNetwork, compile_chemical_pathway; "
+        "from chemanimate import ReactionNetwork as RootNetwork; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "
         "assert style_from_theme('jmol').color_for('O') == '#FF0D0D'; "
         "assert mol_from_smiles('CCO').GetNumAtoms() == 3; "
-        "assert RootDiagram is ChemicalStateDiagram; "
-        "assert callable(compile_state_pathway) and callable(reagent)"
+        "assert RootNetwork is ReactionNetwork; "
+        "assert callable(compile_chemical_pathway) and callable(reagent)"
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(

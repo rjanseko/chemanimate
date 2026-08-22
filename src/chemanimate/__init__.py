@@ -17,12 +17,11 @@ from chemanimate.styles import (
     style_from_theme,
 )
 from chemanimate.process import (
+    ChemicalPathway,
     ChemicalState,
-    ChemicalStateDiagram,
-    PathwaySegment,
-    StatePathway,
+    ReactionNetwork,
     StateTransition,
-    compile_state_pathway,
+    compile_chemical_pathway,
 )
 
 _LAZY = {
@@ -30,17 +29,17 @@ _LAZY = {
     "ChemicalEquation": ("chemanimate.models", "ChemicalEquation"),
     "chemistry_label": ("chemanimate.models", "chemistry_label"),
     "formula_to_tex": ("chemanimate.models", "formula_to_tex"),
-    "StateDiagramMobject": (
+    "ReactionNetworkMobject": (
         "chemanimate.process.state_diagram",
-        "StateDiagramMobject",
+        "ReactionNetworkMobject",
     ),
     "MoleculeStylesScene": (
         "chemanimate.demos.molecule_styles",
         "MoleculeStylesScene",
     ),
-    "MescalineStateDiagram": (
+    "MescalineReactionNetwork": (
         "chemanimate.demos.state_diagram",
-        "MescalineStateDiagram",
+        "MescalineReactionNetwork",
     ),
     "SesquihydrateLattice": (
         "chemanimate.demos.sesquihydrate_lattice",
@@ -78,15 +77,14 @@ __all__ = [
     "THEMES",
     "list_themes",
     "style_from_theme",
+    "ChemicalPathway",
     "ChemicalState",
-    "ChemicalStateDiagram",
+    "ReactionNetwork",
     "StateTransition",
-    "PathwaySegment",
-    "StatePathway",
-    "StateDiagramMobject",
-    "compile_state_pathway",
+    "ReactionNetworkMobject",
+    "compile_chemical_pathway",
     "CieloFromWater",
-    "MescalineStateDiagram",
+    "MescalineReactionNetwork",
     "MoleculeStylesScene",
     "SesquihydrateLattice",
     "chemistry_label",
