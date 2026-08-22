@@ -2,10 +2,9 @@
 
 The hemifumarate cartoon puts two MesH⁺ on the left and a tilted Fum²⁻ on the
 right, assigns each O⁻ a cation, then drops Fum onto the packing axis while
-the cations start turning and sliding in. Chemistry stays in
-:mod:`chemanimate.models.chemistry`; this module is the Manim view. One
-``stage`` root; never wrap already-parented children in a new ``VGroup`` for
-``scene.add`` / ``Indicate``.
+the cations start turning and sliding in. The Scene supplies Terms; this
+module is the Manim view. One ``stage`` root; never wrap already-parented
+children in a new ``VGroup`` for ``scene.add`` / ``Indicate``.
 """
 
 from __future__ import annotations
@@ -17,7 +16,12 @@ from manim import Circle, DOWN, FadeIn, Restore, Text, Transform, VGroup
 
 from chemanimate.drawing.molecule import Molecule, draw_ionic_contact, face_charge_along
 from chemanimate.drawing.step import _fade_child
-from chemanimate.models.chemistry import contact_support, pair_by_axis, receiver_oxygen_indices
+from chemanimate.models.chemistry import (
+    Term,
+    contact_support,
+    pair_by_axis,
+    receiver_oxygen_indices,
+)
 from chemanimate.drawing.styles import ASSIGN_RING_RADIUS, IONIC_DOCK_DISTANCE, PALETTE
 
 # Intro: Fum²⁻ is tilted and high on the right. Settle rotates it onto the x
@@ -276,38 +280,147 @@ def _species_label(molecule: Molecule, text: str) -> Text:
     return label
 
 
+def _species_tex(molecule: Molecule, fallback: str) -> str:
+    if molecule.term is not None:
+        return molecule.term.tex
+    return fallback
+
+
 class HemifumarateDock:
-    """Play 2 MesH⁺ + Fum²⁻: Fum settles, levels, and centers while cations dock."""
+    """Play 2 MesH⁺ + Fum²⁻: Fum settles, levels, and centers while cations dock.
+
+    The Scene owns chemistry Terms. Pass cations and the anion, or use
+    :meth:`from_terms`.
+    """
 
     def __init__(
         self,
-        cations: list[Molecule] | None = None,
-        anion: Molecule | None = None,
-        *,
-        target_span: float = 2.35,
+        cations: list[Molecule],
+        anion: Molecule,
     ) -> None:
-        from chemanimate.demos.cielo_chemistry import MESCALINIUM
-        from chemanimate.demos.cielo_fumarate_chemistry import FUMARATE
-
-        self.cations = cations or [
-            Molecule(MESCALINIUM, target_span=target_span),
-            Molecule(MESCALINIUM, target_span=target_span),
-        ]
-        self.anion = anion or Molecule(FUMARATE, target_span=target_span + 0.25)
+        if not cations:
+            raise ValueError("HemifumarateDock needs at least one cation")
+        self.cations = cations
+        self.anion = anion
         self.stage: VGroup | None = None
         self.assignments: tuple[DockAssignment, ...] = ()
         self.labels: list[Text] = []
+
+    @classmethod
+    def from_terms(
+        cls,
+        cation: Term,
+        anion: Term,
+        *,
+        count: int = 2,
+        target_span: float = 2.35,
+    ) -> HemifumarateDock:
+        """Build drawable ions from chemistry Terms."""
+        return cls(
+            [Molecule(cation, target_span=target_span) for _ in range(count)],
+            Molecule(anion, target_span=target_span + 0.25),
+        )
 
     def build(self) -> VGroup:
         self.stage = layout_salt_dock(self.cations, self.anion, buff=0.78)
         self.assignments = dock_assignments(self.cations, self.anion)
         raise_anion_for_intro(self.anion)
         self.labels = [
-            *(_species_label(cation, "MesH+") for cation in self.cations),
-            _species_label(self.anion, "Fum^2-"),
+            *(_species_label(cation, _species_tex(cation, "MesH+")) for cation in self.cations),
+            _species_label(self.anion, _species_tex(self.anion, "Fum^2-")),
         ]
         self.stage.add(*self.labels)
         return self.stage
+
+    def _packed_targets(self) -> tuple[Molecule, tuple[DockMotion, ...]]:
+        settled = anion_settled_copy(self.anion)
+        motions = [
+            cation_dock_motion(pair.cation, settled, pair.oxygen_index)
+            for pair in self.assignments
+        ]
+        return center_docked_targets(
+            [pair.cation for pair in self.assignments], settled, motions
+        )
+
+    def _assignment_markers(self) -> list:
+        markers = []
+        for pair in self.assignments:
+            minus = live_charge_point(self.anion, pair.oxygen_index)
+            plus = live_charge_point(pair.cation, pair.site_index)
+            for point, color in (
+                (minus, PALETTE.charge_minus),
+                (plus, PALETTE.charge_plus),
+            ):
+                marker = _assignment_marker(point, color)
+                marker.save_state()
+                marker.fade(1)
+                markers.append(marker)
+        return markers
+
+    def _contact_overlays(
+        self, settled: Molecule, motions: tuple[DockMotion, ...]
+    ) -> list:
+        contacts = []
+        for pair, motion in zip(self.assignments, motions):
+            plus = live_charge_point(pair.cation, motion.site_index) + motion.shift
+            minus = live_charge_point(settled, pair.oxygen_index)
+            contact = draw_ionic_contact(plus, minus)
+            contact.save_state()
+            contact.fade(1)
+            contacts.append(contact)
+        return contacts
+
+    def _play_assign(self, scene, markers, run_time: float) -> None:
+        if not markers:
+            return
+        scene.play(*[Restore(marker) for marker in markers], run_time=run_time)
+        scene.play(*[_fade_child(marker) for marker in markers], run_time=0.35)
+        for marker in markers:
+            _hide_overlay(marker)
+
+    def _play_settle(
+        self,
+        scene,
+        settled: Molecule,
+        motions: tuple[DockMotion, ...],
+        run_time: float,
+    ) -> None:
+        early = APPROACH_DURING_SETTLE
+        scene.play(
+            Transform(self.anion, settled),
+            *[_fade_child(label) for label in self.labels],
+            *[
+                Transform(
+                    pair.cation,
+                    pair.cation.copy()
+                    .rotate(motion.angle, about_point=motion.about_point)
+                    .shift(motion.shift * early),
+                )
+                for pair, motion in zip(self.assignments, motions)
+            ],
+            run_time=run_time,
+        )
+        for label in self.labels:
+            _hide_overlay(label)
+
+    def _play_dock(
+        self, scene, motions: tuple[DockMotion, ...], run_time: float
+    ) -> None:
+        early = APPROACH_DURING_SETTLE
+        scene.play(
+            *[
+                Transform(
+                    pair.cation,
+                    pair.cation.copy().shift(motion.shift * (1.0 - early)),
+                )
+                for pair, motion in zip(self.assignments, motions)
+            ],
+            run_time=run_time,
+        )
+
+    def _play_contacts(self, scene, contacts) -> None:
+        if contacts:
+            scene.play(*[Restore(contact) for contact in contacts], run_time=0.45)
 
     def play(
         self,
@@ -322,71 +435,15 @@ class HemifumarateDock:
         if self.stage is None:
             self.build()
         assert self.stage is not None
-        settled = anion_settled_copy(self.anion)
-        motions = [
-            cation_dock_motion(pair.cation, settled, pair.oxygen_index)
-            for pair in self.assignments
-        ]
-        settled, motions = center_docked_targets(
-            [pair.cation for pair in self.assignments], settled, motions
-        )
-        markers = []
-        for pair in self.assignments:
-            minus = live_charge_point(self.anion, pair.oxygen_index)
-            plus = live_charge_point(pair.cation, pair.site_index)
-            for point, color in (
-                (minus, PALETTE.charge_minus),
-                (plus, PALETTE.charge_plus),
-            ):
-                marker = _assignment_marker(point, color)
-                marker.save_state()
-                marker.fade(1)
-                markers.append(marker)
-        contacts = []
-        for pair, motion in zip(self.assignments, motions):
-            plus = live_charge_point(pair.cation, motion.site_index) + motion.shift
-            minus = live_charge_point(settled, pair.oxygen_index)
-            contact = draw_ionic_contact(plus, minus)
-            contact.save_state()
-            contact.fade(1)
-            contacts.append(contact)
+        settled, motions = self._packed_targets()
+        markers = self._assignment_markers()
+        contacts = self._contact_overlays(settled, motions)
         scene.play(FadeIn(self.stage), run_time=intro_time)
         self.stage.add(*markers, *contacts)
-        if markers:
-            scene.play(*[Restore(marker) for marker in markers], run_time=assign_time)
-            scene.play(*[_fade_child(marker) for marker in markers], run_time=0.35)
-            for marker in markers:
-                _hide_overlay(marker)
-        hide_labels = [_fade_child(label) for label in self.labels]
-        early = APPROACH_DURING_SETTLE
-        scene.play(
-            Transform(self.anion, settled),
-            *hide_labels,
-            *[
-                Transform(
-                    pair.cation,
-                    pair.cation.copy()
-                    .rotate(motion.angle, about_point=motion.about_point)
-                    .shift(motion.shift * early),
-                )
-                for pair, motion in zip(self.assignments, motions)
-            ],
-            run_time=settle_time,
-        )
-        for label in self.labels:
-            _hide_overlay(label)
-        scene.play(
-            *[
-                Transform(
-                    pair.cation,
-                    pair.cation.copy().shift(motion.shift * (1.0 - early)),
-                )
-                for pair, motion in zip(self.assignments, motions)
-            ],
-            run_time=run_time,
-        )
-        if contacts:
-            scene.play(*[Restore(contact) for contact in contacts], run_time=0.45)
+        self._play_assign(scene, markers, assign_time)
+        self._play_settle(scene, settled, motions, settle_time)
+        self._play_dock(scene, motions, run_time)
+        self._play_contacts(scene, contacts)
         if hold_time > 0:
             scene.wait(hold_time)
 

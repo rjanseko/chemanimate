@@ -639,6 +639,8 @@ def test_cielo_player_keeps_one_stage_root_on_a_real_scene():
 def test_hemifumarate_dock_keeps_one_stage_root_on_a_real_scene():
     from manim import Group, Scene, tempconfig
 
+    from chemanimate.demos.cielo_chemistry import MESCALINIUM
+    from chemanimate.demos.cielo_fumarate_chemistry import FUMARATE
     from chemanimate.drawing.dock import HemifumarateDock
     from chemanimate.drawing.molecule import Molecule
 
@@ -646,7 +648,7 @@ def test_hemifumarate_dock_keeps_one_stage_root_on_a_real_scene():
 
     class Probe(Scene):
         def construct(self) -> None:
-            dock = HemifumarateDock()
+            dock = HemifumarateDock.from_terms(MESCALINIUM, FUMARATE)
             orig = Scene.play.__get__(self, Scene)
 
             def play(*anims, **kwargs):

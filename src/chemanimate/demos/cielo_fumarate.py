@@ -15,7 +15,9 @@ from __future__ import annotations
 
 from manim import Scene
 
+from chemanimate.demos.cielo_chemistry import MESCALINIUM
 from chemanimate.demos.cielo_fumarate_chemistry import (
+    FUMARATE,
     cielo_fumarate_from_water_network,
     cielo_fumarate_from_water_pathway,
 )
@@ -73,7 +75,7 @@ class MescalineFumarateCrystallize(Scene):
 
     def construct(self) -> None:
         self.camera.background_color = PALETTE.canvas
-        HemifumarateDock().play(self)
+        HemifumarateDock.from_terms(MESCALINIUM, FUMARATE).play(self)
         self.wait(2.0)
 
 
