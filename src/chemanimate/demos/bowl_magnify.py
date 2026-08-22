@@ -6,7 +6,7 @@ from manim import DOWN, FadeIn, LEFT, RIGHT, UP, MovingCameraScene, VGroup
 
 from chemanimate.anim import dissociate_to_ions, sync_blink, sync_unblink
 from chemanimate.solution import MagnifyCallout, MixingBowl, ion_glyph
-from chemanimate.species import calcium_hydroxide_chip
+from chemanimate.demos.species import calcium_hydroxide_chip
 from chemanimate.textui import ChemEquation
 
 

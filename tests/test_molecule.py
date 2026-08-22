@@ -37,7 +37,7 @@ def test_themes():
 
 
 def test_dmt_species():
-    from chemanimate.species import dmt, dmth
+    from chemanimate.demos.species import dmt, dmth
 
     assert dmt().net_charge == 0
     assert dmth().net_charge == 1
@@ -53,7 +53,7 @@ def test_formula_to_tex_uses_subscripts_and_charges():
 
 
 def test_mescalinium_charge():
-    from chemanimate.species import (
+    from chemanimate.demos.species import (
         MONOMESCALINE_CITRATE_SESQUIHYDRATE,
         dihydrogen_citrate,
         mescaline,

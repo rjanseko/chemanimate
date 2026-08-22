@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from manim import FadeIn, MovingCameraScene, Text, VGroup
 
-from chemanimate.blocks.deprotonation import freebase_deprotonation
-from chemanimate.blocks.partition import partition_freebase
-from chemanimate.process.mescaline_states import (
+from chemanimate.demos.deprotonation import freebase_deprotonation
+from chemanimate.demos.mescaline import (
     MESCALINE_CITRATE_TRANSITION_PATH,
     mescaline_citrate_video_plan,
 )
+from chemanimate.demos.partition import partition_freebase
+from chemanimate.process.state_molecule_presenter import StateMoleculePresenter
 from chemanimate.process.state_video import StateVideoSegment
 from chemanimate.process.state_video_presenter import StateVideoPresenter
 from chemanimate.solution import BiphasicLayers
@@ -75,9 +76,25 @@ class CIELO_new(MovingCameraScene):
 # deliberately retained above and exported through chemanimate.scenes.
 CIELONew = CIELO_new
 
+
+class CIELO_molecules(MovingCameraScene):
+    """Follow the compiled state roadmap with RDKit molecular actors."""
+
+    def construct(self) -> None:
+        presenter = StateMoleculePresenter(cielo_state_video_plan())
+        presenter.show_overview(self)
+        presenter.enter_molecular_mode(self)
+        presenter.present(self)
+        presenter.finish(self)
+
+
+CIELOMolecules = CIELO_molecules
+
 __all__ = [
     "CIELO_TRANSITION_PATH",
     "CIELONew",
     "CIELO_new",
+    "CIELOMolecules",
+    "CIELO_molecules",
     "cielo_state_video_plan",
 ]

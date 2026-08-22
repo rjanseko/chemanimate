@@ -8,13 +8,13 @@ import sys
 
 import pytest
 
+from chemanimate.demos.mescaline import mescaline_citrate_state_diagram
 from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
     StateTransition,
     Term,
     compile_state_video,
-    mescaline_citrate_state_diagram,
     reagent,
 )
 
@@ -111,8 +111,9 @@ def test_process_model_imports_when_manim_is_unavailable():
     script = (
         "import sys; sys.modules['manim'] = None; "
         "import chemanimate.process as p; "
+        "from chemanimate.demos.mescaline import mescaline_citrate_state_diagram; "
         "assert p.ChemicalStateDiagram and p.compile_state_video; "
-        "d = p.mescaline_citrate_state_diagram(); "
+        "d = mescaline_citrate_state_diagram(); "
         "assert p.compile_state_video(d, source='acidic', target='oil')"
     )
     env = dict(os.environ)

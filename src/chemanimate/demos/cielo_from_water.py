@@ -38,7 +38,7 @@ from chemanimate.canvas import ACTIVE, CANVAS, INK, MATRIX, MUTED, ORGANIC, WATE
 from chemanimate.demos.sesquihydrate_lattice import cell_outline, repeat_cell
 from chemanimate.labels import chemistry_label
 from chemanimate.molecule import Molecule
-from chemanimate.reference import (
+from chemanimate.demos.reference import (
     DIHYDROGEN_CITRATE_SMILES,
     MESCALINE_SMILES,
     MESCALINIUM_SMILES,

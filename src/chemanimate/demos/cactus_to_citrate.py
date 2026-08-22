@@ -30,11 +30,11 @@ from manim import (
 
 from chemanimate.ionic import IonicContact
 from chemanimate.molecule import Molecule
-from chemanimate.process.cactus_crystallization import (
+from chemanimate.demos.cactus import (
     CACTUS_TO_CRYSTALS_ACTS,
     cactus_to_citrate_video_plan,
 )
-from chemanimate.reference import (
+from chemanimate.demos.reference import (
     CITRIC_ACID_SMILES,
     DIHYDROGEN_CITRATE_SMILES,
     MESCALINE_CITRATE_FORMULA,

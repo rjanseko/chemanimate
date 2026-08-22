@@ -6,7 +6,7 @@ from manim import DOWN, FadeIn, MovingCameraScene, RIGHT, Scene, Text, UP, VGrou
 
 from chemanimate.anim import emphasize, play_focus, play_restore_focus
 from chemanimate.process.flowchart import ProcessGraph, ProcessNode, common_eq_font
-from chemanimate.process.mescaline import mescaline_citrate_basing
+from chemanimate.demos.mescaline import mescaline_citrate_basing
 from chemanimate.stage import NOTE_TOP
 from chemanimate.themes import style_from_theme
 

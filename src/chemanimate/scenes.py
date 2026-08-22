@@ -2,59 +2,47 @@
 
 from __future__ import annotations
 
-from chemanimate.demos import bowl_magnify as _bowl
-from chemanimate.demos import citrate_salt as _citrate
-from chemanimate.demos import deprotonation as _deprot
-from chemanimate.demos import dissolution as _dissolution
-from chemanimate.demos import hydrate as _hydrate
-from chemanimate.demos import meter as _meter
-from chemanimate.demos import molecule_styles as _molecule_styles
-from chemanimate.demos import partition as _partition
-from chemanimate.demos import process_graph as _process
-from chemanimate.demos import reclaim as _reclaim
-from chemanimate.demos import slide_layouts as _slides
-from chemanimate.demos import solubility as _solubility
-from chemanimate.demos import state_diagram as _state_diagram
-from chemanimate.demos import vessel as _vessel
-from chemanimate.videos import cactus_to_citrate as _cactus
-from chemanimate.videos import cielo as _cielo
-from chemanimate.videos import cielo_from_water as _cielo_from_water
-from chemanimate.videos import cielo_molecules as _cielo_molecules
-from chemanimate.videos import cielo_new as _cielo_new
-from chemanimate.videos import example as _example
+from chemanimate.demos.bowl_magnify import MixingBowlMagnifyDemo as _MixingBowlMagnifyDemo
+from chemanimate.demos.cactus_to_citrate import CactusToCitrateCrystals as _CactusToCitrateCrystals
+from chemanimate.demos.cielo_from_water import CieloFromWater as _CieloFromWater
+from chemanimate.demos.cielo_new import CIELO_molecules as _CIELO_molecules
+from chemanimate.demos.cielo_new import CIELO_new as _CIELO_new
+from chemanimate.demos.citrate_salt import CitrateSaltDemo as _CitrateSaltDemo
+from chemanimate.demos.deprotonation import FreebaseDeprotonationDemo as _FreebaseDeprotonationDemo
+from chemanimate.demos.dissolution import LimeDissolutionDemo as _LimeDissolutionDemo
+from chemanimate.demos.meter import PHMeterDemo as _PHMeterDemo
+from chemanimate.demos.molecule_styles import MescalineMoleculeStylesDemo as _MescalineMoleculeStylesDemo
+from chemanimate.demos.partition import PartitionDemo as _PartitionDemo
+from chemanimate.demos.process_graph import MescalineCitrateBasingFlowchart as _MescalineCitrateBasingFlowchart
+from chemanimate.demos.process_graph import ProcessStepCardDemo as _ProcessStepCardDemo
+from chemanimate.demos.reclaim import ReclaimDemo as _ReclaimDemo
+from chemanimate.demos.sesquihydrate_lattice import CitrateHydrateDemo as _CitrateHydrateDemo
+from chemanimate.demos.sesquihydrate_lattice import SesquihydrateLattice as _SesquihydrateLattice
+from chemanimate.demos.slide_layouts import SlideLayoutDemo as _SlideLayoutDemo
+from chemanimate.demos.solubility import SolubilityChartDemo as _SolubilityChartDemo
+from chemanimate.demos.state_diagram import MescalineCitrateStateDiagram as _MescalineCitrateStateDiagram
+from chemanimate.demos.vessel import VesselTransferDemo as _VesselTransferDemo
 
 
-class ExampleVideo(_example.ExampleVideo):
-    """Toy Video: outline introduce → scenes → finish with focus frames."""
-
-
-class CieloVideo(_cielo.CieloVideo):
-    """CIELO citrate path: lime → EtOAc → sesquihydrate → reclaim."""
-
-
-class CIELO_new(_cielo_new.CIELO_new):
+class CIELO_new(_CIELO_new):
     """State map first, then a traversal compiled from that same map."""
 
 
 CIELONew = CIELO_new
 
 
-class CIELO_molecules(_cielo_molecules.CIELO_molecules):
+class CIELO_molecules(_CIELO_molecules):
     """State-roadmap traversal with RDKit molecular actors."""
 
 
 CIELOMolecules = CIELO_molecules
 
 
-ExampleProgram = ExampleVideo
-CieloProgram = CieloVideo
-
-
-class PHMeterDemo(_meter.PHMeterDemo):
+class PHMeterDemo(_PHMeterDemo):
     """Rise/climb, universal-indicator color, marker stays in bounds."""
 
 
-class LimeDissolutionDemo(_dissolution.LimeDissolutionDemo):
+class LimeDissolutionDemo(_LimeDissolutionDemo):
     """Ionic dissolution of picking lime in water."""
 
 
@@ -62,81 +50,77 @@ class CalciumHydroxideInWater(LimeDissolutionDemo):
     """Alias for :class:`LimeDissolutionDemo`."""
 
 
-class MixingBowlMagnifyDemo(_bowl.MixingBowlMagnifyDemo):
+class MixingBowlMagnifyDemo(_MixingBowlMagnifyDemo):
     """Bowl far right + magnify; lime dissoc in the lens."""
 
 
-class SolubilityChartDemo(_solubility.SolubilityChartDemo):
+class SolubilityChartDemo(_SolubilityChartDemo):
     """Chart marker tracks pH with the meter."""
 
 
-class VesselTransferDemo(_vessel.VesselTransferDemo):
+class VesselTransferDemo(_VesselTransferDemo):
     """Biphasic jar: admit into aqueous, then transfer to organic."""
 
 
-class CieloFromWater(_cielo_from_water.CieloFromWater):
+class CieloFromWater(_CieloFromWater):
     """Conceptual water-on-crumbs path to a schematic sesquihydrate lattice."""
 
 
-class CactusToCitrateCrystals(_cactus.CactusToCitrateCrystals):
+class CactusToCitrateCrystals(_CactusToCitrateCrystals):
     """Roadmap-driven water-addition-to-crystal traversal."""
 
 
-class CitrateHydrateDemo(_hydrate.CitrateHydrateDemo):
+class CitrateHydrateDemo(_CitrateHydrateDemo):
     """Sesquihydrate crystallize beat."""
 
 
-class FreebaseDeprotonationDemo(_deprot.FreebaseDeprotonationDemo):
+class FreebaseDeprotonationDemo(_FreebaseDeprotonationDemo):
     """MesH⁺ + OH⁻ → Mes + H₂O."""
 
 
-class PartitionDemo(_partition.PartitionDemo):
+class PartitionDemo(_PartitionDemo):
     """Mes(aq) ⇌ Mes(EA) and MesH⁺ contrast."""
 
 
-class SesquihydrateLattice(CitrateHydrateDemo):
+class SesquihydrateLattice(_SesquihydrateLattice):
     """MesH+ and H2Cit- combine with 1.5 H2O per salt and pack into a lattice."""
 
 
-class CitrateSaltDemo(_citrate.CitrateSaltDemo):
+class CitrateSaltDemo(_CitrateSaltDemo):
     """Citric salting + sesquihydrate lattice."""
 
 
-class ReclaimDemo(_reclaim.ReclaimDemo):
+class ReclaimDemo(_ReclaimDemo):
     """Neutralize excess citric with Na₂CO₃."""
 
 
-class MescalineMoleculeStylesDemo(_molecule_styles.MescalineMoleculeStylesDemo):
+class MescalineMoleculeStylesDemo(_MescalineMoleculeStylesDemo):
     """Compare four render styles over identical mescaline geometry."""
 
 
-class SlideLayoutDemo(_slides.SlideLayoutDemo):
+class SlideLayoutDemo(_SlideLayoutDemo):
     """PowerPoint-like layouts: title+content, two-content, full media."""
 
 
-class MescalineCitrateBasingFlowchart(_process.MescalineCitrateBasingFlowchart):
+class MescalineCitrateBasingFlowchart(_MescalineCitrateBasingFlowchart):
     """Process graph: dissolution → lime → citrate buffers → freebase."""
 
 
-class ProcessStepCardDemo(_process.ProcessStepCardDemo):
+class ProcessStepCardDemo(_ProcessStepCardDemo):
     """Single step cards with RDKit structures."""
 
 
-class MescalineCitrateStateDiagram(_state_diagram.MescalineCitrateStateDiagram):
+class MescalineCitrateStateDiagram(_MescalineCitrateStateDiagram):
     """Chemical state space: equilibria, cycles, precipitation and phase exchange."""
 
 
 __all__ = [
-    "ExampleVideo",
-    "CieloVideo",
     "CieloFromWater",
     "CactusToCitrateCrystals",
     "CIELO_new",
     "CIELONew",
     "CIELO_molecules",
     "CIELOMolecules",
-    "ExampleProgram",
-    "CieloProgram",
     "PHMeterDemo",
     "LimeDissolutionDemo",
     "CalciumHydroxideInWater",

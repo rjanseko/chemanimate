@@ -11,8 +11,6 @@ DEMO_SCENES = [
     "CactusToCitrateCrystals",
     "CIELO_molecules",
     "CIELO_new",
-    "CieloVideo",
-    "ExampleVideo",
     "PHMeterDemo",
     "LimeDissolutionDemo",
     "MixingBowlMagnifyDemo",

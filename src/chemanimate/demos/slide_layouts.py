@@ -6,7 +6,7 @@ from manim import DOWN, VGroup
 
 from chemanimate.labels import chemistry_label
 from chemanimate.molecule import Molecule
-from chemanimate.reference import DIHYDROGEN_CITRATE_SMILES, MESCALINE_SMILES, MESCALINIUM_SMILES
+from chemanimate.demos.reference import DIHYDROGEN_CITRATE_SMILES, MESCALINE_SMILES, MESCALINIUM_SMILES
 from chemanimate.slides import FullMedia, SlideScene, TitleContent, TwoContent
 
 

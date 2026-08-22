@@ -11,16 +11,16 @@ from chemanimate.process import (
     apply_smarts,
     crossings,
     derive,
-    mescaline_citrate_basing,
     place,
     plain_formula,
     reagent,
 )
-from chemanimate.process.mescaline import (
+from chemanimate.demos.mescaline import (
     AMMONIUM_DEPROTONATION,
     CARBOXYL_DEPROTONATION,
+    mescaline_citrate_basing,
 )
-from chemanimate.reference import (
+from chemanimate.demos.reference import (
     CITRATE_SMILES,
     HYDROGEN_CITRATE_SMILES,
     MESCALINE_SMILES,

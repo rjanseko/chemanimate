@@ -1,8 +1,8 @@
 """Named chemical species for research demos.
 
 Structural SMILES, formulas and salt forms live in
-:mod:`chemanimate.reference` (Manim-free) and are re-exported here; this module
-adds the Manim mobjects built on top of them.
+:mod:`chemanimate.demos.reference` (Manim-free) and are re-exported here; this
+module adds the Manim mobjects built on top of them.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from manim import DOWN, GREY_B, MathTex, RoundedRectangle, Text, UP, VGroup, WHI
 
 from chemanimate.ionic import HydrogenBond, IonicContact, WaterMolecule
 from chemanimate.molecule import Molecule
-from chemanimate.reference import (
+from chemanimate.demos.reference import (
     CITRATE_SMILES,
     CITRIC_ACID_SMILES,
     DIHYDROGEN_CITRATE_SMILES,
@@ -167,118 +167,6 @@ def dmth(
     return Molecule(
         DMTH_SMILES,
         style=style or SALT_STYLE,
-        target_span=target_span,
-        show_charges=True,
-        caption=caption,
-    )
-
-
-# --- Ammonia / bleach (chloramine) chemistry ---------------------------------
-
-AMMONIA_SMILES = "N"
-HYPOCHLORITE_SMILES = "[O-]Cl"
-HOCL_SMILES = "OCl"
-CHLORAMINE_SMILES = "NCl"
-DICHLORAMINE_SMILES = "N(Cl)Cl"
-NITROGEN_TRICHLORIDE_SMILES = "N(Cl)(Cl)Cl"
-
-_BLEACH_STYLE = style_from_theme(
-    "jmol",
-    show_carbons=False,
-    show_hydrogens=True,
-    font_size=20,
-    bond_stroke_width=3.0,
-)
-
-
-def ammonia(
-    *,
-    target_span: float = 1.6,
-    style: AtomStyle | None = None,
-    caption: str | None = "NH₃",
-) -> Molecule:
-    return Molecule(
-        AMMONIA_SMILES,
-        style=style or _BLEACH_STYLE,
-        target_span=target_span,
-        add_hs=True,
-        show_charges=True,
-        caption=caption,
-    )
-
-
-def hypochlorite(
-    *,
-    target_span: float = 1.5,
-    style: AtomStyle | None = None,
-    caption: str | None = "OCl⁻",
-) -> Molecule:
-    return Molecule(
-        HYPOCHLORITE_SMILES,
-        style=style or _BLEACH_STYLE,
-        target_span=target_span,
-        show_charges=True,
-        caption=caption,
-    )
-
-
-def hypochlorous_acid(
-    *,
-    target_span: float = 1.5,
-    style: AtomStyle | None = None,
-    caption: str | None = "HOCl",
-) -> Molecule:
-    return Molecule(
-        HOCL_SMILES,
-        style=style or _BLEACH_STYLE,
-        target_span=target_span,
-        add_hs=True,
-        show_charges=True,
-        caption=caption,
-    )
-
-
-def chloramine(
-    *,
-    target_span: float = 1.6,
-    style: AtomStyle | None = None,
-    caption: str | None = "NH₂Cl",
-) -> Molecule:
-    return Molecule(
-        CHLORAMINE_SMILES,
-        style=style or _BLEACH_STYLE,
-        target_span=target_span,
-        add_hs=True,
-        show_charges=True,
-        caption=caption,
-    )
-
-
-def dichloramine(
-    *,
-    target_span: float = 1.7,
-    style: AtomStyle | None = None,
-    caption: str | None = "NHCl₂",
-) -> Molecule:
-    return Molecule(
-        DICHLORAMINE_SMILES,
-        style=style or _BLEACH_STYLE,
-        target_span=target_span,
-        add_hs=True,
-        show_charges=True,
-        caption=caption,
-    )
-
-
-def nitrogen_trichloride(
-    *,
-    target_span: float = 1.8,
-    style: AtomStyle | None = None,
-    caption: str | None = "NCl₃",
-) -> Molecule:
-    return Molecule(
-        NITROGEN_TRICHLORIDE_SMILES,
-        style=style or _BLEACH_STYLE,
         target_span=target_span,
         show_charges=True,
         caption=caption,

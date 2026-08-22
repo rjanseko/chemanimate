@@ -1,13 +1,11 @@
 """PowerPoint-like slide layouts for chemistry scenes.
 
-These are content wells under a title, not the legacy ``DualPane`` step-list
-theater. The three layouts are:
+These are content wells under a title, not a dual-pane step-list theater.
+The three layouts are:
 
 - ``FullMedia`` — content fills the frame; no title or caption
 - ``TitleContent`` — title (optional subtitle) + one well + caption
 - ``TwoContent`` — title + two side-by-side media wells + caption
-
-``stage.DualPane`` remains for the older CIELO video only.
 """
 
 from __future__ import annotations

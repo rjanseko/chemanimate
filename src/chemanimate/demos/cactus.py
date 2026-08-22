@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from chemanimate.process.mescaline import (
+from chemanimate.demos.mescaline import (
     CALCIUM,
     CITRATE_SALT,
     DIHYDROGEN_CITRATE,
@@ -18,6 +18,7 @@ from chemanimate.process.mescaline import (
     MESCALINIUM,
     WATER,
 )
+from chemanimate.demos.reference import CITRIC_ACID_SMILES
 from chemanimate.process.model import Term, reagent
 from chemanimate.process.state import (
     ChemicalState,
@@ -25,7 +26,6 @@ from chemanimate.process.state import (
     StateTransition,
 )
 from chemanimate.process.state_video import StateVideoPlan, compile_state_video
-from chemanimate.reference import CITRIC_ACID_SMILES
 
 
 PLANT_MATRIX = reagent(

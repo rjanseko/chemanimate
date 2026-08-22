@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 
-from chemanimate.process import (
+from chemanimate.demos.cactus import (
     CACTUS_TO_CRYSTALS_ACTS,
     CACTUS_TO_CRYSTALS_TRANSITION_PATH,
     cactus_to_citrate_state_diagram,
@@ -120,7 +120,7 @@ def test_phase_and_crystal_semantics_are_explicit():
 def test_roadmap_imports_with_manim_blocked():
     script = (
         "import sys; sys.modules['manim'] = None; "
-        "from chemanimate.process import cactus_to_citrate_video_plan; "
+        "from chemanimate.demos.cactus import cactus_to_citrate_video_plan; "
         "p = cactus_to_citrate_video_plan(); "
         "assert p.state_ids[0] == 'dry_mix'; "
         "assert p.state_ids[-1] == 'crystals'"

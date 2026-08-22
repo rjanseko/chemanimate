@@ -36,7 +36,7 @@ from manim import (
 from chemanimate.canvas import ACTIVE, ANION, CANVAS, CATION, CONTACT, FRAME, INK, MUTED, WATER
 from chemanimate.labels import chemistry_label
 from chemanimate.molecule import Molecule
-from chemanimate.reference import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
+from chemanimate.demos.reference import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
 
 
 class WaterGlyph(VGroup):
@@ -327,4 +327,15 @@ class SesquihydrateLattice(Scene):
         self._say("End state: mescalinium, hydrogen citrate, and water in a 1 : 1 : 1.5 lattice")
 
 
-__all__ = ["SesquihydrateLattice", "WaterGlyph", "ion_pair", "repeat_cell", "cell_outline"]
+class CitrateHydrateDemo(SesquihydrateLattice):
+    """Sesquihydrate crystallize beat — 1.5 water per salt, then a schematic lattice."""
+
+
+__all__ = [
+    "CitrateHydrateDemo",
+    "SesquihydrateLattice",
+    "WaterGlyph",
+    "ion_pair",
+    "repeat_cell",
+    "cell_outline",
+]

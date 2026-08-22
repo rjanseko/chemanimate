@@ -43,19 +43,17 @@ balls = mol.with_style("ball-and-stick")
 
 ## Composition model
 
-Three layers:
+Two layers:
 
 | Layer | Role |
 | --- | --- |
 | **Props** | Stage mobjects such as `MixingBowl`, `PHMeter`, and `VesselRegion` |
-| **Blocks** | Plain choreography functions `(scene, ctx) → …` |
-| **Video** | Ordered scenes driven by `VideoScene` and `OutlineGuide` |
+| **Demos** | Scene choreography and chemistry narratives in `chemanimate.demos` |
 
 ```bash
 manim -pql src/chemanimate/scenes.py CieloFromWater
 manim -pql src/chemanimate/scenes.py SesquihydrateLattice
 manim -pql src/chemanimate/scenes.py MescalineMoleculeStylesDemo
-manim -pql src/chemanimate/scenes.py CieloVideo
 ```
 
 List available scenes with `chemanimate --list-scenes`.
@@ -119,10 +117,8 @@ states. Unlike process DAGs, their transitions may be reversible, reciprocal,
 self-looping or cyclic.
 
 ```python
-from chemanimate.process import (
-    compile_state_video,
-    mescaline_citrate_state_diagram,
-)
+from chemanimate.process import compile_state_video
+from chemanimate.demos import mescaline_citrate_state_diagram
 
 model = mescaline_citrate_state_diagram()
 model.shortest_path("acidic", "oil")
