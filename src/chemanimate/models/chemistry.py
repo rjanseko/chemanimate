@@ -1,10 +1,9 @@
-"""RDKit-backed reagents, terms, and SMARTS derivation.
+"""Manim-free chemistry: structure records, reagents, and SMARTS derivation.
 
-Manim is never imported here, so the chemistry is unit-testable headlessly.
-
-A :class:`Reagent` is a multiset of RDKit components, so ions, salts and
+Atom/Bond helpers feed :class:`~chemanimate.models.molecule.Molecule`.
+:class:`Reagent` is a multiset of RDKit components, so ions, salts and
 fractional hydrates (``1.5 H2O``) all describe one bench-level species.
-State diagrams in ``chemanimate.process`` consume these chemistry models.
+State diagrams in ``chemanimate.process`` consume those chemistry models.
 """
 
 from __future__ import annotations
@@ -12,11 +11,102 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
+import numpy as np
 from rdkit import Chem
-from rdkit.Chem import Descriptors, rdChemReactions, rdMolDescriptors
+from rdkit.Chem import AllChem, Descriptors, rdChemReactions, rdMolDescriptors
 
 PHASES = ("s", "l", "g", "aq")
 BALANCE_TOL = 1e-6
+
+
+@dataclass(frozen=True)
+class Atom:
+    index: int
+    symbol: str
+    position: np.ndarray  # shape (3,)
+    formal_charge: int = 0
+
+
+@dataclass(frozen=True)
+class Bond:
+    begin: int
+    end: int
+    order: float  # 1, 1.5 (aromatic), 2, 3, …
+
+
+def mol_from_smiles(smiles: str, *, add_hs: bool = False) -> Chem.Mol:
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES: {smiles!r}")
+    if add_hs:
+        mol = Chem.AddHs(mol)
+    return mol
+
+
+def ensure_2d_coords(mol: Chem.Mol) -> Chem.Mol:
+    """Return a copy with 2D coordinates present."""
+    mol = Chem.Mol(mol)
+    if mol.GetNumConformers() == 0:
+        AllChem.Compute2DCoords(mol)
+    return mol
+
+
+def ensure_3d_coords(mol: Chem.Mol, *, seed: int = 0xC0FFEE) -> Chem.Mol:
+    """Embed a 3D conformer (adds H implicitly via RDKit embed)."""
+    mol = Chem.Mol(mol)
+    mol_h = Chem.AddHs(mol)
+    params = AllChem.ETKDGv3()
+    params.randomSeed = seed
+    status = AllChem.EmbedMolecule(mol_h, params)
+    if status != 0:
+        raise RuntimeError("RDKit failed to embed a 3D conformer")
+    AllChem.MMFFOptimizeMolecule(mol_h, maxIters=200)
+    return mol_h
+
+
+def extract_atoms(mol: Chem.Mol, conf_id: int = -1) -> list[Atom]:
+    conf = mol.GetConformer(conf_id)
+    atoms: list[Atom] = []
+    for atom in mol.GetAtoms():
+        pos = conf.GetAtomPosition(atom.GetIdx())
+        atoms.append(
+            Atom(
+                index=atom.GetIdx(),
+                symbol=atom.GetSymbol(),
+                position=np.array([pos.x, pos.y, pos.z], dtype=float),
+                formal_charge=int(atom.GetFormalCharge()),
+            )
+        )
+    return atoms
+
+
+def extract_bonds(mol: Chem.Mol) -> list[Bond]:
+    bonds: list[Bond] = []
+    for bond in mol.GetBonds():
+        bonds.append(
+            Bond(
+                begin=bond.GetBeginAtomIdx(),
+                end=bond.GetEndAtomIdx(),
+                order=float(bond.GetBondTypeAsDouble()),
+            )
+        )
+    return bonds
+
+
+def center_and_scale(
+    positions: np.ndarray,
+    *,
+    target_span: float = 5.0,
+) -> np.ndarray:
+    """Center at origin and scale so the largest XY span ≈ target_span."""
+    if positions.size == 0:
+        return positions
+    centered = positions - positions.mean(axis=0)
+    xy = centered[:, :2]
+    span = float(np.ptp(xy, axis=0).max()) if xy.size else 0.0
+    if span < 1e-9:
+        return centered
+    return centered * (target_span / span)
 
 
 @dataclass(frozen=True)
@@ -32,9 +122,7 @@ class MolFacts:
 
 @lru_cache(maxsize=None)
 def mol_facts(smiles: str) -> MolFacts:
-    mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
-        raise ValueError(f"Invalid SMILES: {smiles!r}")
+    mol = mol_from_smiles(smiles)
     counts: dict[str, int] = {}
     for atom in mol.GetAtoms():
         counts[atom.GetSymbol()] = counts.get(atom.GetSymbol(), 0) + 1
@@ -179,9 +267,7 @@ def _apply_smarts(smarts: str, smiles: str) -> tuple[str, ...]:
     rxn = rdChemReactions.ReactionFromSmarts(smarts)
     if rxn is None:
         raise ValueError(f"Invalid reaction SMARTS: {smarts!r}")
-    mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
-        raise ValueError(f"Invalid SMILES: {smiles!r}")
+    mol = mol_from_smiles(smiles)
     products: set[str] = set()
     for group in rxn.RunReactants((mol,)):
         for product in group:
@@ -232,4 +318,17 @@ def derive(
     )
 
 
-__all__ = ["Reagent", "Term", "derive", "reagent"]
+__all__ = [
+    "Atom",
+    "Bond",
+    "Reagent",
+    "Term",
+    "center_and_scale",
+    "derive",
+    "ensure_2d_coords",
+    "ensure_3d_coords",
+    "extract_atoms",
+    "extract_bonds",
+    "mol_from_smiles",
+    "reagent",
+]

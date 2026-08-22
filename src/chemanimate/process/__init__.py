@@ -1,4 +1,4 @@
-"""Headless chemistry models, state diagrams, and plan compilation."""
+"""Headless chemistry models, state diagrams, and pathway compilation."""
 
 from chemanimate.models.chemistry import (
     Reagent,
@@ -11,21 +11,21 @@ from chemanimate.process.state import (
     ChemicalStateDiagram,
     StateTransition,
 )
-from chemanimate.process.plan import (
-    StatePlan,
-    StateSegment,
-    compile_state_plan,
+from chemanimate.process.pathway import (
+    PathwaySegment,
+    StatePathway,
+    compile_state_pathway,
 )
 
 __all__ = [
     "ChemicalState",
     "ChemicalStateDiagram",
     "Reagent",
-    "StatePlan",
-    "StateSegment",
+    "PathwaySegment",
+    "StatePathway",
     "StateTransition",
     "Term",
-    "compile_state_plan",
+    "compile_state_pathway",
     "derive",
     "reagent",
 ]

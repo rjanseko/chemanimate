@@ -54,19 +54,17 @@ balls = mol.with_style("ball-and-stick")
 
 ```
 src/chemanimate/
-├── styles.py     Element palettes, AtomStyle, molecule render styles (headless)
-├── canvas.py     Dark presentation palette (headless)
-├── models/       Molecular and reagent chemistry, Molecule, mhchem labels
-├── process/      ChemicalStateDiagram, StatePlan, state-diagram Manim
+├── styles.py     Element palettes, AtomStyle, presentation scene colors
+├── models/       Structure records, reagents, Molecule, mhchem labels
+├── process/      ChemicalStateDiagram, StatePathway, state-diagram Manim
 └── demos/        Narratives and runnable Scenes
 ```
 
 | Package | Role |
 | --- | --- |
 | **`chemanimate.models`** | RDKit helpers, reagents/terms, `Molecule`, chemical notation |
-| **`chemanimate.styles`** | Palettes and render treatments (Manim-free) |
-| **`chemanimate.canvas`** | Shared dark canvas colors (Manim-free) |
-| **`chemanimate.process`** | Headless reagents / state graph / plan compilation |
+| **`chemanimate.styles`** | Palettes, render treatments, and scene colors (Manim-free) |
+| **`chemanimate.process`** | Headless state graph and pathway compilation |
 | **`chemanimate.demos`** | Example chemistry and Scenes |
 
 `chemanimate.process` exports only headless types. Manim pieces
@@ -76,20 +74,20 @@ src/chemanimate/
 ## Chemical state diagrams
 
 The main process product is a **cyclic state diagram** compiled into a linear
-plan, then drawn by `StateDiagramMobject`:
+pathway, then drawn by `StateDiagramMobject`:
 
 ```
-reagent() / Term  →  ChemicalStateDiagram  →  compile_state_plan()  →  Scene
+reagent() / Term  →  ChemicalStateDiagram  →  compile_state_pathway()  →  Scene
                               ↓
                      StateDiagramMobject
 ```
 
-Transitions may be reversible, reciprocal, self-looping, or cyclic. Plans are
+Transitions may be reversible, reciprocal, self-looping, or cyclic. Pathways are
 always linear: `state → transition → state → …`.
 
 ```python
 from chemanimate.models import Term, reagent
-from chemanimate.process import compile_state_plan
+from chemanimate.process import compile_state_pathway
 from chemanimate.demos import mescaline_citrate_state_diagram
 
 oh = reagent("hydroxide", "[OH-]", tex="OH-", phase="aq")
@@ -105,17 +103,17 @@ model.shortest_path("acidic", "oil")
 model.strongly_connected_components
 model.validate()  # [] when transitions balance
 
-# Editorial path, or omit transition_ids and pass source=/target= for BFS
-plan = compile_state_plan(model, source="acidic", target="oil")
+# Editorial pathway, or omit transition_ids and pass source=/target= for BFS
+pathway = compile_state_pathway(model, source="acidic", target="oil")
 ```
 
 `Reagent` exposes canonical SMILES, formula, mass, and charge.
 `StateTransition` is the single operation model and checks atom and charge
 balance directly. Labels use `mhchem` (`\ce{...}`).
 
-`compile_state_plan()` accepts explicit `transition_ids` or a `source` /
+`compile_state_pathway()` accepts explicit `transition_ids` or a `source` /
 `target` pair. Reversible edges may be traversed backwards; irreversible ones
-may not. The resulting `StatePlan` stores one validated segment sequence;
+may not. The resulting `StatePathway` stores one validated segment sequence;
 `states`, `transitions`, and reversal flags are derived properties.
 
 `StateDiagramMobject` builds cards and routed edges and exposes animation
@@ -131,7 +129,7 @@ manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
 manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
 ```
 
-- **`MescalineStateDiagram`** — cyclic basing state space and its canonical plan.
+- **`MescalineStateDiagram`** — cyclic basing state space and its canonical pathway.
 - **`CieloFromWater`** — conceptual CIELO narrative (water, lime, freebase,
   partition, citrate, schematic lattice).
 - **`SesquihydrateLattice`** — crystallization beat alone
@@ -148,5 +146,5 @@ pytest
 ```
 
 Coverage includes public exports (and Manim-blocked headless imports), molecule
-models, styles, reagents/balance/SMARTS, state-graph algorithms and plan
+models, styles, reagents/balance/SMARTS, state-graph algorithms and pathway
 compilation, and a check that `mhchem.sty` is installed.

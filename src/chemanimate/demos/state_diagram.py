@@ -4,24 +4,24 @@ from __future__ import annotations
 
 from manim import FadeIn, Scene
 
-from chemanimate.canvas import CANVAS
 from chemanimate.demos.mescaline import (
-    mescaline_citrate_plan,
+    mescaline_citrate_pathway,
     mescaline_citrate_state_diagram,
 )
 from chemanimate.process.state_diagram import StateDiagramMobject
+from chemanimate.styles import PRESENTATION_PALETTE
 
 
 class MescalineStateDiagram(Scene):
     """Render the cyclic state graph and animate its canonical traversal."""
 
     def construct(self) -> None:
-        self.camera.background_color = CANVAS
+        self.camera.background_color = PRESENTATION_PALETTE.canvas
         diagram = StateDiagramMobject(mescaline_citrate_state_diagram())
-        plan = mescaline_citrate_plan()
+        pathway = mescaline_citrate_pathway()
 
         self.play(FadeIn(diagram), run_time=0.7)
-        for segment in plan.segments:
+        for segment in pathway.segments:
             if segment.kind == "state":
                 self.play(*diagram.focus_state(segment.key), run_time=0.35)
             else:

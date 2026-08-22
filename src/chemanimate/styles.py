@@ -19,6 +19,27 @@ K = TypeVar("K")
 V = TypeVar("V")
 
 
+@dataclass(frozen=True)
+class ScenePalette:
+    """Shared presentation colors for demo Scenes."""
+
+    ink: str = "#F6F3E8"
+    muted: str = "#9EA8B3"
+    active: str = "#EAE788"
+    aqua: str = "#4FC3F7"
+    cation: str = "#88B8F6"
+    anion: str = "#E5786D"
+    contact: str = "#81D4FA"
+    frame: str = "#46515D"
+    canvas: str = "#0E1116"
+    panel: str = "#171C23"
+    matrix: str = "#7A8F4E"
+    organic: str = "#C4A35A"
+
+
+PRESENTATION_PALETTE = ScenePalette()
+
+
 class FrozenMapping(Mapping[K, V], Generic[K, V]):
     """Small immutable mapping that is safe in Manim deep copies."""
 
@@ -552,9 +573,11 @@ __all__ = [
     "PRESENTATION",
     "PRESENTATION_COLORS",
     "PRESENTATION_HEX",
+    "PRESENTATION_PALETTE",
     "PUBCHEM_COLORS",
     "RASMOL_COLORS",
     "SKELETAL",
+    "ScenePalette",
     "SPACE_FILLING",
     "THEMES",
     "THEME_BOND_COLORS",

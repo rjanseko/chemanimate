@@ -23,9 +23,9 @@ from chemanimate.models import Term, reagent
 from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
-    StatePlan,
+    StatePathway,
     StateTransition,
-    compile_state_plan,
+    compile_state_pathway,
 )
 
 
@@ -267,10 +267,10 @@ def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
     )
 
 
-def cactus_to_citrate_plan() -> StatePlan:
+def cactus_to_citrate_pathway() -> StatePathway:
     """Compile the deterministic water-addition-to-crystal traversal."""
 
-    return compile_state_plan(
+    return compile_state_pathway(
         cactus_to_citrate_state_diagram(),
         transition_ids=CACTUS_TO_CRYSTALS_TRANSITION_PATH,
         source="dry_mix",
@@ -282,6 +282,6 @@ __all__ = [
     "CACTUS_TO_CRYSTALS_ACTS",
     "CACTUS_TO_CRYSTALS_TRANSITION_PATH",
     "ConceptualAct",
-    "cactus_to_citrate_plan",
+    "cactus_to_citrate_pathway",
     "cactus_to_citrate_state_diagram",
 ]

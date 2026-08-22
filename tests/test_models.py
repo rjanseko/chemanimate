@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from chemanimate.models import Molecule
-from chemanimate.models.chem import (
+from chemanimate.models.chemistry import (
     Atom,
     Bond,
     center_and_scale,

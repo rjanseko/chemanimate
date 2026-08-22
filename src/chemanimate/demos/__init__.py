@@ -15,9 +15,9 @@ _LAZY = {
         "chemanimate.demos.cactus",
         "cactus_to_citrate_state_diagram",
     ),
-    "cactus_to_citrate_plan": (
+    "cactus_to_citrate_pathway": (
         "chemanimate.demos.cactus",
-        "cactus_to_citrate_plan",
+        "cactus_to_citrate_pathway",
     ),
     "MESCALINE_CITRATE_FORMULA": (
         "chemanimate.demos.mescaline",
@@ -25,9 +25,9 @@ _LAZY = {
     ),
     "MESCALINE_SMILES": ("chemanimate.demos.mescaline", "MESCALINE_SMILES"),
     "MESCALINIUM_SMILES": ("chemanimate.demos.mescaline", "MESCALINIUM_SMILES"),
-    "mescaline_citrate_plan": (
+    "mescaline_citrate_pathway": (
         "chemanimate.demos.mescaline",
-        "mescaline_citrate_plan",
+        "mescaline_citrate_pathway",
     ),
     "mescaline_citrate_state_diagram": (
         "chemanimate.demos.mescaline",
@@ -71,8 +71,8 @@ __all__ = [
     "MescalineStateDiagram",
     "MoleculeStylesScene",
     "SesquihydrateLattice",
-    "cactus_to_citrate_plan",
+    "cactus_to_citrate_pathway",
     "cactus_to_citrate_state_diagram",
-    "mescaline_citrate_plan",
+    "mescaline_citrate_pathway",
     "mescaline_citrate_state_diagram",
 ]

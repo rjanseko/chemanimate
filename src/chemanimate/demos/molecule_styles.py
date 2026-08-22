@@ -7,21 +7,29 @@ from manim import DOWN, FadeIn, RoundedRectangle, Scene, Text, UP, VGroup
 from chemanimate.demos.mescaline import MESCALINE_SMILES
 from chemanimate.models import Molecule, ensure_2d_coords, mol_from_smiles
 from chemanimate.styles import (
+    PRESENTATION_PALETTE,
     list_molecule_render_styles,
     resolve_molecule_render_style,
 )
-from chemanimate.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
 
 
 class MoleculeStylesScene(Scene):
     """The same mescaline geometry rendered with all four public styles."""
 
     def construct(self) -> None:
-        self.camera.background_color = CANVAS
+        self.camera.background_color = PRESENTATION_PALETTE.canvas
         geometry = ensure_2d_coords(mol_from_smiles(MESCALINE_SMILES))
         heading = VGroup(
-            Text("One geometry, four render styles", font_size=32, color=INK),
-            Text("mescaline  ·  C₁₁H₁₇NO₃", font_size=18, color=MUTED),
+            Text(
+                "One geometry, four render styles",
+                font_size=32,
+                color=PRESENTATION_PALETTE.ink,
+            ),
+            Text(
+                "mescaline  ·  C₁₁H₁₇NO₃",
+                font_size=18,
+                color=PRESENTATION_PALETTE.muted,
+            ),
         ).arrange(DOWN, buff=0.05).to_edge(UP, buff=0.16)
 
         panels = VGroup()
@@ -31,12 +39,16 @@ class MoleculeStylesScene(Scene):
                 width=6.35,
                 height=2.75,
                 corner_radius=0.14,
-                stroke_color=FRAME,
+                stroke_color=PRESENTATION_PALETTE.frame,
                 stroke_width=1.3,
-                fill_color=PANEL,
+                fill_color=PRESENTATION_PALETTE.panel,
                 fill_opacity=0.92,
             )
-            title = Text(style.display_name, font_size=19, color=ACTIVE)
+            title = Text(
+                style.display_name,
+                font_size=19,
+                color=PRESENTATION_PALETTE.active,
+            )
             molecule = Molecule(
                 mol=geometry,
                 render_style=style,

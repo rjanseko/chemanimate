@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 from manim import Circle, DashedLine, Line, Polygon, VGroup
 
-from chemanimate.canvas import CONTACT, FRAME, WATER
 from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
 from chemanimate.models import Molecule
+from chemanimate.styles import PRESENTATION_PALETTE
 
 
 class WaterGlyph(VGroup):
@@ -46,7 +46,7 @@ class WaterGlyph(VGroup):
         self.set_opacity(opacity)
 
 
-def contact(left, right, color: str = CONTACT) -> DashedLine:
+def contact(left, right, color: str = PRESENTATION_PALETTE.contact) -> DashedLine:
     return DashedLine(
         left.get_center(),
         right.get_center(),
@@ -56,7 +56,7 @@ def contact(left, right, color: str = CONTACT) -> DashedLine:
     )
 
 
-def hbond(left, right, color: str = WATER) -> DashedLine:
+def hbond(left, right, color: str = PRESENTATION_PALETTE.aqua) -> DashedLine:
     return DashedLine(
         left.get_center(),
         right.get_center(),
@@ -85,7 +85,7 @@ def cell_outline(mobject, *, shear: float = 0.16) -> Polygon:
         [width / 2 + shear, height / 2, 0],
         [width / 2 - shear, -height / 2, 0],
         [-width / 2 - shear, -height / 2, 0],
-        color=FRAME,
+        color=PRESENTATION_PALETTE.frame,
         stroke_width=1.6,
     )
     outline.move_to(mobject.get_center())

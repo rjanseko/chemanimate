@@ -28,8 +28,8 @@ from manim import (
     YELLOW,
 )
 
-from chemanimate.canvas import ACTIVE, ANION, CANVAS, CATION, INK, MUTED, WATER
 from chemanimate.models import Molecule, chemistry_label
+from chemanimate.styles import PRESENTATION_PALETTE as PALETTE
 from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
 from chemanimate.demos.util import (
     WaterGlyph,
@@ -45,14 +45,14 @@ class SesquihydrateLattice(Scene):
     """MesH+ and H2Cit- combine with 1.5 H2O per salt and pack into a lattice."""
 
     def construct(self) -> None:
-        self.camera.background_color = CANVAS
-        self.caption = Text("", font_size=20, color=INK).to_edge(DOWN, buff=0.2)
+        self.camera.background_color = PALETTE.canvas
+        self.caption = Text("", font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.2)
 
-        title = Text("Monomescaline citrate sesquihydrate", font_size=28, color=INK)
+        title = Text("Monomescaline citrate sesquihydrate", font_size=28, color=PALETTE.ink)
         subtitle = Text(
             "Schematic packing  ·  not a solved crystal structure",
             font_size=16,
-            color=MUTED,
+            color=PALETTE.muted,
         )
         self.heading = VGroup(title, subtitle).arrange(DOWN, buff=0.08).to_edge(UP, buff=0.16)
         self.ratio = chemistry_label("MesH+ + H2Cit- + 1.5 H2O", font_size=30)
@@ -69,7 +69,7 @@ class SesquihydrateLattice(Scene):
         self.wait(1.2)
 
     def _say(self, text: str) -> None:
-        target = Text(text, font_size=20, color=INK).to_edge(DOWN, buff=0.2)
+        target = Text(text, font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.2)
         if target.width > 12.4:
             target.scale_to_fit_width(12.4)
         self.play(Transform(self.caption, target), run_time=0.28)
@@ -99,7 +99,7 @@ class SesquihydrateLattice(Scene):
         self.play(FadeIn(cat_tag), FadeIn(an_tag), FadeIn(self.contact), run_time=0.4)
         self.play(
             Indicate(nitrogen if len(nitrogen) else self.cation, color=YELLOW),
-            Indicate(carboxylate if len(carboxylate) else self.anion, color=ANION),
+            Indicate(carboxylate if len(carboxylate) else self.anion, color=PALETTE.anion),
             run_time=0.55,
         )
         self.ion_tags = VGroup(cat_tag, an_tag)
@@ -109,7 +109,7 @@ class SesquihydrateLattice(Scene):
         half = WaterGlyph(scale=0.34, opacity=0.45)
         full.move_to([-0.35, 2.55, 0])
         half.move_to([0.85, 2.45, 0])
-        half_mark = Text("½", font_size=22, color=WATER).next_to(half, RIGHT, buff=0.08)
+        half_mark = Text("½", font_size=22, color=PALETTE.aqua).next_to(half, RIGHT, buff=0.08)
         self.play(FadeOut(self.ion_tags), run_time=0.25)
         self._say("Sesquihydrate means one-and-a-half waters per formula unit")
         self.play(FadeIn(full), FadeIn(half), FadeIn(half_mark), run_time=0.4)
@@ -126,10 +126,10 @@ class SesquihydrateLattice(Scene):
             _hbond(full, self.anion),
             _hbond(half, self.anion),
         )
-        sesqui = Text("1½ H₂O", font_size=22, color=WATER)
+        sesqui = Text("1½ H₂O", font_size=22, color=PALETTE.aqua)
         sesqui.next_to(self.waters, UP, buff=0.12)
         self.play(FadeIn(self.hbonds), FadeIn(sesqui), run_time=0.4)
-        self.play(Indicate(self.waters, color=WATER, scale_factor=1.08), run_time=0.55)
+        self.play(Indicate(self.waters, color=PALETTE.aqua, scale_factor=1.08), run_time=0.55)
         self.sesqui_tag = sesqui
 
     def _integer_repeat(self) -> None:
@@ -167,7 +167,7 @@ class SesquihydrateLattice(Scene):
             _hbond(self.waters[2], partner.cation),
         )
         self.play(FadeIn(self.hbonds), run_time=0.35)
-        self.play(Indicate(self.waters, color=WATER, scale_factor=1.08), run_time=0.55)
+        self.play(Indicate(self.waters, color=PALETTE.aqua, scale_factor=1.08), run_time=0.55)
         self.unit = VGroup(
             self.cation,
             self.anion,
@@ -177,7 +177,7 @@ class SesquihydrateLattice(Scene):
             self.hbonds,
         )
         outline = cell_outline(self.unit)
-        cell_label = Text("repeat unit", font_size=16, color=ACTIVE)
+        cell_label = Text("repeat unit", font_size=16, color=PALETTE.active)
         cell_label.next_to(outline, DOWN, buff=0.08)
         self.play(FadeIn(outline), FadeIn(cell_label), run_time=0.4)
         self.outline = outline
@@ -208,9 +208,9 @@ class SesquihydrateLattice(Scene):
         formula = chemistry_label("(MesH)H2Cit * 1.5 H2O", font_size=34)
         formula.next_to(cells, DOWN, buff=0.18)
         legend = VGroup(
-            Text("MesH⁺", font_size=16, color=CATION),
-            Text("H₂Cit⁻", font_size=16, color=ANION),
-            Text("H₂O", font_size=16, color=WATER),
+            Text("MesH⁺", font_size=16, color=PALETTE.cation),
+            Text("H₂Cit⁻", font_size=16, color=PALETTE.anion),
+            Text("H₂O", font_size=16, color=PALETTE.aqua),
         ).arrange(RIGHT, buff=0.45)
         legend.next_to(formula, DOWN, buff=0.10)
         self.play(
@@ -219,7 +219,7 @@ class SesquihydrateLattice(Scene):
             FadeIn(legend),
             run_time=0.7,
         )
-        self.play(Indicate(VGroup(*(cell.waters for cell in cells)), color=WATER), run_time=0.7)
+        self.play(Indicate(VGroup(*(cell.waters for cell in cells)), color=PALETTE.aqua), run_time=0.7)
         self._say("End state: mescalinium, hydrogen citrate, and water in a 1 : 1 : 1.5 lattice")
 
 

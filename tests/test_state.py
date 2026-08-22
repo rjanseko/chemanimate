@@ -1,6 +1,6 @@
-"""Headless tests for chemical state diagrams and plan compilation.
+"""Headless tests for chemical state diagrams and pathway compilation.
 
-Nothing here imports Manim; the diagram, plan, and molecular-spec layers are
+Nothing here imports Manim; the diagram and pathway layers are
 pure chemistry and graph logic.
 """
 
@@ -10,7 +10,7 @@ import pytest
 
 from chemanimate.demos.mescaline import (
     MESCALINE_CITRATE_TRANSITION_PATH,
-    mescaline_citrate_plan,
+    mescaline_citrate_pathway,
     mescaline_citrate_state_diagram,
 )
 from chemanimate.models import Term, reagent
@@ -18,7 +18,7 @@ from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
     StateTransition,
-    compile_state_plan,
+    compile_state_pathway,
 )
 
 
@@ -89,37 +89,37 @@ class TestChemicalStateDiagram:
         assert model.validate() == ["unbalanced: atom imbalance (O-1)"]
 
 
-class TestCompileStatePlan:
+class TestCompileStatePathway:
     def test_explicit_transition_path(self, diagram):
-        plan = mescaline_citrate_plan()
-        assert plan.transition_ids == MESCALINE_CITRATE_TRANSITION_PATH
-        assert plan.state_ids[0] == "acidic"
-        assert plan.state_ids[-1] == "oil"
+        pathway = mescaline_citrate_pathway()
+        assert pathway.transition_ids == MESCALINE_CITRATE_TRANSITION_PATH
+        assert pathway.state_ids[0] == "acidic"
+        assert pathway.state_ids[-1] == "oil"
 
     def test_segments_alternate_and_cover_path(self, diagram):
-        plan = compile_state_plan(diagram, source="acidic", target="oil")
-        kinds = [segment.kind for segment in plan.segments]
-        assert kinds[::2] == ["state"] * len(plan.states)
-        assert kinds[1::2] == ["transition"] * len(plan.transitions)
-        assert len(plan.segments) == 2 * len(plan.transitions) + 1
+        pathway = compile_state_pathway(diagram, source="acidic", target="oil")
+        kinds = [segment.kind for segment in pathway.segments]
+        assert kinds[::2] == ["state"] * len(pathway.states)
+        assert kinds[1::2] == ["transition"] * len(pathway.transitions)
+        assert len(pathway.segments) == 2 * len(pathway.transitions) + 1
 
     def test_reversible_edge_traversed_backwards(self, diagram):
-        plan = compile_state_plan(
+        pathway = compile_state_pathway(
             diagram, transition_ids=("citrate_a2",), source="buffer_a2"
         )
-        assert plan.reversed_transitions == (True,)
-        assert plan.segments[1].is_reversed
-        assert plan.state_ids == ("buffer_a2", "acidic")
+        assert pathway.reversed_transitions == (True,)
+        assert pathway.segments[1].is_reversed
+        assert pathway.state_ids == ("buffer_a2", "acidic")
 
     def test_irreversible_edge_rejected_backwards(self, diagram):
         with pytest.raises(ValueError, match="discontinuous"):
-            compile_state_plan(
+            compile_state_pathway(
                 diagram, transition_ids=("precipitate",), source="buffer_removed"
             )
 
     def test_target_mismatch_rejected(self, diagram):
         with pytest.raises(ValueError, match="not requested target"):
-            compile_state_plan(
+            compile_state_pathway(
                 diagram,
                 transition_ids=("citrate_a2",),
                 source="acidic",
@@ -128,14 +128,14 @@ class TestCompileStatePlan:
 
     def test_requires_path_specification(self, diagram):
         with pytest.raises(ValueError):
-            compile_state_plan(diagram, source="acidic")
+            compile_state_pathway(diagram, source="acidic")
         with pytest.raises(ValueError):
-            compile_state_plan(diagram)
+            compile_state_pathway(diagram)
 
-    def test_single_state_plan(self, diagram):
-        plan = compile_state_plan(diagram, transition_ids=(), source="oil")
-        assert plan.transitions == ()
-        assert [segment.key for segment in plan.segments] == ["oil"]
+    def test_single_state_pathway(self, diagram):
+        pathway = compile_state_pathway(diagram, transition_ids=(), source="oil")
+        assert pathway.transitions == ()
+        assert [segment.key for segment in pathway.segments] == ["oil"]
 
     def test_parallel_transitions_use_stable_declared_order(self):
         water = reagent("water", "O", tex="H2O", phase="l")
@@ -149,8 +149,8 @@ class TestCompileStatePlan:
         )
         model = ChemicalStateDiagram("Parallel", (left, right), (first, second))
 
-        automatic = compile_state_plan(model, source="left", target="right")
-        explicit = compile_state_plan(
+        automatic = compile_state_pathway(model, source="left", target="right")
+        explicit = compile_state_pathway(
             model, transition_ids=("second",), source="left", target="right"
         )
 

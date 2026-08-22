@@ -8,7 +8,7 @@ import numpy as np
 from manim import VGroup, Circle, DashedLine, Line, Text, Dot, DOWN, WHITE
 from rdkit import Chem
 
-from chemanimate.models.chem import (
+from chemanimate.models.chemistry import (
     Atom,
     Bond,
     center_and_scale,

@@ -34,9 +34,9 @@ from manim import (
     YELLOW,
 )
 
-from chemanimate.canvas import ACTIVE, CANVAS, INK, MATRIX, MUTED, ORGANIC, WATER
 from chemanimate.demos.util import cell_outline, repeat_cell
 from chemanimate.models import Molecule, chemistry_label
+from chemanimate.styles import PRESENTATION_PALETTE as PALETTE
 from chemanimate.demos.mescaline import (
     DIHYDROGEN_CITRATE_SMILES,
     MESCALINE_SMILES,
@@ -62,15 +62,15 @@ class CieloFromWater(Scene):
     """Water hits lime-cactus crumbs; conceptual path to citrate crystals."""
 
     def construct(self) -> None:
-        self.camera.background_color = CANVAS
+        self.camera.background_color = PALETTE.canvas
         self.stage = VGroup()
-        self.caption = Text("", font_size=20, color=INK).to_edge(DOWN, buff=0.22)
+        self.caption = Text("", font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.22)
 
-        title = Text("Water on wet crumbs → citrate crystals", font_size=28, color=INK)
+        title = Text("Water on wet crumbs → citrate crystals", font_size=28, color=PALETTE.ink)
         subtitle = Text(
             "Conceptual chemistry visualization — not an operating procedure.",
             font_size=16,
-            color=MUTED,
+            color=PALETTE.muted,
         )
         heading = VGroup(title, subtitle).arrange(DOWN, buff=0.08).to_edge(UP, buff=0.18)
         self.steps = self._roadmap()
@@ -119,7 +119,7 @@ class CieloFromWater(Scene):
                 fill_opacity=0.95,
                 stroke_width=1.4,
             )
-            text = Text(f"{index + 1} {name}", font_size=12, color=MUTED)
+            text = Text(f"{index + 1} {name}", font_size=12, color=PALETTE.muted)
             chips.add(VGroup(chip, text))
         chips.arrange(RIGHT, buff=0.12).move_to([0, 2.55, 0])
         self.chips = chips
@@ -131,13 +131,13 @@ class CieloFromWater(Scene):
             chip, text = group
             active = i == index
             animations.append(
-                chip.animate.set_stroke(color=ACTIVE if active else "#46515D", width=2.4 if active else 1.4)
+                chip.animate.set_stroke(color=PALETTE.active if active else "#46515D", width=2.4 if active else 1.4)
             )
-            animations.append(text.animate.set_color(ACTIVE if active else MUTED))
+            animations.append(text.animate.set_color(PALETTE.active if active else PALETTE.muted))
         self.play(*animations, run_time=0.22)
 
     def _say(self, text: str) -> None:
-        target = Text(text, font_size=20, color=INK).to_edge(DOWN, buff=0.22)
+        target = Text(text, font_size=20, color=PALETTE.ink).to_edge(DOWN, buff=0.22)
         if target.width > 12.4:
             target.scale_to_fit_width(12.4)
         self.play(Transform(self.caption, target), run_time=0.28)
@@ -201,14 +201,14 @@ class CieloFromWater(Scene):
     def _add_water(self) -> None:
         drops = VGroup(
             *[
-                Dot([-1.4 + 0.4 * i, 1.55 + 0.1 * (i % 2), 0], radius=0.09, color=WATER)
+                Dot([-1.4 + 0.4 * i, 1.55 + 0.1 * (i % 2), 0], radius=0.09, color=PALETTE.aqua)
                 for i in range(8)
             ]
         )
         self.add(drops)
         self.play(*[drop.animate.shift(DOWN * (1.25 + 0.06 * i)) for i, drop in enumerate(drops)], run_time=0.9)
         wet = self._bowl(wet=True)
-        meniscus = Line(wet.get_left() + RIGHT * 0.2, wet.get_right() + LEFT * 0.2, color=WATER, stroke_width=3)
+        meniscus = Line(wet.get_left() + RIGHT * 0.2, wet.get_right() + LEFT * 0.2, color=PALETTE.aqua, stroke_width=3)
         meniscus.shift(UP * 0.35)
         note = Text("water wets and swells the crumb matrix (schematic)", font_size=16, color="#B3E5FC")
         note.next_to(wet, DOWN, buff=0.16)
@@ -223,10 +223,10 @@ class CieloFromWater(Scene):
         eq = chemistry_label("Ca(OH)2 (s) <=> Ca^2+ (aq) + 2 OH- (aq)", font_size=32)
         solid = chemistry_label("Ca(OH)2", font_size=36)
         ca = _ion("Ca²⁺", "#E5786D", 0.34)
-        oh1 = _ion("OH⁻", WATER, 0.3)
-        oh2 = _ion("OH⁻", WATER, 0.3)
+        oh1 = _ion("OH⁻", PALETTE.aqua, 0.3)
+        oh2 = _ion("OH⁻", PALETTE.aqua, 0.3)
         ions = VGroup(ca, oh1, oh2).arrange(RIGHT, buff=0.28)
-        arrow = Arrow(LEFT * 0.35, RIGHT * 0.35, color=ACTIVE, buff=0)
+        arrow = Arrow(LEFT * 0.35, RIGHT * 0.35, color=PALETTE.active, buff=0)
         row = VGroup(solid, arrow, ions).arrange(RIGHT, buff=0.35).move_to([0, 0.15, 0])
         eq.next_to(row, DOWN, buff=0.45)
         self._swap(VGroup(row, eq), "Available lime supplies a reversible Ca²⁺ / OH⁻ reservoir")
@@ -237,14 +237,14 @@ class CieloFromWater(Scene):
             height=3.0,
             corner_radius=0.18,
             color="#9EAD66",
-            fill_color=MATRIX,
+            fill_color=PALETTE.matrix,
             fill_opacity=0.22,
             stroke_width=2,
         ).move_to([-4.4, 0.05, 0])
         matrix_label = Text("plant matrix\n(schematic)", font_size=16, color="#C5E1A5").move_to(matrix)
         cation = Molecule(MESCALINIUM_SMILES, target_span=2.35).move_to([-1.15, 0.15, 0])
-        oh = _ion("OH⁻", WATER, 0.32).move_to([1.25, 0.15, 0])
-        arrow = Arrow([1.85, 0.15, 0], [2.55, 0.15, 0], color=ACTIVE, buff=0)
+        oh = _ion("OH⁻", PALETTE.aqua, 0.32).move_to([1.25, 0.15, 0])
+        arrow = Arrow([1.85, 0.15, 0], [2.55, 0.15, 0], color=PALETTE.active, buff=0)
         freebase = Molecule(MESCALINE_SMILES, target_span=2.35).move_to([4.35, 0.15, 0])
         nitrogen = cation.atoms_by_symbol("N")
         self._swap(
@@ -272,7 +272,7 @@ class CieloFromWater(Scene):
             width=6.28,
             height=1.45,
             corner_radius=0.04,
-            color=ORGANIC,
+            color=PALETTE.organic,
             fill_color="#8A6A2F",
             fill_opacity=0.55,
             stroke_width=0,
@@ -281,7 +281,7 @@ class CieloFromWater(Scene):
             width=6.28,
             height=1.7,
             corner_radius=0.04,
-            color=WATER,
+            color=PALETTE.aqua,
             fill_color="#1C3A48",
             fill_opacity=0.7,
             stroke_width=0,
@@ -293,7 +293,7 @@ class CieloFromWater(Scene):
         actors = [Molecule(MESCALINE_SMILES, target_span=1.15).scale(0.85) for _ in range(3)]
         for actor, dx in zip(actors, (-1.5, 0.0, 1.5)):
             actor.move_to(aqueous.get_center() + RIGHT * dx)
-        badge = Text("physical partition  ·  not a covalent reaction", font_size=16, color=ACTIVE)
+        badge = Text("physical partition  ·  not a covalent reaction", font_size=16, color=PALETTE.active)
         badge.next_to(jar, UP, buff=0.12)
         self._swap(VGroup(jar, organic, aqueous, org_label, aq_label, *actors), "Two schematic regions: aqueous matrix and organic solvent")
         self.play(FadeIn(badge), run_time=0.25)
@@ -303,16 +303,16 @@ class CieloFromWater(Scene):
 
     def _citrate(self) -> None:
         mes = Molecule(MESCALINE_SMILES, target_span=2.4).move_to([-3.35, 0.25, 0])
-        plus = Text("+", font_size=36, color=MUTED)
+        plus = Text("+", font_size=36, color=PALETTE.muted)
         citric = Molecule(DIHYDROGEN_CITRATE_SMILES, target_span=2.5).move_to([0.15, 0.25, 0])
-        arrow = Arrow(LEFT * 0.4, RIGHT * 0.4, color=ACTIVE, buff=0)
+        arrow = Arrow(LEFT * 0.4, RIGHT * 0.4, color=PALETTE.active, buff=0)
         salt_left = Molecule(MESCALINIUM_SMILES, target_span=2.15).move_to([3.15, 0.85, 0])
         salt_right = Molecule(DIHYDROGEN_CITRATE_SMILES, target_span=2.15).move_to([3.15, -0.85, 0])
         left = VGroup(mes, plus, citric).arrange(RIGHT, buff=0.28).move_to([-2.4, 0.15, 0])
         products = VGroup(salt_left, salt_right).arrange(DOWN, buff=0.22).move_to([3.35, 0.1, 0])
         row = VGroup(left, arrow, products).arrange(RIGHT, buff=0.35)
         note = chemistry_label("MesH+ H2Cit-", font_size=30).next_to(row, DOWN, buff=0.28)
-        flag = Text("ionic salt formation  ·  not a new covalent skeleton", font_size=16, color=ACTIVE)
+        flag = Text("ionic salt formation  ·  not a new covalent skeleton", font_size=16, color=PALETTE.active)
         flag.next_to(note, DOWN, buff=0.12)
         self._swap(VGroup(row, note, flag), "Citric acid protonates the freebase; the ions associate")
 

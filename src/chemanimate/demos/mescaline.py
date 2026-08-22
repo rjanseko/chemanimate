@@ -30,9 +30,9 @@ from chemanimate.models import Term, derive, reagent
 from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
-    StatePlan,
+    StatePathway,
     StateTransition,
-    compile_state_plan,
+    compile_state_pathway,
 )
 
 MESCALINE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
@@ -285,10 +285,10 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
     )
 
 
-def mescaline_citrate_plan() -> StatePlan:
+def mescaline_citrate_pathway() -> StatePathway:
     """Compile the canonical acidic-to-oil traversal from this state model."""
 
-    return compile_state_plan(
+    return compile_state_pathway(
         mescaline_citrate_state_diagram(),
         transition_ids=MESCALINE_CITRATE_TRANSITION_PATH,
         source="acidic",
@@ -399,7 +399,7 @@ __all__ = [
     "citric_acid",
     "dihydrogen_citrate",
     "mescaline",
-    "mescaline_citrate_plan",
+    "mescaline_citrate_pathway",
     "mescaline_citrate_state_diagram",
     "mescalinium",
 ]

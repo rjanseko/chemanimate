@@ -19,10 +19,10 @@ from chemanimate.styles import (
 from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
-    StatePlan,
-    StateSegment,
+    PathwaySegment,
+    StatePathway,
     StateTransition,
-    compile_state_plan,
+    compile_state_pathway,
 )
 
 _LAZY = {
@@ -81,10 +81,10 @@ __all__ = [
     "ChemicalState",
     "ChemicalStateDiagram",
     "StateTransition",
-    "StatePlan",
-    "StateSegment",
+    "PathwaySegment",
+    "StatePathway",
     "StateDiagramMobject",
-    "compile_state_plan",
+    "compile_state_pathway",
     "CieloFromWater",
     "MescalineStateDiagram",
     "MoleculeStylesScene",

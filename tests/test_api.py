@@ -21,21 +21,27 @@ def test_process_exports_only_the_headless_core():
         "ChemicalState",
         "ChemicalStateDiagram",
         "Reagent",
-        "StatePlan",
-        "StateSegment",
+        "PathwaySegment",
+        "StatePathway",
         "StateTransition",
         "Term",
-        "compile_state_plan",
+        "compile_state_pathway",
         "derive",
         "reagent",
     }
     assert "Step" not in chemanimate.__all__
     assert "ChemicalStateCard" not in chemanimate.__all__
+    assert "StatePlan" not in process.__all__
+    assert "compile_state_plan" not in process.__all__
 
 
 def test_chemistry_models_have_canonical_models_exports():
-    for name in ("Reagent", "Term", "derive", "reagent"):
+    from chemanimate.models import chemistry
+
+    for name in ("Reagent", "Term", "derive", "reagent", "Atom", "Bond"):
         assert name in models.__all__
+        assert getattr(models, name) is getattr(chemistry, name)
+    for name in ("Reagent", "Term", "derive", "reagent"):
         assert getattr(process, name) is getattr(models, name)
 
 
@@ -63,16 +69,16 @@ def test_headless_api_imports_with_manim_blocked():
         "from chemanimate.styles import "
         "list_molecule_render_styles, resolve_molecule_render_style, style_from_theme; "
         "from chemanimate.models import Term, reagent; "
-        "from chemanimate.models.chem import Atom, Bond, mol_from_smiles; "
+        "from chemanimate.models.chemistry import Atom, Bond, mol_from_smiles; "
         "from chemanimate.process import "
-        "ChemicalStateDiagram, compile_state_plan; "
+        "ChemicalStateDiagram, compile_state_pathway; "
         "from chemanimate import ChemicalStateDiagram as RootDiagram; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "
         "assert style_from_theme('jmol').color_for('O') == '#FF0D0D'; "
         "assert mol_from_smiles('CCO').GetNumAtoms() == 3; "
         "assert RootDiagram is ChemicalStateDiagram; "
-        "assert callable(compile_state_plan) and callable(reagent)"
+        "assert callable(compile_state_pathway) and callable(reagent)"
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(

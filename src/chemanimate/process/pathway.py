@@ -1,4 +1,4 @@
-"""Compile cyclic chemical state graphs into deterministic linear plans."""
+"""Compile cyclic chemical state graphs into deterministic linear pathways."""
 
 from __future__ import annotations
 
@@ -12,14 +12,14 @@ from chemanimate.process.state import (
     StateTransition,
 )
 
-SegmentKind = Literal["state", "transition"]
+PathwaySegmentKind = Literal["state", "transition"]
 
 
 @dataclass(frozen=True)
-class StateSegment:
-    """One state arrival or directed transition in a selected traversal."""
+class PathwaySegment:
+    """One state arrival or directed transition in a selected pathway."""
 
-    kind: SegmentKind
+    kind: PathwaySegmentKind
     state: ChemicalState | None = None
     transition: StateTransition | None = None
     is_reversed: bool = False
@@ -44,26 +44,28 @@ class StateSegment:
     @property
     def key(self) -> str:
         item = self.state if self.kind == "state" else self.transition
-        if item is None:  # guarded by __post_init__
-            raise RuntimeError("Invalid StateSegment")
+        if item is None:
+            raise RuntimeError("Invalid PathwaySegment")
         return item.key
 
 
 @dataclass(frozen=True)
-class StatePlan:
-    """A linear, executable view of a graph that may contain cycles."""
+class StatePathway:
+    """A linear pathway through a chemical state graph that may contain cycles."""
 
-    segments: tuple[StateSegment, ...]
+    segments: tuple[PathwaySegment, ...]
 
     def __post_init__(self) -> None:
         if not self.segments:
-            raise ValueError("StatePlan requires at least one segment")
+            raise ValueError("StatePathway requires at least one segment")
         expected = tuple(
             "state" if index % 2 == 0 else "transition"
             for index in range(len(self.segments))
         )
         if tuple(segment.kind for segment in self.segments) != expected:
-            raise ValueError("StatePlan segments must alternate state and transition")
+            raise ValueError(
+                "StatePathway segments must alternate state and transition"
+            )
         for previous, edge, following in zip(
             self.segments[::2], self.segments[1::2], self.segments[2::2]
         ):
@@ -76,7 +78,9 @@ class StatePlan:
                 or previous.state.key != source
                 or following.state.key != target
             ):
-                raise ValueError("Transition segment endpoints must match adjacent states")
+                raise ValueError(
+                    "Transition segment endpoints must match adjacent states"
+                )
 
     @property
     def states(self) -> tuple[ChemicalState, ...]:
@@ -142,13 +146,13 @@ def _transition_for_pair(
     raise ValueError(f"No traversable transition from {source!r} to {target!r}")
 
 
-def compile_state_plan(
+def compile_state_pathway(
     diagram: ChemicalStateDiagram,
     *,
     transition_ids: Sequence[str] | None = None,
     source: str | None = None,
     target: str | None = None,
-) -> StatePlan:
+) -> StatePathway:
     """Select a path and compile alternating state/transition segments.
 
     Supply explicit ``transition_ids`` for editorial control, or ``source`` and
@@ -162,7 +166,7 @@ def compile_state_plan(
     if transition_ids is not None:
         if not transition_ids:
             if source is None:
-                raise ValueError("An empty transition path requires source")
+                raise ValueError("An empty transition pathway requires source")
             states = [diagram.state(source)]
         else:
             chosen = [diagram.transition(key) for key in transition_ids]
@@ -174,53 +178,41 @@ def compile_state_plan(
                 states.append(diagram.state(current))
             if target is not None and current != target:
                 raise ValueError(
-                    f"Path ends at {current!r}, not requested target {target!r}"
+                    f"Pathway ends at {current!r}, not requested target {target!r}"
                 )
     else:
         if source is None or target is None:
             raise ValueError("Provide transition_ids or both source and target")
         state_ids = diagram.shortest_path(source, target)
         if not state_ids:
-            raise ValueError(f"No path from {source!r} to {target!r}")
+            raise ValueError(f"No pathway from {source!r} to {target!r}")
         states = [diagram.state(key) for key in state_ids]
         for left, right in zip(state_ids, state_ids[1:]):
             transition, reversed_edge = _transition_for_pair(diagram, left, right)
             chosen.append(transition)
             reversed_flags.append(reversed_edge)
 
-    segments: list[StateSegment] = []
+    segments: list[PathwaySegment] = []
     if states:
-        segments.append(
-            StateSegment(
-                kind="state",
-                state=states[0],
-            )
-        )
+        segments.append(PathwaySegment(kind="state", state=states[0]))
     for transition, reversed_edge, right in zip(
         chosen, reversed_flags, states[1:]
     ):
         segments.append(
-            StateSegment(
+            PathwaySegment(
                 kind="transition",
                 transition=transition,
                 is_reversed=reversed_edge,
             )
         )
-        segments.append(
-            StateSegment(
-                kind="state",
-                state=right,
-            )
-        )
+        segments.append(PathwaySegment(kind="state", state=right))
 
-    return StatePlan(
-        segments=tuple(segments),
-    )
+    return StatePathway(segments=tuple(segments))
 
 
 __all__ = [
-    "SegmentKind",
-    "StatePlan",
-    "StateSegment",
-    "compile_state_plan",
+    "PathwaySegment",
+    "PathwaySegmentKind",
+    "StatePathway",
+    "compile_state_pathway",
 ]
