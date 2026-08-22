@@ -252,6 +252,39 @@ def test_circular_layout_covers_declared_order():
     assert np.allclose(circular_layout(keys)["a"], positions["a"])
 
 
+def test_process_layout_snakes_a_linear_basing_path():
+    import numpy as np
+
+    from chemanimate.demos.cielo_chemistry import mescaline_citrate_network
+    from chemanimate.models import process_layout
+
+    network = mescaline_citrate_network()
+    edges = tuple((hop.source, hop.target) for hop in network.transitions)
+    positions = process_layout(network.keys, edges)
+    acidic, a2, a3 = (positions[key] for key in ("acidic", "buffer_a2", "buffer_a3"))
+    removed, freebase, oil = (
+        positions[key] for key in ("buffer_removed", "freebase_aq", "oil")
+    )
+    assert acidic[0] < a2[0] < a3[0]
+    assert np.allclose(acidic[1], a2[1])
+    assert np.allclose(a3[0], removed[0])
+    assert oil[0] < freebase[0] < removed[0]
+    assert oil[1] < acidic[1]
+
+
+def test_process_layout_stacks_parallel_states_in_a_column():
+    import numpy as np
+
+    from chemanimate.models import process_layout
+
+    keys = ("start", "left", "right", "end")
+    edges = (("start", "left"), ("start", "right"), ("left", "end"), ("right", "end"))
+    positions = process_layout(keys, edges)
+    assert positions["start"][0] < positions["left"][0] < positions["end"][0]
+    assert np.allclose(positions["left"][0], positions["right"][0])
+    assert positions["left"][1] != positions["right"][1]
+
+
 def test_network_layout_requires_every_state():
     import numpy as np
 

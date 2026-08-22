@@ -30,6 +30,7 @@ from chemanimate.models.state import (
     StateTransition,
     circular_layout,
     compile_chemical_pathway,
+    process_layout,
 )
 
 __all__ = [
@@ -49,6 +50,7 @@ __all__ = [
     "center_and_scale",
     "circular_layout",
     "compile_chemical_pathway",
+    "process_layout",
     "ensure_2d_coords",
     "ensure_3d_coords",
     "extract_atoms",

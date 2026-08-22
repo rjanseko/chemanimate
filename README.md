@@ -139,7 +139,8 @@ class Demo(Scene):
 
 `ReactionNetworkMobject` builds cards and routed edges and exposes animation
 factories (`focus_state`, `animate_transition`, `unfocus`). Pass `layout=` to
-place nodes; the default is `circular_layout()`.
+place nodes; the default is `process_layout()`, which ranks the graph as a
+left-to-right process. `circular_layout()` remains available for an ellipse.
 
 ## Demo
 

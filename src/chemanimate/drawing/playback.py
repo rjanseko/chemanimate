@@ -149,8 +149,8 @@ class PathwayPlayer:
             graph = ReactionNetworkMobject(
                 self.network,
                 palette=self.palette,
-                node_width=2.55,
-                radius=(3.55, 2.05),
+                node_width=2.35,
+                spacing=(3.15, 2.2),
                 layout=self._layout,
                 fit=(7.6, 5.0),
             )

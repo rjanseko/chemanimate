@@ -23,7 +23,7 @@ from chemanimate.models.state import (
     ChemicalState,
     ReactionNetwork,
     StateTransition,
-    circular_layout,
+    process_layout,
 )
 from chemanimate.styles import PALETTE, Palette
 
@@ -183,7 +183,8 @@ class ReactionNetworkMobject(VGroup):
 
     Reversible transitions receive arrowheads at both ends, reciprocal
     transitions bow to opposite sides, and self-transitions route as loops.
-    Pass ``layout`` to place nodes; otherwise :func:`circular_layout` is used.
+    Pass ``layout`` to place nodes; otherwise :func:`process_layout` ranks
+    the graph as a process (chains wrap in a snake; parallel states stack).
     """
 
     def __init__(
@@ -192,7 +193,8 @@ class ReactionNetworkMobject(VGroup):
         *,
         palette: Palette | None = None,
         node_width: float = 3.15,
-        radius: tuple[float, float] = (5.0, 2.2),
+        spacing: tuple[float, float] = (3.8, 2.45),
+        radius: tuple[float, float] | None = None,
         layout: LayoutMapping[str, np.ndarray] | None = None,
         edge_labels: bool = True,
         fit: tuple[float, float] | None = (13.6, 6.2),
@@ -205,7 +207,13 @@ class ReactionNetworkMobject(VGroup):
         self.edge_label_color = palette.cation
         self.active_color = palette.cation
         self.template = chem_tex_template()
-        positions = self._positions(network.keys, radius=radius, layout=layout)
+        gap = radius or spacing
+        positions = self._positions(
+            network.keys,
+            radius=gap,
+            layout=layout,
+            edges=tuple((hop.source, hop.target) for hop in network.transitions),
+        )
         self.nodes = {
             state.key: _ChemicalStateCard(
                 state,
@@ -230,9 +238,10 @@ class ReactionNetworkMobject(VGroup):
         *,
         radius: tuple[float, float],
         layout: LayoutMapping[str, np.ndarray] | None,
+        edges: tuple[tuple[str, str], ...] = (),
     ) -> dict[str, np.ndarray]:
         if layout is None:
-            return circular_layout(keys, radius=radius)
+            return process_layout(keys, edges, spacing=radius)
         missing = [key for key in keys if key not in layout]
         if missing:
             raise KeyError(f"layout is missing state(s): {missing}")
