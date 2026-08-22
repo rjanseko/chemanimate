@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import KW_ONLY, dataclass, replace
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from rdkit import Chem
@@ -596,44 +597,194 @@ def _pack_row_3d(mols: list[Chem.Mol], *, gap: float = 3.2) -> Chem.Mol:
     return _combine_mols(mols)
 
 
+def _is_water(mol: Chem.Mol) -> bool:
+    symbols = sorted(atom.GetSymbol() for atom in mol.GetAtoms())
+    return symbols == ["H", "H", "O"] or symbols == ["O"]
+
+
+def _water_oxygen_index(mol: Chem.Mol) -> int:
+    return next(
+        (atom.GetIdx() for atom in mol.GetAtoms() if atom.GetSymbol() == "O"),
+        0,
+    )
+
+
+def _face_water_hydrogen(water: Chem.Mol, toward: np.ndarray) -> None:
+    """Point one O–H along ``toward`` so the water can hydrogen-bond."""
+    atoms = extract_atoms(water)
+    oxygen = next(atom for atom in atoms if atom.symbol == "O")
+    hydrogen = next(atom for atom in atoms if atom.symbol == "H")
+    approach = hydrogen.position - oxygen.position
+    if float(np.linalg.norm(toward)) < 1e-6 or float(np.linalg.norm(approach)) < 1e-6:
+        return
+    _rotate_about(water, _rotation_aligning(approach, toward), oxygen.position)
+
+
+def _ionic_contact_oxygens(host: Chem.Mol) -> set[int]:
+    atoms = extract_atoms(host)
+    cations = [atom for atom in atoms if atom.formal_charge > 0]
+    oxygens = [atom for atom in atoms if atom.symbol == "O"]
+    reserved: set[int] = set()
+    for cation in cations:
+        if not oxygens:
+            break
+        nearest = min(
+            oxygens,
+            key=lambda atom: float(np.linalg.norm(atom.position - cation.position)),
+        )
+        if float(np.linalg.norm(nearest.position - cation.position)) < 3.5:
+            reserved.add(nearest.index)
+    return reserved
+
+
 def _place_waters_3d(waters: list[Chem.Mol], host: Chem.Mol) -> Chem.Mol:
+    """Sit hydrate waters as O–H···O contacts on unused host oxygens."""
     if not waters:
         return host
-    negative = [atom.position for atom in extract_atoms(host) if atom.formal_charge < 0]
-    anchor = (
-        sum(negative) / len(negative) if negative else _centroid_xyz(host)
-    )
+    reserved = _ionic_contact_oxygens(host)
+    sites = [
+        atom
+        for atom in extract_atoms(host)
+        if atom.symbol == "O" and atom.index not in reserved
+    ] or [atom for atom in extract_atoms(host) if atom.symbol == "O"]
+    if not sites:
+        sites = extract_atoms(host)
+    cations = [
+        atom.position for atom in extract_atoms(host) if atom.formal_charge > 0
+    ]
     packed = host
-    for index, water in enumerate(waters):
-        angle = index * (2.0 * np.pi / max(len(waters), 1))
-        offset = np.array(
-            [0.9 * np.cos(angle), 0.9 * np.sin(angle), WATER_PACK_DISTANCE_3D]
+    used: set[int] = set()
+    placed: list[np.ndarray] = []
+    for water in waters:
+        available = [site for site in sites if site.index not in used] or sites
+        occupied = [site.position for site in sites if site.index in used] + placed
+        if occupied:
+            site = max(
+                available,
+                key=lambda atom: min(
+                    float(np.linalg.norm(atom.position - point))
+                    for point in occupied
+                ),
+            )
+        else:
+            site = available[0]
+        used.add(site.index)
+        away = np.zeros(3)
+        for cation in cations:
+            vec = site.position - cation
+            norm = float(np.linalg.norm(vec))
+            if norm > 1e-6:
+                away += vec / norm
+        if float(np.linalg.norm(away)) < 1e-6:
+            away = np.array([0.0, 0.0, 1.0])
+        away = away / float(np.linalg.norm(away))
+        if away[2] < 0.25:
+            away = away + np.array([0.0, 0.0, 0.9])
+            away = away / float(np.linalg.norm(away))
+        target = site.position + away * WATER_PACK_DISTANCE_3D
+        _face_water_hydrogen(water, site.position - target)
+        oxygen = _water_oxygen_index(water)
+        _translate_xyz(water, target - _atom_xyz(water, oxygen))
+        host_atoms = extract_atoms(host)
+        hold = away
+        for _ in range(12):
+            water_o = _atom_xyz(water, oxygen)
+            _translate_xyz(
+                water, site.position + hold * WATER_PACK_DISTANCE_3D - water_o
+            )
+            water_o = _atom_xyz(water, oxygen)
+            clash = None
+            clash_d = 2.15
+            for atom in host_atoms:
+                if atom.symbol == "H" or atom.index == site.index:
+                    continue
+                span = float(np.linalg.norm(water_o - atom.position))
+                if span < clash_d:
+                    clash_d = span
+                    clash = atom.position
+            if clash is None:
+                break
+            push = water_o - clash
+            if float(np.linalg.norm(push)) < 1e-6:
+                push = away
+            hold = hold + 0.7 * push / float(np.linalg.norm(push))
+            if float(np.linalg.norm(hold)) < 1e-6:
+                hold = away
+            hold = hold / float(np.linalg.norm(hold))
+        _face_water_hydrogen(water, site.position - _atom_xyz(water, oxygen))
+        _translate_xyz(
+            water, site.position + hold * WATER_PACK_DISTANCE_3D - _atom_xyz(water, oxygen)
         )
-        oxygen = next(
-            (
-                atom.GetIdx()
-                for atom in water.GetAtoms()
-                if atom.GetSymbol() == "O"
-            ),
-            0,
-        )
-        _translate_xyz(water, anchor + offset - _atom_xyz(water, oxygen))
+        placed.append(_atom_xyz(water, oxygen))
         packed = Chem.CombineMols(packed, water)
     return packed
 
 
+def _pack_repeated_pairs_3d(
+    cations: list[Chem.Mol], anions: list[Chem.Mol]
+) -> Chem.Mol:
+    """Two (or more) 1:1 ion pairs side by side — a sesquihydrate cell."""
+    gap = 7.2
+    pairs = []
+    for index, (cation, anion) in enumerate(zip(cations, anions)):
+        pair = _pack_pair_3d(cation, anion)
+        _translate_xyz(pair, (0.0, index * gap, 0.0))
+        pairs.append(pair)
+    return _combine_mols(pairs)
+
+
+def _hydrate_cell(hydrate: float) -> tuple[int, int]:
+    """Smallest drawable cell: ``(formula-unit repeats, water count)``.
+
+    A sesquihydrate (1.5) becomes two salts and three waters so the
+    3D model can show the true hydrate stoichiometry.
+    """
+    if hydrate <= BALANCE_TOL:
+        return 1, 0
+    for repeats in range(1, 9):
+        waters = repeats * hydrate
+        if abs(waters - round(waters)) < 1e-6:
+            return repeats, int(round(waters))
+    return 1, max(1, int(hydrate + 1.0 - 1e-9))
+
+
+def _embed_term_3d(term: Term, *, seed: int) -> Chem.Mol:
+    repeats, water_count = _hydrate_cell(term.hydrate)
+    pieces: list[Chem.Mol] = []
+    for smiles, count in term._parts():
+        if term.hydrate and smiles == "O":
+            continue
+        fragment = _with_explicit_hs(mol_from_smiles(smiles), None)
+        copies = max(1, int(count)) * repeats
+        pieces.extend(Chem.Mol(fragment) for _ in range(copies))
+    if water_count:
+        water = _with_explicit_hs(mol_from_smiles("O"), True)
+        pieces.extend(Chem.Mol(water) for _ in range(water_count))
+    if not pieces:
+        raise RuntimeError("RDKit failed to embed a 3D conformer")
+    embedded = [
+        _embed_fragment_3d(fragment, seed=seed + index * 17)
+        for index, fragment in enumerate(pieces)
+    ]
+    return _place_fragments_3d(embedded)
+
+
 def _pack_ions_3d(mols: list[Chem.Mol]) -> Chem.Mol:
-    charges = [int(Chem.GetFormalCharge(mol)) for mol in mols]
-    cations = [mol for mol, charge in zip(mols, charges) if charge > 0]
-    anions = [mol for mol, charge in zip(mols, charges) if charge < 0]
-    waters = [mol for mol, charge in zip(mols, charges) if charge == 0]
+    waters = [mol for mol in mols if _is_water(mol)]
+    ions = [mol for mol in mols if not _is_water(mol)]
+    body = ions or mols
+    charges = [int(Chem.GetFormalCharge(mol)) for mol in body]
+    cations = [mol for mol, charge in zip(body, charges) if charge > 0]
+    anions = [mol for mol, charge in zip(body, charges) if charge < 0]
     if len(cations) == 1 and len(anions) == 1:
-        return _place_waters_3d(waters, _pack_pair_3d(cations[0], anions[0]))
-    if len(cations) == 2 and len(anions) == 1:
-        return _place_waters_3d(
-            waters, _pack_sandwich_3d(cations[0], anions[0], cations[1])
-        )
-    return _pack_row_3d(mols)
+        packed = _pack_pair_3d(cations[0], anions[0])
+    elif len(cations) == 2 and len(anions) == 1:
+        packed = _pack_sandwich_3d(cations[0], anions[0], cations[1])
+    elif cations and anions and len(cations) == len(anions):
+        packed = _pack_repeated_pairs_3d(cations, anions)
+    else:
+        packed = _pack_row_3d(body)
+    return _place_waters_3d(waters, packed)
 
 
 def _place_fragments_3d(mols: list[Chem.Mol]) -> Chem.Mol:
@@ -668,13 +819,19 @@ def _embed_fragment_3d(mol: Chem.Mol, *, seed: int) -> Chem.Mol:
     return mol_h
 
 
-def ensure_3d_coords(mol: Chem.Mol, *, seed: int = 0xC0FFEE) -> Chem.Mol:
+def ensure_3d_coords(
+    mol: Chem.Mol | Term, *, seed: int = 0xC0FFEE
+) -> Chem.Mol:
     """Embed each fragment in 3D, then pack ions at a contact distance.
 
     Adds hydrogens for ETKDG+MMFF. Disconnected salts are not one
     distance-geometry soup: opposite-charge sites face each other at an
-    N···O or Ca···O contact, and hydrate water sits above the anion.
+    N···O or Ca···O contact. A ``Term`` with ``hydrate`` uses the smallest
+    integer cell (sesquihydrate → two salts + three waters) and hydrogen-
+    bonds those waters to unused host oxygens.
     """
+    if isinstance(mol, Term):
+        return _embed_term_3d(mol, seed=seed)
     mol = Chem.Mol(mol)
     fragments = Chem.GetMolFrags(mol, asMols=True)
     if not fragments:
@@ -684,6 +841,366 @@ def ensure_3d_coords(mol: Chem.Mol, *, seed: int = 0xC0FFEE) -> Chem.Mol:
         for index, fragment in enumerate(fragments)
     ]
     return _place_fragments_3d(list(embedded))
+
+
+_MODEL_RADIUS = {"H": 0.30, "C": 0.52, "N": 0.50, "O": 0.48, "Ca": 0.85}
+_MODEL_COLOR = {
+    "H": (0.965, 0.953, 0.910),
+    "C": (0.620, 0.659, 0.702),
+    "N": (0.533, 0.722, 0.965),
+    "O": (0.898, 0.471, 0.427),
+    "Ca": (0.533, 0.722, 0.965),
+    "S": (0.918, 0.906, 0.533),
+    "P": (0.792, 0.914, 0.510),
+    "F": (0.584, 0.894, 0.329),
+    "Cl": (0.584, 0.894, 0.329),
+    "Br": (0.898, 0.471, 0.427),
+    "I": (0.843, 0.529, 1.000),
+}
+_BOND_RADIUS = 0.12
+_3D_FORMATS = {
+    ".sdf": "sdf",
+    ".sd": "sdf",
+    ".mol": "mol",
+    ".mdl": "mol",
+    ".pdb": "pdb",
+    ".xyz": "xyz",
+    ".gltf": "gltf",
+}
+
+
+def write_3d_model(
+    source: Chem.Mol | Term,
+    path: str | Path,
+    *,
+    seed: int = 0xC0FFEE,
+) -> Path:
+    """Write a packed 3D conformer as SDF, MOL, PDB, XYZ, or glTF.
+
+    ``Term`` values go through :func:`ensure_3d_coords`, including the
+    hydrate cell. Chemistry formats keep the coordinates; ``.gltf`` is a
+    ball-and-stick mesh for a 3D viewer.
+    """
+    dest = Path(path)
+    kind = _3D_FORMATS.get(dest.suffix.lower())
+    if kind is None:
+        raise ValueError(
+            f"Unsupported 3D model type {dest.suffix!r}; "
+            f"use {', '.join(sorted(_3D_FORMATS))}"
+        )
+    if isinstance(source, Term):
+        mol = ensure_3d_coords(source, seed=seed)
+        mol.SetProp("_Name", source.key)
+    else:
+        mol = ensure_3d_coords(source, seed=seed)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "sdf":
+        writer = Chem.SDWriter(str(dest))
+        writer.write(mol)
+        writer.close()
+    elif kind == "mol":
+        Chem.MolToMolFile(mol, str(dest))
+    elif kind == "pdb":
+        Chem.MolToPDBFile(mol, str(dest))
+    elif kind == "xyz":
+        Chem.MolToXYZFile(mol, str(dest))
+    else:
+        dest.write_text(_gltf_ball_and_stick(mol), encoding="utf-8")
+    return dest
+
+
+def _unit(vector: np.ndarray) -> np.ndarray:
+    norm = float(np.linalg.norm(vector))
+    if norm < 1e-9:
+        return np.array([0.0, 1.0, 0.0])
+    return vector / norm
+
+
+def _quat_from_to(source: np.ndarray, target: np.ndarray) -> list[float]:
+    src = _unit(source)
+    dst = _unit(target)
+    cosine = float(np.clip(np.dot(src, dst), -1.0, 1.0))
+    if cosine > 1.0 - 1e-9:
+        return [0.0, 0.0, 0.0, 1.0]
+    if cosine < -1.0 + 1e-9:
+        helper = np.array([1.0, 0.0, 0.0]) if abs(src[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        axis = _unit(np.cross(src, helper))
+        return [float(axis[0]), float(axis[1]), float(axis[2]), 0.0]
+    cross = np.cross(src, dst)
+    return [
+        float(cross[0]),
+        float(cross[1]),
+        float(cross[2]),
+        float(1.0 + cosine),
+    ]
+
+
+def _icosphere(subdivisions: int = 2) -> tuple[np.ndarray, np.ndarray]:
+    phi = (1.0 + 5**0.5) / 2.0
+    verts = [
+        (-1, phi, 0),
+        (1, phi, 0),
+        (-1, -phi, 0),
+        (1, -phi, 0),
+        (0, -1, phi),
+        (0, 1, phi),
+        (0, -1, -phi),
+        (0, 1, -phi),
+        (phi, 0, -1),
+        (phi, 0, 1),
+        (-phi, 0, -1),
+        (-phi, 0, 1),
+    ]
+    faces = [
+        (0, 11, 5),
+        (0, 5, 1),
+        (0, 1, 7),
+        (0, 7, 10),
+        (0, 10, 11),
+        (1, 5, 9),
+        (5, 11, 4),
+        (11, 10, 2),
+        (10, 7, 6),
+        (7, 1, 8),
+        (3, 9, 4),
+        (3, 4, 2),
+        (3, 2, 6),
+        (3, 6, 8),
+        (3, 8, 9),
+        (4, 9, 5),
+        (2, 4, 11),
+        (6, 2, 10),
+        (8, 6, 7),
+        (9, 8, 1),
+    ]
+    points = [_unit(np.array(vert, dtype=float)) for vert in verts]
+    lookup: dict[tuple[int, int], int] = {}
+
+    def midpoint(left: int, right: int) -> int:
+        key = (left, right) if left < right else (right, left)
+        if key not in lookup:
+            lookup[key] = len(points)
+            points.append(_unit(points[left] + points[right]))
+        return lookup[key]
+
+    for _ in range(subdivisions):
+        refined: list[tuple[int, int, int]] = []
+        for a, b, c in faces:
+            ab, bc, ca = midpoint(a, b), midpoint(b, c), midpoint(c, a)
+            refined.extend(((a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)))
+        faces = refined
+    return np.stack(points), np.array(faces, dtype=np.uint16)
+
+
+def _cylinder(sides: int = 12) -> tuple[np.ndarray, np.ndarray]:
+    angles = np.linspace(0.0, 2.0 * np.pi, sides, endpoint=False)
+    ring = np.stack([np.cos(angles), np.zeros(sides), np.sin(angles)], axis=1)
+    verts = np.vstack([ring, ring + np.array([0.0, 1.0, 0.0])])
+    faces: list[tuple[int, int, int]] = []
+    for index in range(sides):
+        nxt = (index + 1) % sides
+        faces.append((index, nxt, sides + index))
+        faces.append((nxt, sides + nxt, sides + index))
+    return verts, np.array(faces, dtype=np.uint16)
+
+
+def _pack_mesh(verts: np.ndarray, faces: np.ndarray) -> tuple[bytes, int, int, list[float]]:
+    positions = verts.astype(np.float32)
+    if verts.shape[0] and np.allclose(np.ptp(verts[:, 1]), 1.0, atol=1e-3):
+        normals = np.array(verts, copy=True)
+        normals[:, 1] = 0.0
+        norms = np.linalg.norm(normals, axis=1, keepdims=True)
+        normals = np.divide(normals, np.maximum(norms, 1e-9)).astype(np.float32)
+    else:
+        normals = verts.astype(np.float32)
+    indices = faces.astype(np.uint16).reshape(-1)
+    payload = positions.tobytes() + normals.tobytes() + indices.tobytes()
+    payload += b"\x00" * ((-len(payload)) % 4)
+    bounds = [float(v) for v in (*positions.min(axis=0), *positions.max(axis=0))]
+    return payload, positions.nbytes, normals.nbytes, bounds
+
+
+def _gltf_ball_and_stick(mol: Chem.Mol) -> str:
+    import base64
+    import json
+
+    sphere_v, sphere_f = _icosphere(2)
+    cyl_v, cyl_f = _cylinder()
+    sphere_bytes, sphere_pos, sphere_norm, sphere_box = _pack_mesh(sphere_v, sphere_f)
+    cyl_bytes, cyl_pos, cyl_norm, cyl_box = _pack_mesh(cyl_v, cyl_f)
+    blob = sphere_bytes + cyl_bytes
+    sphere_idx = sphere_pos + sphere_norm
+    cyl_off = len(sphere_bytes)
+    atoms = extract_atoms(mol)
+    bonds = extract_bonds(mol)
+    colors = sorted({atom.symbol for atom in atoms} | {"bond"})
+    materials = []
+    color_index = {}
+    for symbol in colors:
+        rgb = _MODEL_COLOR.get(symbol, (0.965, 0.953, 0.910))
+        if symbol == "bond":
+            rgb = (0.890, 0.878, 0.843)
+        color_index[symbol] = len(materials)
+        materials.append(
+            {
+                "name": symbol,
+                "pbrMetallicRoughness": {
+                    "baseColorFactor": [rgb[0], rgb[1], rgb[2], 1.0],
+                    "metallicFactor": 0.05,
+                    "roughnessFactor": 0.55,
+                },
+            }
+        )
+    meshes = []
+    mesh_for_symbol: dict[str, int] = {}
+    for symbol in colors:
+        if symbol == "bond":
+            meshes.append(
+                {
+                    "name": "bond",
+                    "primitives": [
+                        {
+                            "attributes": {"POSITION": 3, "NORMAL": 4},
+                            "indices": 5,
+                            "material": color_index["bond"],
+                        }
+                    ],
+                }
+            )
+            mesh_for_symbol["bond"] = len(meshes) - 1
+            continue
+        meshes.append(
+            {
+                "name": symbol,
+                "primitives": [
+                    {
+                        "attributes": {"POSITION": 0, "NORMAL": 1},
+                        "indices": 2,
+                        "material": color_index[symbol],
+                    }
+                ],
+            }
+        )
+        mesh_for_symbol[symbol] = len(meshes) - 1
+    nodes = []
+    for atom in atoms:
+        radius = _MODEL_RADIUS.get(atom.symbol, 0.50)
+        nodes.append(
+            {
+                "mesh": mesh_for_symbol[atom.symbol],
+                "translation": [float(v) for v in atom.position],
+                "scale": [radius, radius, radius],
+                "name": atom.symbol,
+            }
+        )
+    axis = np.array([0.0, 1.0, 0.0])
+    by_index = {atom.index: atom for atom in atoms}
+    for bond in bonds:
+        start = by_index[bond.begin].position
+        end = by_index[bond.end].position
+        span = end - start
+        length = float(np.linalg.norm(span))
+        if length < 1e-6:
+            continue
+        quat = _quat_from_to(axis, span)
+        qn = float(np.linalg.norm(quat))
+        rotation = [q / qn for q in quat]
+        radius = _BOND_RADIUS * (1.15 if bond.order >= 1.5 else 1.0)
+        nodes.append(
+            {
+                "mesh": mesh_for_symbol["bond"],
+                "translation": [float(v) for v in start],
+                "rotation": rotation,
+                "scale": [radius, length, radius],
+                "name": "bond",
+            }
+        )
+    document = {
+        "asset": {"version": "2.0", "generator": "chemanimate"},
+        "scene": 0,
+        "scenes": [{"nodes": list(range(len(nodes)))}],
+        "nodes": nodes,
+        "meshes": meshes,
+        "materials": materials,
+        "accessors": [
+            {
+                "bufferView": 0,
+                "componentType": 5126,
+                "count": len(sphere_v),
+                "type": "VEC3",
+                "min": sphere_box[:3],
+                "max": sphere_box[3:],
+            },
+            {
+                "bufferView": 1,
+                "componentType": 5126,
+                "count": len(sphere_v),
+                "type": "VEC3",
+            },
+            {
+                "bufferView": 2,
+                "componentType": 5123,
+                "count": int(sphere_f.size),
+                "type": "SCALAR",
+            },
+            {
+                "bufferView": 3,
+                "componentType": 5126,
+                "count": len(cyl_v),
+                "type": "VEC3",
+                "min": cyl_box[:3],
+                "max": cyl_box[3:],
+            },
+            {
+                "bufferView": 4,
+                "componentType": 5126,
+                "count": len(cyl_v),
+                "type": "VEC3",
+            },
+            {
+                "bufferView": 5,
+                "componentType": 5123,
+                "count": int(cyl_f.size),
+                "type": "SCALAR",
+            },
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": sphere_pos, "target": 34962},
+            {
+                "buffer": 0,
+                "byteOffset": sphere_pos,
+                "byteLength": sphere_norm,
+                "target": 34962,
+            },
+            {
+                "buffer": 0,
+                "byteOffset": sphere_idx,
+                "byteLength": len(sphere_bytes) - sphere_idx,
+                "target": 34963,
+            },
+            {"buffer": 0, "byteOffset": cyl_off, "byteLength": cyl_pos, "target": 34962},
+            {
+                "buffer": 0,
+                "byteOffset": cyl_off + cyl_pos,
+                "byteLength": cyl_norm,
+                "target": 34962,
+            },
+            {
+                "buffer": 0,
+                "byteOffset": cyl_off + cyl_pos + cyl_norm,
+                "byteLength": len(cyl_bytes) - cyl_pos - cyl_norm,
+                "target": 34963,
+            },
+        ],
+        "buffers": [
+            {
+                "byteLength": len(blob),
+                "uri": "data:application/octet-stream;base64,"
+                + base64.b64encode(blob).decode("ascii"),
+            }
+        ],
+    }
+    return json.dumps(document)
 
 
 def extract_atoms(mol: Chem.Mol, conf_id: int = -1) -> list[Atom]:
@@ -1383,4 +1900,5 @@ __all__ = [
     "mol_from_smiles",
     "mol_from_term",
     "transform",
+    "write_3d_model",
 ]

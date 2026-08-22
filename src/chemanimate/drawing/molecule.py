@@ -340,19 +340,21 @@ class Molecule(VGroup):
         if mol is None and smiles is None:
             raise ValueError("Provide either smiles= or mol=")
         self.term: Term | None = smiles if isinstance(smiles, Term) else None
-        if mol is None:
-            if isinstance(smiles, Term):
-                mol = mol_from_term(smiles, add_hs=add_hs)
-            else:
-                mol = _with_explicit_hs(mol_from_smiles(smiles), add_hs)
-
         self.embed_dim = embed_dim
         self.show_charges = show_charges
         self._target_span = target_span
         self._caption = caption
-        self._rdkit_mol = (
-            ensure_3d_coords(mol) if embed_dim == 3 else ensure_2d_coords(mol)
-        )
+        if embed_dim == 3 and self.term is not None and mol is None:
+            self._rdkit_mol = ensure_3d_coords(self.term)
+        else:
+            if mol is None:
+                if isinstance(smiles, Term):
+                    mol = mol_from_term(smiles, add_hs=add_hs)
+                else:
+                    mol = _with_explicit_hs(mol_from_smiles(smiles), add_hs)
+            self._rdkit_mol = (
+                ensure_3d_coords(mol) if embed_dim == 3 else ensure_2d_coords(mol)
+            )
 
         raw_atoms = extract_atoms(self._rdkit_mol)
         bonds = extract_bonds(self._rdkit_mol)

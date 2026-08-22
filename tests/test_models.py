@@ -385,34 +385,84 @@ def test_ensure_3d_coords_keeps_hydrate_water_off_the_ions():
     from rdkit import Chem
 
     from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
-    from chemanimate.models.chemistry import ensure_3d_coords, extract_atoms, mol_from_term
+    from chemanimate.models.chemistry import ensure_3d_coords, extract_atoms
 
-    mol = ensure_3d_coords(mol_from_term(MESCALINE_CITRATE))
-    positions = np.stack([atom.position for atom in extract_atoms(mol)])
-    water = None
-    ions = []
+    mol = ensure_3d_coords(MESCALINE_CITRATE)
+    atoms = extract_atoms(mol)
+    waters: list[list[int]] = []
+    ions: list[int] = []
     for fragment in Chem.GetMolFrags(mol):
         symbols = {mol.GetAtomWithIdx(index).GetSymbol() for index in fragment}
         if symbols <= {"O", "H"} and len(fragment) == 3:
-            water = list(fragment)
+            waters.append(list(fragment))
         else:
             ions.extend(fragment)
-    assert water is not None
-    water_pos = positions[water]
-    ion_pos = positions[ions]
-    nearest = float(
-        min(np.linalg.norm(w - ion) for w in water_pos for ion in ion_pos)
-    )
-    assert nearest > 1.4
-    anion_z = np.mean(
-        [atom.position[2] for atom in extract_atoms(mol) if atom.formal_charge < 0]
-    )
-    water_o = next(
-        atom.position[2]
-        for atom in extract_atoms(mol)
-        if atom.symbol == "O" and atom.index in set(water)
-    )
-    assert water_o > anion_z + 1.5
+    assert len(waters) == 3
+    host_heavy = [
+        atom.position
+        for atom in atoms
+        if atom.symbol != "H" and atom.index in set(ions)
+    ]
+    hosts: list[int] = []
+    for water in waters:
+        water_o = next(
+            atom
+            for atom in atoms
+            if atom.symbol == "O" and atom.index in set(water)
+        )
+        nearest = min(
+            (
+                atom
+                for atom in atoms
+                if atom.symbol == "O" and atom.index in set(ions)
+            ),
+            key=lambda host: float(np.linalg.norm(water_o.position - host.position)),
+        )
+        hosts.append(nearest.index)
+        bond = float(np.linalg.norm(water_o.position - nearest.position))
+        assert 2.15 < bond < 3.4
+        heavy = min(float(np.linalg.norm(water_o.position - host)) for host in host_heavy)
+        assert heavy > 2.1
+    assert len(set(hosts)) == len(hosts)
+
+
+def test_ensure_3d_coords_expands_sesquihydrate_to_a_cell():
+    from chemanimate.demos.cielo_chemistry import MESCALINE_CITRATE
+    from chemanimate.models.chemistry import ensure_3d_coords, extract_atoms
+
+    mol = ensure_3d_coords(MESCALINE_CITRATE)
+    atoms = extract_atoms(mol)
+    nitrogens = [atom for atom in atoms if atom.symbol == "N"]
+    oxygens = [atom for atom in atoms if atom.symbol == "O" and atom.formal_charge < 0]
+    assert len(nitrogens) == 2
+    for nitrogen in nitrogens:
+        nearest = min(
+            float(np.linalg.norm(nitrogen.position - oxygen.position))
+            for oxygen in oxygens
+        )
+        assert 2.4 < nearest < 3.2
+
+
+def test_write_3d_model_writes_sdf_and_gltf(tmp_path):
+    import json
+
+    from rdkit import Chem
+
+    from chemanimate.models.chemistry import write_3d_model
+
+    water = Term("water", "O", tex="H2O")
+    sdf = write_3d_model(water, tmp_path / "water.sdf")
+    gltf = write_3d_model(water, tmp_path / "water.gltf")
+    mol = Chem.MolFromMolFile(str(sdf), removeHs=False)
+    assert mol is not None
+    assert mol.GetNumAtoms() == 3
+    assert mol.GetNumConformers() == 1
+    scene = json.loads(gltf.read_text())
+    assert scene["asset"]["version"] == "2.0"
+    assert scene["meshes"]
+    assert scene["nodes"]
+    with pytest.raises(ValueError, match="Unsupported"):
+        write_3d_model(water, tmp_path / "water.obj")
 
 
 def test_ionic_contact_pairs_skip_neutral_fragments():

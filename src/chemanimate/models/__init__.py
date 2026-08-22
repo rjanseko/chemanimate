@@ -23,6 +23,7 @@ from chemanimate.models.chemistry import (
     mol_from_smiles,
     mol_from_term,
     transform,
+    write_3d_model,
 )
 from chemanimate.models.state import (
     ChemicalPathway,
@@ -61,4 +62,5 @@ __all__ = [
     "mol_from_smiles",
     "mol_from_term",
     "transform",
+    "write_3d_model",
 ]
