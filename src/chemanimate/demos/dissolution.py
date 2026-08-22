@@ -19,10 +19,9 @@ from manim import (
     smooth,
 )
 
-from chemanimate.anim import dissociate_to_ions, sync_blink, sync_unblink
-from chemanimate.demos.species import calcium_hydroxide_chip
-from chemanimate.solution import PHMeter, WaterBeaker, ion_glyph
-from chemanimate.textui import ChemEquation
+from chemanimate.stage.anim import dissociate_to_ions, sync_blink, sync_unblink
+from chemanimate.stage.solution import PHMeter, WaterBeaker, calcium_hydroxide_chip, ion_glyph
+from chemanimate.stage.textui import ChemEquation
 
 
 @dataclass

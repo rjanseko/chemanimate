@@ -1,7 +1,7 @@
 """Lightweight tests that do not require rendering."""
 
 from chemanimate import Molecule, AtomStyle
-from chemanimate.layout import mol_from_smiles, ensure_2d_coords, extract_bonds
+from chemanimate.molecule.layout import mol_from_smiles, ensure_2d_coords, extract_bonds
 
 
 def test_ethanol_bond_count():
@@ -28,7 +28,7 @@ def test_molecule_caption():
 
 
 def test_themes():
-    from chemanimate.themes import list_themes, style_from_theme
+    from chemanimate.molecule.themes import list_themes, style_from_theme
 
     assert "jmol" in list_themes()
     s = style_from_theme("jmol")
@@ -36,15 +36,8 @@ def test_themes():
     assert s.color_for("N") == "#3050F8"
 
 
-def test_dmt_species():
-    from chemanimate.demos.species import dmt, dmth
-
-    assert dmt().net_charge == 0
-    assert dmth().net_charge == 1
-
-
 def test_formula_to_tex_uses_subscripts_and_charges():
-    from chemanimate.labels import formula_to_tex
+    from chemanimate.molecule.labels import formula_to_tex
 
     plain = formula_to_tex("H2O", mhchem=False)
     assert "_{2}" in plain
@@ -53,7 +46,7 @@ def test_formula_to_tex_uses_subscripts_and_charges():
 
 
 def test_mescalinium_charge():
-    from chemanimate.demos.species import (
+    from chemanimate.demos.mescaline import (
         MONOMESCALINE_CITRATE_SESQUIHYDRATE,
         dihydrogen_citrate,
         mescaline,

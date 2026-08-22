@@ -28,20 +28,20 @@ from manim import (
     Arrow,
 )
 
-from chemanimate.ionic import IonicContact
+from chemanimate.molecule.ionic import IonicContact
 from chemanimate.molecule import Molecule
 from chemanimate.demos.cactus import (
     CACTUS_TO_CRYSTALS_ACTS,
     cactus_to_citrate_video_plan,
 )
-from chemanimate.demos.reference import (
+from chemanimate.demos.mescaline import (
     CITRIC_ACID_SMILES,
     DIHYDROGEN_CITRATE_SMILES,
     MESCALINE_CITRATE_FORMULA,
     MESCALINE_SMILES,
     MESCALINIUM_SMILES,
 )
-from chemanimate.solution import BiphasicLayers, MixingBowl, ion_glyph
+from chemanimate.stage.solution import BiphasicLayers, MixingBowl, ion_glyph
 
 
 _INK = "#ECEFF1"

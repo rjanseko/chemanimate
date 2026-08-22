@@ -23,7 +23,7 @@ from manim import (
     config,
 )
 
-from chemanimate.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
+from chemanimate.stage.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
 
 MARGIN_X = 0.42
 MARGIN_Y = 0.28

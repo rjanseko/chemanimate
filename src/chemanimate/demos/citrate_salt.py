@@ -15,18 +15,18 @@ from manim import (
     VGroup,
 )
 
-from chemanimate.anim import sync_blink, sync_unblink
-from chemanimate.demos.species import (
+from chemanimate.stage.anim import sync_blink, sync_unblink
+from chemanimate.demos.mescaline import (
     MESCALINE_CITRATE_FORMULA,
     citric_acid,
     dihydrogen_citrate,
     mescaline,
     mescalinium,
 )
-from chemanimate.ionic import IonicContact, WaterMolecule
+from chemanimate.molecule.ionic import IonicContact, WaterMolecule
 from chemanimate.stage import EQ_BOTTOM, STAGE_Y
-from chemanimate.textui import ChemEquation
-from chemanimate.themes import style_from_theme
+from chemanimate.stage.textui import ChemEquation
+from chemanimate.molecule.themes import style_from_theme
 
 
 def citrate_salting(
@@ -149,7 +149,7 @@ def sesquihydrate_crystallize(
     eq_buff: float | None = None,
 ) -> dict:
     """Show three full lattice waters around one ion pair (not a full crystal)."""
-    from chemanimate.ionic import HydrogenBond
+    from chemanimate.molecule.ionic import HydrogenBond
 
     sty = style or style_from_theme(
         "jmol", font_size=14, show_carbons=False, show_hydrogens=False

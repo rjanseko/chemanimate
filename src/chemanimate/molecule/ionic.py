@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from manim import BLUE_B, DOWN, DashedLine, VGroup, Circle
 
-from chemanimate.molecule import Molecule
+from chemanimate.molecule.render import Molecule
 
 
 class IonicContact(VGroup):

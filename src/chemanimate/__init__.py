@@ -2,7 +2,7 @@
 
 from importlib import import_module
 
-from chemanimate.molecule_styles import (
+from chemanimate.molecule.styles import (
     DEFAULT_MOLECULE_RENDER_STYLE,
     MoleculeRenderStyle,
     list_molecule_render_styles,
@@ -29,18 +29,18 @@ from chemanimate.process import (
 
 _LAZY = {
     "Molecule": ("chemanimate.molecule", "Molecule"),
-    "HydrationShell": ("chemanimate.ionic", "HydrationShell"),
-    "IonicContact": ("chemanimate.ionic", "IonicContact"),
-    "SaltLattice": ("chemanimate.ionic", "SaltLattice"),
-    "SaltUnit": ("chemanimate.ionic", "SaltUnit"),
-    "WaterMolecule": ("chemanimate.ionic", "WaterMolecule"),
-    "AtomStyle": ("chemanimate.style", "AtomStyle"),
-    "CPK_COLORS": ("chemanimate.style", "CPK_COLORS"),
-    "DEFAULT_STYLE": ("chemanimate.style", "DEFAULT_STYLE"),
-    "charge_label_text": ("chemanimate.style", "charge_label_text"),
-    "THEMES": ("chemanimate.themes", "THEMES"),
-    "list_themes": ("chemanimate.themes", "list_themes"),
-    "style_from_theme": ("chemanimate.themes", "style_from_theme"),
+    "HydrationShell": ("chemanimate.molecule.ionic", "HydrationShell"),
+    "IonicContact": ("chemanimate.molecule.ionic", "IonicContact"),
+    "SaltLattice": ("chemanimate.molecule.ionic", "SaltLattice"),
+    "SaltUnit": ("chemanimate.molecule.ionic", "SaltUnit"),
+    "WaterMolecule": ("chemanimate.molecule.ionic", "WaterMolecule"),
+    "AtomStyle": ("chemanimate.molecule.atom_style", "AtomStyle"),
+    "CPK_COLORS": ("chemanimate.molecule.atom_style", "CPK_COLORS"),
+    "DEFAULT_STYLE": ("chemanimate.molecule.atom_style", "DEFAULT_STYLE"),
+    "charge_label_text": ("chemanimate.molecule.atom_style", "charge_label_text"),
+    "THEMES": ("chemanimate.molecule.themes", "THEMES"),
+    "list_themes": ("chemanimate.molecule.themes", "list_themes"),
+    "style_from_theme": ("chemanimate.molecule.themes", "style_from_theme"),
     "ProcessGraph": ("chemanimate.process.flowchart", "ProcessGraph"),
     "ProcessNode": ("chemanimate.process.flowchart", "ProcessNode"),
     "StateDiagramMobject": (
@@ -75,15 +75,15 @@ _LAZY = {
         "chemanimate.demos.slide_layouts",
         "SlideLayoutDemo",
     ),
-    "TitleContent": ("chemanimate.slides", "TitleContent"),
-    "TwoContent": ("chemanimate.slides", "TwoContent"),
-    "FullMedia": ("chemanimate.slides", "FullMedia"),
-    "SlideScene": ("chemanimate.slides", "SlideScene"),
+    "TitleContent": ("chemanimate.stage.slides", "TitleContent"),
+    "TwoContent": ("chemanimate.stage.slides", "TwoContent"),
+    "FullMedia": ("chemanimate.stage.slides", "FullMedia"),
+    "SlideScene": ("chemanimate.stage.slides", "SlideScene"),
     "CieloFromWater": (
         "chemanimate.demos.cielo_from_water",
         "CieloFromWater",
     ),
-    "chemistry_label": ("chemanimate.labels", "chemistry_label"),
+    "chemistry_label": ("chemanimate.molecule.labels", "chemistry_label"),
 }
 
 

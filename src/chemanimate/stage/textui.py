@@ -44,7 +44,7 @@ def beat_note(s: str, *, font_size: int = 22, color: str = "#B0BEC5") -> Text:
 
 
 def place_beat_note(note: Text) -> Text:
-    from chemanimate.stage import NOTE_TOP
+    from chemanimate.stage.layout import NOTE_TOP
 
     note.to_edge(UP, buff=NOTE_TOP)
     return note
@@ -132,7 +132,7 @@ class ChemEquation(VGroup):
 
     def to_edge_equation(self, *, buff: float | None = None) -> ChemEquation:
         """Park the equation near the bottom with standard stage padding."""
-        from chemanimate.stage import EQ_BOTTOM
+        from chemanimate.stage.layout import EQ_BOTTOM
 
         self.to_edge(DOWN, buff=EQ_BOTTOM if buff is None else buff)
         return self

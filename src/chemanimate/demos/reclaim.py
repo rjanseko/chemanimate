@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, FadeOut, RIGHT, Scene, UP, VGroup
 
-from chemanimate.anim import sync_blink, sync_unblink
-from chemanimate.demos.species import citric_acid, co2_bubble, reagent_chip
-from chemanimate.solution import PHMeter
-from chemanimate.textui import ChemEquation
-from chemanimate.themes import style_from_theme
+from chemanimate.stage.anim import sync_blink, sync_unblink
+from chemanimate.demos.mescaline import citric_acid
+from chemanimate.stage.solution import PHMeter, co2_bubble, reagent_chip
+from chemanimate.stage.textui import ChemEquation
+from chemanimate.molecule.themes import style_from_theme
 
 _ACID = "#EF5350"
 _CO2 = "#42A5F5"

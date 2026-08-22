@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from chemanimate.demos.mescaline import (
     CALCIUM,
     CITRATE_SALT,
+    CITRIC_ACID_SMILES,
     DIHYDROGEN_CITRATE,
     HYDROXIDE,
     LIME,
@@ -18,7 +19,6 @@ from chemanimate.demos.mescaline import (
     MESCALINIUM,
     WATER,
 )
-from chemanimate.demos.reference import CITRIC_ACID_SMILES
 from chemanimate.process.model import Term, reagent
 from chemanimate.process.state import (
     ChemicalState,

@@ -41,14 +41,14 @@ mol = Molecule("COc1cc(CCN)cc(OC)c1OC")
 balls = mol.with_style("ball-and-stick")
 ```
 
-## Composition model
+## Package layout
 
-Two layers:
-
-| Layer | Role |
+| Package | Role |
 | --- | --- |
-| **Props** | Stage mobjects such as `MixingBowl`, `PHMeter`, and `VesselRegion` |
-| **Demos** | Scene choreography and chemistry narratives in `chemanimate.demos` |
+| **`chemanimate.molecule`** | RDKit geometry, 2D styles, ionic cartoons |
+| **`chemanimate.stage`** | Slides, vessels, meters, animation helpers |
+| **`chemanimate.process`** | Reaction DAGs and chemical state diagrams |
+| **`chemanimate.demos`** | Scenes; mescaline chemistry lives in `demos.mescaline` |
 
 ```bash
 manim -pql src/chemanimate/scenes.py CieloFromWater
@@ -65,7 +65,7 @@ PowerPoint-like frames, not the legacy CIELO step-list dual pane.
 side-by-side media wells. `FullMedia` is content only.
 
 ```python
-from chemanimate.slides import FullMedia, SlideScene, TitleContent, TwoContent
+from chemanimate.stage.slides import FullMedia, SlideScene, TitleContent, TwoContent
 
 class Ions(SlideScene):
     def construct(self):

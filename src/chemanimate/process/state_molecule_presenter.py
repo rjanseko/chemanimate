@@ -25,7 +25,7 @@ from manim import (
 )
 
 from chemanimate.molecule import Molecule
-from chemanimate.molecule_styles import (
+from chemanimate.molecule.styles import (
     MoleculeRenderStyle,
     resolve_molecule_render_style,
 )
@@ -40,8 +40,8 @@ from chemanimate.process.state_molecules import (
     segment_for_spec,
 )
 from chemanimate.process.state_video import StateVideoPlan
-from chemanimate.solution import ion_glyph
-from chemanimate.themes import style_from_theme
+from chemanimate.stage.solution import ion_glyph
+from chemanimate.molecule.themes import style_from_theme
 
 
 class StateMoleculePresenter:

@@ -19,10 +19,12 @@ _LAZY = {
         "chemanimate.demos.cactus",
         "cactus_to_citrate_video_plan",
     ),
-    "MESCALINE_CITRATE_TRANSITION_PATH": (
+    "MESCALINE_CITRATE_FORMULA": (
         "chemanimate.demos.mescaline",
-        "MESCALINE_CITRATE_TRANSITION_PATH",
+        "MESCALINE_CITRATE_FORMULA",
     ),
+    "MESCALINE_SMILES": ("chemanimate.demos.mescaline", "MESCALINE_SMILES"),
+    "MESCALINIUM_SMILES": ("chemanimate.demos.mescaline", "MESCALINIUM_SMILES"),
     "mescaline_citrate_basing": (
         "chemanimate.demos.mescaline",
         "mescaline_citrate_basing",
@@ -123,7 +125,10 @@ __all__ = [
     "CitrateSaltDemo",
     "FreebaseDeprotonationDemo",
     "LimeDissolutionDemo",
+    "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
+    "MESCALINE_SMILES",
+    "MESCALINIUM_SMILES",
     "MescalineCitrateBasingFlowchart",
     "MescalineCitrateStateDiagram",
     "MescalineMoleculeStylesDemo",

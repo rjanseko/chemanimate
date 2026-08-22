@@ -10,13 +10,13 @@ import numpy as np
 import pytest
 
 from chemanimate.molecule import Molecule
-from chemanimate.molecule_styles import (
+from chemanimate.molecule.styles import (
     DEFAULT_MOLECULE_RENDER_STYLE,
     MoleculeRenderStyle,
     list_molecule_render_styles,
     resolve_molecule_render_style,
 )
-from chemanimate.style import DEFAULT_STYLE
+from chemanimate.molecule.atom_style import DEFAULT_STYLE
 
 MESCALINE = "COc1cc(CCN)cc(OC)c1OC"
 STYLE_NAMES = (
@@ -104,7 +104,7 @@ def test_state_molecule_presenter_defaults_to_skeletal():
 def test_style_registry_imports_with_manim_blocked():
     script = (
         "import sys; sys.modules['manim'] = None; "
-        "from chemanimate.molecule_styles import "
+        "from chemanimate.molecule.styles import "
         "list_molecule_render_styles, resolve_molecule_render_style; "
         "assert list_molecule_render_styles()[0] == 'skeletal'; "
         "assert resolve_molecule_render_style().name == 'skeletal'; "

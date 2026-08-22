@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, FadeOut, Scene, UP
 
-from chemanimate.container import VesselRegion
-from chemanimate.solution import BiphasicLayers
-from chemanimate.demos.species import mescaline
-from chemanimate.themes import style_from_theme
+from chemanimate.stage.container import VesselRegion
+from chemanimate.stage.solution import BiphasicLayers
+from chemanimate.demos.mescaline import mescaline
+from chemanimate.molecule.themes import style_from_theme
 
 
 class VesselTransferDemo(Scene):

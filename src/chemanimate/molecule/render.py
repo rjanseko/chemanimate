@@ -8,7 +8,8 @@ import numpy as np
 from manim import VGroup, Circle, DashedLine, Line, Text, Dot, DOWN, WHITE
 from rdkit import Chem
 
-from chemanimate.layout import (
+from chemanimate.molecule.atom_style import AtomStyle, DEFAULT_STYLE, charge_label_text
+from chemanimate.molecule.layout import (
     AtomRecord,
     BondRecord,
     center_and_scale,
@@ -18,8 +19,7 @@ from chemanimate.layout import (
     extract_bonds,
     mol_from_smiles,
 )
-from chemanimate.style import AtomStyle, DEFAULT_STYLE, charge_label_text
-from chemanimate.molecule_styles import (
+from chemanimate.molecule.styles import (
     MoleculeRenderStyle,
     resolve_molecule_render_style,
 )

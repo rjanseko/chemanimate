@@ -20,7 +20,7 @@ from chemanimate.demos.mescaline import (
     CARBOXYL_DEPROTONATION,
     mescaline_citrate_basing,
 )
-from chemanimate.demos.reference import (
+from chemanimate.demos.mescaline import (
     CITRATE_SMILES,
     HYDROGEN_CITRATE_SMILES,
     MESCALINE_SMILES,

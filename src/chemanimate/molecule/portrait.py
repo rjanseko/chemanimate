@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from manim import DOWN, MathTex, Text, VGroup
 
-from chemanimate.molecule import Molecule
-from chemanimate.themes import style_from_theme
+from chemanimate.molecule.render import Molecule
+from chemanimate.molecule.themes import style_from_theme
 
 
 class MoleculePortrait(VGroup):

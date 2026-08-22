@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from manim import Animation, AnimationGroup, VGroup
 
-from chemanimate.anim import RegionName, _region_mobject, pack_points_in_region
+from chemanimate.stage.anim import RegionName, _region_mobject, pack_points_in_region
 
 
 def region_cell_height(

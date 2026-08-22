@@ -7,7 +7,7 @@ from manim import DOWN, FadeIn, Scene, Text, UP, VGroup
 from chemanimate.demos.mescaline import mescaline_citrate_state_diagram
 from chemanimate.process.state_diagram import StateDiagramMobject
 from chemanimate.stage import NOTE_TOP
-from chemanimate.themes import style_from_theme
+from chemanimate.molecule.themes import style_from_theme
 
 
 class MescalineCitrateStateDiagram(Scene):

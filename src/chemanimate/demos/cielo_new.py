@@ -13,7 +13,7 @@ from chemanimate.demos.partition import partition_freebase
 from chemanimate.process.state_molecule_presenter import StateMoleculePresenter
 from chemanimate.process.state_video import StateVideoSegment
 from chemanimate.process.state_video_presenter import StateVideoPresenter
-from chemanimate.solution import BiphasicLayers
+from chemanimate.stage.solution import BiphasicLayers
 
 # Editorial traversal through the cyclic state space. Calcium-citrate
 # precipitation is on the main path; lime equilibrium and return edges stay

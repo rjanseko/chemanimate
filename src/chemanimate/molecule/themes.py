@@ -11,7 +11,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import replace
 
-from chemanimate.style import AtomStyle, DEFAULT_ATOM_RADIUS
+from chemanimate.molecule.atom_style import AtomStyle, DEFAULT_ATOM_RADIUS
 
 # Jmol element colors (hex) — widely used online default
 JMOL_COLORS: dict[str, str] = {

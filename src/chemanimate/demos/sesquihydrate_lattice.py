@@ -33,10 +33,10 @@ from manim import (
     YELLOW,
 )
 
-from chemanimate.canvas import ACTIVE, ANION, CANVAS, CATION, CONTACT, FRAME, INK, MUTED, WATER
-from chemanimate.labels import chemistry_label
+from chemanimate.stage.canvas import ACTIVE, ANION, CANVAS, CATION, CONTACT, FRAME, INK, MUTED, WATER
+from chemanimate.molecule.labels import chemistry_label
 from chemanimate.molecule import Molecule
-from chemanimate.demos.reference import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
+from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINIUM_SMILES
 
 
 class WaterGlyph(VGroup):

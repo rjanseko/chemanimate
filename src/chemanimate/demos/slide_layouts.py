@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from manim import DOWN, VGroup
 
-from chemanimate.labels import chemistry_label
+from chemanimate.molecule.labels import chemistry_label
 from chemanimate.molecule import Molecule
-from chemanimate.demos.reference import DIHYDROGEN_CITRATE_SMILES, MESCALINE_SMILES, MESCALINIUM_SMILES
-from chemanimate.slides import FullMedia, SlideScene, TitleContent, TwoContent
+from chemanimate.demos.mescaline import DIHYDROGEN_CITRATE_SMILES, MESCALINE_SMILES, MESCALINIUM_SMILES
+from chemanimate.stage.slides import FullMedia, SlideScene, TitleContent, TwoContent
 
 
 class SlideLayoutDemo(SlideScene):

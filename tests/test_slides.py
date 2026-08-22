@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from manim import Square
 
-from chemanimate.slides import (
+from chemanimate.stage.slides import (
     LAYOUT_NAMES,
     FullMedia,
     TitleContent,

@@ -20,7 +20,7 @@ from chemanimate.process.chemtex import ChemTex, chem_tex_template
 from chemanimate.process.state_diagram import ChemicalStateCard, StateDiagramMobject
 from chemanimate.process.state_video import StateVideoPlan, StateVideoSegment
 from chemanimate.stage import wrapped_text
-from chemanimate.themes import style_from_theme
+from chemanimate.molecule.themes import style_from_theme
 
 StatePresenter = Callable[[object, "StateVideoPresenter", StateVideoSegment], object]
 TransitionPresenter = Callable[[object, "StateVideoPresenter", StateVideoSegment], object]

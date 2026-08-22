@@ -24,19 +24,8 @@ through RDKit rather than being written down, so a wrong SMARTS fails loudly.
 
 from __future__ import annotations
 
-from chemanimate.demos.reference import (
-    CALCIUM_CITRATE_KSP,
-    CALCIUM_HYDROXIDE_SMILES,
-    CALCIUM_ION_SMILES,
-    CITRIC_PKA,
-    DIHYDROGEN_CITRATE_SMILES,
-    HYDROXIDE_SMILES,
-    LIME_KSP,
-    MESCALINE_LOGP,
-    MESCALINIUM_PKA,
-    MESCALINIUM_SMILES,
-    WATER_SMILES,
-)
+from dataclasses import dataclass
+
 from chemanimate.process.model import (
     BufferNote,
     ConstantNote,
@@ -53,6 +42,53 @@ from chemanimate.process.state import (
     StateTransition,
 )
 from chemanimate.process.state_video import StateVideoPlan, compile_state_video
+
+MESCALINE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
+MESCALINIUM_SMILES = "COc1cc(CC[NH3+])cc(OC)c1OC"
+CITRIC_ACID_SMILES = "OC(=O)CC(O)(CC(=O)O)C(=O)O"
+DIHYDROGEN_CITRATE_SMILES = "OC(=O)CC(O)(CC(=O)O)C(=O)[O-]"
+HYDROGEN_CITRATE_SMILES = "O=C([O-])CC(O)(CC(=O)O)C(=O)[O-]"
+CITRATE_SMILES = "O=C([O-])CC(O)(CC(=O)[O-])C(=O)[O-]"
+CALCIUM_ION_SMILES = "[Ca+2]"
+HYDROXIDE_SMILES = "[OH-]"
+WATER_SMILES = "O"
+CALCIUM_HYDROXIDE_SMILES = "[Ca+2].[OH-].[OH-]"
+
+MESCALINE_CITRATE_FORMULA = "(MesH)H₂Cit·1.5H₂O"
+MESCALINIUM_PKA = 9.5
+CITRIC_PKA = (3.13, 4.76, 6.40)
+LIME_KSP = 5.5e-6
+CALCIUM_CITRATE_KSP = 1.2e-13
+MESCALINE_LOGP = 0.8
+
+
+@dataclass(frozen=True)
+class SaltForm:
+    """Stoichiometric description of a solid salt form."""
+
+    name: str
+    formula: str
+    cation_smiles: str
+    anion_smiles: str
+    cation_count: int
+    anion_count: int
+    water_count: float
+    notes: str = ""
+
+
+MONOMESCALINE_CITRATE_SESQUIHYDRATE = SaltForm(
+    name="monomescaline citrate sesquihydrate",
+    formula=MESCALINE_CITRATE_FORMULA,
+    cation_smiles=MESCALINIUM_SMILES,
+    anion_smiles=DIHYDROGEN_CITRATE_SMILES,
+    cation_count=1,
+    anion_count=1,
+    water_count=1.5,
+    notes=(
+        "CIELO citrate product; ~491 mg/g mescaline, ~447 mg/g citric acid, "
+        "~63 mg/g water (Nexus / Altitude Consulting)."
+    ),
+)
 
 #: Primary ammonium → amine. Charge is dropped explicitly; RDKit keeps it otherwise.
 AMMONIUM_DEPROTONATION = "[NX4+;H3:1]>>[NX3+0;H2:1]"
@@ -438,12 +474,111 @@ def mescaline_citrate_video_plan() -> StateVideoPlan:
     )
 
 
+def _salt_style():
+    from chemanimate.molecule.themes import style_from_theme
+
+    return style_from_theme(
+        "wombat256",
+        show_carbons=False,
+        show_hydrogens=False,
+        font_size=18,
+        bond_stroke_width=2.5,
+    )
+
+
+def mescaline(*, target_span: float = 2.8, style=None, caption: str | None = "Mes", caption_font_size: int = 20):
+    """Freebase mescaline (Mes)."""
+    from chemanimate.molecule import Molecule
+
+    return Molecule(
+        MESCALINE_SMILES,
+        style=style or _salt_style(),
+        target_span=target_span,
+        show_charges=True,
+        caption=caption,
+        caption_font_size=caption_font_size,
+    )
+
+
+def mescalinium(
+    *,
+    target_span: float = 2.8,
+    style=None,
+    caption: str | None = "[MesH]⁺",
+    caption_font_size: int = 20,
+):
+    """Mescalinium cation (MesH⁺)."""
+    from chemanimate.molecule import Molecule
+
+    return Molecule(
+        MESCALINIUM_SMILES,
+        style=style or _salt_style(),
+        target_span=target_span,
+        show_charges=True,
+        caption=caption,
+        caption_font_size=caption_font_size,
+    )
+
+
+def dihydrogen_citrate(
+    *,
+    target_span: float = 2.4,
+    style=None,
+    caption: str | None = "H₂Cit⁻",
+    caption_font_size: int = 20,
+):
+    """Dihydrogen citrate anion H₂Cit⁻."""
+    from chemanimate.molecule import Molecule
+
+    return Molecule(
+        DIHYDROGEN_CITRATE_SMILES,
+        style=style or _salt_style(),
+        target_span=target_span,
+        show_charges=True,
+        caption=caption,
+        caption_font_size=caption_font_size,
+    )
+
+
+def citric_acid(
+    *,
+    target_span: float = 2.4,
+    style=None,
+    caption: str | None = "H₃Cit",
+    caption_font_size: int = 20,
+):
+    from chemanimate.molecule import Molecule
+
+    return Molecule(
+        CITRIC_ACID_SMILES,
+        style=style or _salt_style(),
+        target_span=target_span,
+        show_charges=True,
+        caption=caption,
+        caption_font_size=caption_font_size,
+    )
+
+
 __all__ = [
     "AMMONIUM_DEPROTONATION",
     "CARBOXYL_DEPROTONATION",
+    "CITRATE_SMILES",
+    "CITRIC_ACID_SMILES",
+    "DIHYDROGEN_CITRATE_SMILES",
+    "HYDROGEN_CITRATE_SMILES",
     "HYDRONIUM",
+    "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
+    "MESCALINE_SMILES",
+    "MESCALINIUM_PKA",
+    "MESCALINIUM_SMILES",
+    "MONOMESCALINE_CITRATE_SESQUIHYDRATE",
+    "SaltForm",
+    "citric_acid",
+    "dihydrogen_citrate",
+    "mescaline",
     "mescaline_citrate_basing",
     "mescaline_citrate_state_diagram",
     "mescaline_citrate_video_plan",
+    "mescalinium",
 ]

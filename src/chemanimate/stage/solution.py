@@ -5,10 +5,13 @@ from __future__ import annotations
 import numpy as np
 from manim import (
     BLUE,
+    BLUE_A,
     BLUE_E,
     DOWN,
     Dot,
+    GREY_B,
     LEFT,
+    MathTex,
     ORANGE,
     PI,
     RED,
@@ -50,6 +53,69 @@ def ion_glyph(
     tag = Text(caption, font_size=caption_font_size)
     tag.next_to(body, DOWN, buff=0.12)
     return VGroup(body, tag)
+
+
+def reagent_chip(
+    tex: str,
+    *,
+    font_size: int = 36,
+    fill_color: str = GREY_B,
+    stroke_color: str | None = None,
+    fill_opacity: float = 0.92,
+    name: str | None = None,
+    name_font_size: int = 18,
+) -> VGroup:
+    """Rounded reagent badge with optional plain-English name underneath."""
+    label = MathTex(tex, font_size=font_size, color=WHITE)
+    pad_x, pad_y = 0.45, 0.32
+    chip = RoundedRectangle(
+        width=label.width + pad_x,
+        height=label.height + pad_y,
+        corner_radius=0.12,
+        color=stroke_color or fill_color,
+        fill_color=fill_color,
+        fill_opacity=fill_opacity,
+        stroke_width=2.5,
+    )
+    label.move_to(chip.get_center())
+    body = VGroup(chip, label)
+    if name:
+        tag = Text(name, font_size=name_font_size, color="#CFD8DC")
+        group = VGroup(body, tag).arrange(DOWN, buff=0.14)
+        group.chip = chip
+        group.label = label
+        group.name_tag = tag
+        return group
+    body.chip = chip
+    body.label = label
+    return body
+
+
+def calcium_hydroxide_chip(
+    *, font_size: int = 36, name: str | None = "calcium hydroxide"
+) -> VGroup:
+    """Simple Ca(OH)₂(s) reagent chip (slaked / picking lime)."""
+    return reagent_chip(
+        r"\mathrm{Ca(OH)_2(s)}",
+        font_size=font_size,
+        fill_color="#78909C",
+        stroke_color="#B0BEC5",
+        name=name,
+    )
+
+
+def co2_bubble(radius: float = 0.18) -> VGroup:
+    """Tiny CO₂ bubble glyph."""
+    bubble = Circle(
+        radius=radius,
+        color=BLUE_A,
+        fill_color=BLUE_A,
+        fill_opacity=0.35,
+        stroke_width=1.5,
+    )
+    label = MathTex(r"\mathrm{CO_2}", font_size=16, color=BLUE_A)
+    label.move_to(bubble.get_center())
+    return VGroup(bubble, label)
 
 
 class PHMeter(VGroup):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, RIGHT, Scene
 
-from chemanimate.solution import PHMeter
+from chemanimate.stage.solution import PHMeter
 
 
 class PHMeterDemo(Scene):

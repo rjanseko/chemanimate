@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, FadeOut, LEFT, ReplacementTransform, RIGHT, Scene, UP
 
-from chemanimate.anim import sync_blink, sync_unblink
-from chemanimate.demos.species import mescaline, mescalinium
-from chemanimate.solution import MescalineSolubilityChart, PHMeter
-from chemanimate.textui import ChemEquation, beat_note, swap_beat_note
-from chemanimate.themes import style_from_theme
+from chemanimate.stage.anim import sync_blink, sync_unblink
+from chemanimate.demos.mescaline import mescaline, mescalinium
+from chemanimate.stage.solution import MescalineSolubilityChart, PHMeter
+from chemanimate.stage.textui import ChemEquation, beat_note, swap_beat_note
+from chemanimate.molecule.themes import style_from_theme
 
 _SYNC_N = "#3050F8"  # Jmol nitrogen / cation
 _SYNC_O = "#EF5350"  # hydroxide / oxygen

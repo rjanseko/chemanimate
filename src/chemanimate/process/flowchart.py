@@ -6,7 +6,7 @@ RDKit 2D structure. :class:`ProcessGraph` lays the cards out with
 :mod:`chemanimate.process.layered` and connects them with bezier
 :class:`FlowConnector` edges that bow around the node columns.
 
-Colors come from an :class:`~chemanimate.style.AtomStyle`, so themes carry
+Colors come from an :class:`~chemanimate.molecule.atom_style.AtomStyle`, so themes carry
 through (``style_from_theme("wombat256")``).
 """
 
@@ -29,13 +29,13 @@ from manim import (
     VGroup,
 )
 
-from chemanimate.anim import lagged_map
+from chemanimate.stage.anim import lagged_map
 from chemanimate.process.chemtex import ChemTex, chem_tex_template
 from chemanimate.process.layered import place
 from chemanimate.process.model import BufferNote, Edge, Process, Step
 from chemanimate.stage import wrapped_text
-from chemanimate.style import AtomStyle
-from chemanimate.themes import style_from_theme
+from chemanimate.molecule.atom_style import AtomStyle
+from chemanimate.molecule.themes import style_from_theme
 
 CARD_FILL = "#161C22"
 CARD_BACK = "#0E1319"

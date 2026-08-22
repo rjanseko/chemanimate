@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, FadeOut, Scene, UP
 
-from chemanimate.anim import sync_blink, sync_unblink
-from chemanimate.container import VesselRegion
-from chemanimate.demos.species import mescaline, mescalinium
-from chemanimate.solution import BiphasicLayers
-from chemanimate.textui import ChemEquation
-from chemanimate.themes import style_from_theme
+from chemanimate.stage.anim import sync_blink, sync_unblink
+from chemanimate.stage.container import VesselRegion
+from chemanimate.demos.mescaline import mescaline, mescalinium
+from chemanimate.stage.solution import BiphasicLayers
+from chemanimate.stage.textui import ChemEquation
+from chemanimate.molecule.themes import style_from_theme
 
 _SYNC = "#3050F8"
 _BLOCK = "#EF5350"

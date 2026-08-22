@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, LEFT, RIGHT, Scene
 
-from chemanimate.solution import MescalineSolubilityChart, PHMeter
+from chemanimate.stage.solution import MescalineSolubilityChart, PHMeter
 
 
 class SolubilityChartDemo(Scene):

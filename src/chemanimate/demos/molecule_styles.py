@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from manim import DOWN, FadeIn, RoundedRectangle, Scene, Text, UP, VGroup
 
-from chemanimate.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
-from chemanimate.layout import ensure_2d_coords, mol_from_smiles
+from chemanimate.demos.mescaline import MESCALINE_SMILES
+from chemanimate.molecule.layout import ensure_2d_coords, mol_from_smiles
 from chemanimate.molecule import Molecule
-from chemanimate.molecule_styles import (
+from chemanimate.molecule.styles import (
     list_molecule_render_styles,
     resolve_molecule_render_style,
 )
-
-MESCALINE_FREEBASE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
+from chemanimate.stage.canvas import ACTIVE, CANVAS, FRAME, INK, MUTED, PANEL
 
 
 class MescalineMoleculeStylesDemo(Scene):
@@ -20,7 +19,7 @@ class MescalineMoleculeStylesDemo(Scene):
 
     def construct(self) -> None:
         self.camera.background_color = CANVAS
-        geometry = ensure_2d_coords(mol_from_smiles(MESCALINE_FREEBASE_SMILES))
+        geometry = ensure_2d_coords(mol_from_smiles(MESCALINE_SMILES))
         heading = VGroup(
             Text("One geometry, four render styles", font_size=32, color=INK),
             Text("mescaline  ·  C₁₁H₁₇NO₃", font_size=18, color=MUTED),
@@ -55,4 +54,4 @@ class MescalineMoleculeStylesDemo(Scene):
         self.wait(0.6)
 
 
-__all__ = ["MESCALINE_FREEBASE_SMILES", "MescalineMoleculeStylesDemo"]
+__all__ = ["MescalineMoleculeStylesDemo"]
