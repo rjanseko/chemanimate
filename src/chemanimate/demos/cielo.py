@@ -34,22 +34,29 @@ from manim import (
 )
 
 from chemanimate.demos.cielo_chemistry import (
+    CITRIC_ACID,
+    CRYSTAL_STEP,
+    DEPROTONATE_STEP,
     DIHYDROGEN_CITRATE,
+    LIME_STEP,
     MESCALINE,
     MESCALINE_SMILES,
     MESCALINE_STEP,
     MESCALINIUM,
+    OIL_OUT_STEP,
+    SALT_STEP,
     WATER,
     mescaline_citrate_network,
     mescaline_citrate_pathway,
 )
 from chemanimate.drawing import (
+    ChemicalEquation,
     Molecule,
     ReactionNetworkMobject,
     chemistry_label,
     step_animations,
 )
-from chemanimate.models import ensure_2d_coords, mol_from_smiles
+from chemanimate.models import Step, ensure_2d_coords, mol_from_smiles
 from chemanimate.styles import (
     PRESENTATION_PALETTE as PALETTE,
     list_molecule_render_styles,
@@ -206,6 +213,12 @@ class CieloFromWater(Scene):
         if target.width > 12.4:
             target.scale_to_fit_width(12.4)
         self.play(Transform(self.caption, target), run_time=0.28)
+
+    def _equation(self, step: Step, **kwargs) -> ChemicalEquation:
+        equation = ChemicalEquation.from_step(step, **kwargs)
+        if equation.width > 12.4:
+            equation.scale_to_fit_width(12.4)
+        return equation
 
     def _act_styles(self) -> None:
         geometry = ensure_2d_coords(mol_from_smiles(MESCALINE_SMILES))
@@ -430,16 +443,18 @@ class CieloFromWater(Scene):
         self._say("Water is added: aqueous microregions form around the crumbs")
 
     def _lime(self) -> None:
-        eq = chemistry_label("Ca(OH)2 (s) <=> Ca^2+ (aq) + 2 OH- (aq)", font_size=32)
-        solid = chemistry_label("Ca(OH)2", font_size=36)
-        ca = _ion("Ca²⁺", PALETTE.anion, 0.34)
-        oh1 = _ion("OH⁻", PALETTE.aqua, 0.3)
-        oh2 = _ion("OH⁻", PALETTE.aqua, 0.3)
-        ions = VGroup(ca, oh1, oh2).arrange(RIGHT, buff=0.28)
-        arrow = Arrow(LEFT * 0.35, RIGHT * 0.35, color=PALETTE.active, buff=0)
-        row = VGroup(solid, arrow, ions).arrange(RIGHT, buff=0.35).move_to([0, 0.15, 0])
-        eq.next_to(row, DOWN, buff=0.45)
-        self._swap(VGroup(row, eq), "Available lime supplies a reversible Ca²⁺ / OH⁻ reservoir")
+        equation = self._equation(LIME_STEP, include_phase=True, font_size=36)
+        equation.move_to([0, 0.35, 0])
+        note = Text(
+            "dissolution equilibrium  ·  Ca(OH)2 reservoir",
+            font_size=16,
+            color=PALETTE.active,
+        ).next_to(equation, DOWN, buff=0.32)
+        self._swap(
+            VGroup(equation, note),
+            "Available lime supplies a reversible Ca²⁺ / OH⁻ reservoir",
+        )
+        self.play(*equation.pulse(*equation.reactant_keys, *equation.product_keys), run_time=0.45)
 
     def _deprotonate(self) -> None:
         matrix = RoundedRectangle(
@@ -456,18 +471,24 @@ class CieloFromWater(Scene):
         oh = _ion("OH⁻", PALETTE.aqua, 0.32).move_to([1.25, 0.15, 0])
         arrow = Arrow([1.85, 0.15, 0], [2.55, 0.15, 0], color=PALETTE.active, buff=0)
         freebase = Molecule(MESCALINE, target_span=2.35).move_to([4.35, 0.15, 0])
+        equation = self._equation(DEPROTONATE_STEP, font_size=32).to_edge_equation()
         self._swap(
-            VGroup(matrix, matrix_label, cation, oh, arrow),
+            VGroup(matrix, matrix_label, cation, oh, arrow, equation),
             "OH⁻ deprotonates mescalinium at the primary ammonium",
         )
-        self.play(*step_animations(cation, MESCALINE_STEP), run_time=0.55)
+        self.play(
+            *step_animations(cation, MESCALINE_STEP),
+            *equation.pulse("mescalinium", "hydroxide"),
+            run_time=0.55,
+        )
         water = chemistry_label("H2O", font_size=30).move_to([1.25, -1.35, 0])
         self.play(
             ReplacementTransform(cation, freebase),
             ReplacementTransform(oh, water),
+            *equation.pulse("mescaline", "water"),
             run_time=0.85,
         )
-        self.stage = VGroup(matrix, matrix_label, freebase, water, arrow)
+        self.stage = VGroup(matrix, matrix_label, freebase, water, arrow, equation)
 
     def _partition(self) -> None:
         jar = RoundedRectangle(
@@ -502,14 +523,17 @@ class CieloFromWater(Scene):
         actors = [Molecule(MESCALINE, target_span=1.15).scale(0.85) for _ in range(3)]
         for actor, dx in zip(actors, (-1.5, 0.0, 1.5)):
             actor.move_to(aqueous.get_center() + RIGHT * dx)
+        equation = self._equation(OIL_OUT_STEP, include_phase=True, font_size=28)
+        equation.next_to(jar, DOWN, buff=0.12)
         badge = Text("physical partition  ·  not a covalent reaction", font_size=16, color=PALETTE.active)
         badge.next_to(jar, UP, buff=0.12)
         self._swap(
-            VGroup(jar, organic, aqueous, org_label, aq_label, *actors),
+            VGroup(jar, organic, aqueous, org_label, aq_label, equation, *actors),
             "Two schematic regions: aqueous matrix and organic solvent",
         )
         self.play(FadeIn(badge), run_time=0.25)
         self.play(
+            *equation.pulse(*equation.reactant_keys, *equation.product_keys),
             *[actor.animate.move_to(organic.get_center() + RIGHT * dx) for actor, dx in zip(actors, (-1.5, 0.0, 1.5))],
             run_time=0.85,
         )
@@ -519,17 +543,25 @@ class CieloFromWater(Scene):
     def _citrate(self) -> None:
         mes = Molecule(MESCALINE, target_span=2.4)
         plus = Text("+", font_size=36, color=PALETTE.muted)
-        citric = Molecule(DIHYDROGEN_CITRATE, target_span=2.5)
+        citric = Molecule(CITRIC_ACID, target_span=2.5)
         arrow = Arrow(LEFT * 0.4, RIGHT * 0.4, color=PALETTE.active, buff=0)
         salt_left = Molecule(MESCALINIUM, target_span=2.15)
         salt_right = Molecule(DIHYDROGEN_CITRATE, target_span=2.15)
         left = VGroup(mes, plus, citric).arrange(RIGHT, buff=0.28).move_to([-2.4, 0.15, 0])
         products = VGroup(salt_left, salt_right).arrange(DOWN, buff=0.22).move_to([3.35, 0.1, 0])
         row = VGroup(left, arrow, products).arrange(RIGHT, buff=0.35)
-        note = chemistry_label("MesH+ H2Cit-", font_size=30).next_to(row, DOWN, buff=0.28)
+        equation = self._equation(SALT_STEP, font_size=30).next_to(row, DOWN, buff=0.22)
         flag = Text("ionic salt formation  ·  not a new covalent skeleton", font_size=16, color=PALETTE.active)
-        flag.next_to(note, DOWN, buff=0.12)
-        self._swap(VGroup(row, note, flag), "Citric acid protonates the freebase; the ions associate")
+        flag.next_to(equation, DOWN, buff=0.12)
+        self._swap(
+            VGroup(row, equation, flag),
+            "Citric acid protonates the freebase; the ions associate",
+        )
+        self.play(
+            *step_animations(mes, SALT_STEP),
+            *equation.pulse("mescaline", "citric_acid"),
+            run_time=0.55,
+        )
 
     def _crystals(self) -> None:
         cells = VGroup()
@@ -537,11 +569,12 @@ class CieloFromWater(Scene):
             cell = repeat_cell().scale(0.44).move_to([x, y, 0])
             cells.add(cell)
         frames = VGroup(*[cell_outline(cell, shear=0.10) for cell in cells])
-        formula = chemistry_label("(MesH)H2Cit * 1.5 H2O", font_size=32)
-        formula.next_to(cells, DOWN, buff=0.16)
+        equation = self._equation(CRYSTAL_STEP, include_phase=True, font_size=28)
+        equation.next_to(cells, DOWN, buff=0.16)
         self._swap(VGroup(cells, frames), "Nuclei grow into a schematic sesquihydrate lattice")
-        self.play(FadeIn(formula), run_time=0.4)
-        self.stage.add(formula)
+        self.play(FadeIn(equation), run_time=0.4)
+        self.play(*equation.pulse(*equation.product_keys), run_time=0.4)
+        self.stage.add(equation)
         self._say("End state: mescalinium, hydrogen citrate, and water in a 1 : 1 : 1.5 lattice")
 
 

@@ -120,6 +120,26 @@ def test_transform_rejects_a_non_matching_smarts():
         )
 
 
+def test_step_equation_parts_are_named_mhchem_fragments():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    hydronium = Term("hydronium", "[OH3+]", tex="H3O+")
+    water = Term("water", "O", tex="H2O", phase="l")
+    step = transform(ammonia, "[N:1]>>[N+:1]", key="ammonium", tex="NH4+")
+    net = step.around(
+        reagents=(hydronium.as_role("reagent"),),
+        coproducts=(water,),
+        conditions=Conditions(note="H3O+"),
+    )
+
+    keys = [key for key, _tex in net.equation_parts()]
+    assert keys == ["ammonia", "plus_r1", "hydronium", "arrow", "ammonium", "plus_p1", "water"]
+    tex = dict(net.equation_parts())
+    assert tex["ammonia"] == r"\ce{NH3}"
+    assert tex["arrow"] == r"\ce{->[H3O+]}"
+    assert tex["water"] == r"\ce{H2O}"
+    assert dict(net.equation_parts(include_phase=True))["water"] == r"\ce{H2O (l)}"
+
+
 def test_step_around_adds_reagents_and_conditions():
     ammonia = Term("ammonia", "N", tex="NH3")
     hydronium = Term("hydronium", "[OH3+]", tex="H3O+")
@@ -208,10 +228,12 @@ def test_step_animations_flash_bond_changes():
         pushes=(ElectronPush(source=(0,), target=(1,), electrons=2),),
     )
     drawn = Molecule(ethene)
+    before = len(drawn)
     assert drawn.bond(0, 1)
     anims = step_animations(drawn, step)
     assert any(isinstance(anim, Indicate) for anim in anims)
     assert any(isinstance(anim, FadeIn) for anim in anims)
+    assert len(drawn) == before
     same = transform(
         ethene,
         "[C:1]=[C:2]>>[C:1]-[C:2]",
@@ -233,7 +255,18 @@ def test_formal_charges():
     m = Molecule("COc1cc(CC[NH3+])cc(OC)c1OC")
     assert m.net_charge == 1
     assert len(m.charged_atoms()) == 1
-    assert len(m._charge_mobjects) == 1
+    badges = [m.charge_badge(index) for index in m.atom_positions]
+    assert sum(badge is not None for badge in badges) == 1
+
+
+def test_molecule_exposes_atom_and_bond_lookups():
+    m = Molecule("CCO")
+    assert m.has_atom(0) and m.has_atom(2)
+    assert not m.has_atom(99)
+    assert m.atom(0)
+    assert m.has_bond(0, 1) and m.has_bond(1, 0)
+    assert not m.has_bond(0, 2)
+    assert m.charge_badge(0) is None
 
 
 def test_geometry_is_invariant_across_render_styles():
@@ -282,7 +315,7 @@ def test_chemical_equation_is_exported():
 
     assert issubclass(ChemicalEquation, VGroup)
     assert "mhchem" in chem_tex_template().preamble
-    for method in ("piece", "flash_anims", "unflash_anims", "reveal", "pulse"):
+    for method in ("piece", "flash_anims", "unflash_anims", "reveal", "pulse", "from_step"):
         assert callable(getattr(ChemicalEquation, method))
 
 

@@ -162,6 +162,9 @@ class Molecule(VGroup):
 
         return {a.index: a.position.copy() for a in self._atom_records}
 
+    def has_atom(self, index: int) -> bool:
+        return index in self._atom_mobjects
+
     def atom(self, index: int) -> VGroup:
         """Return the Manim group for atom ``index``."""
         return self._atom_mobjects[index]
@@ -183,6 +186,13 @@ class Molecule(VGroup):
                 if a.formal_charge != 0 and a.index in self._atom_mobjects
             )
         )
+
+    def charge_badge(self, index: int) -> Text | None:
+        """Formal-charge badge on atom ``index``, or ``None``."""
+        return self._charge_mobjects.get(index)
+
+    def has_bond(self, begin: int, end: int) -> bool:
+        return tuple(sorted((begin, end))) in self._bond_mobjects
 
     def bond(self, begin: int, end: int) -> VGroup:
         """Return the Manim group for the bond between ``begin`` and ``end``."""

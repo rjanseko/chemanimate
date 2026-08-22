@@ -48,6 +48,17 @@ MESCALINE = MESCALINE_STEP.product
 MESCALINE_OIL = Term(
     "mescaline_oil", MESCALINE.canonical_smiles, tex="Mes", phase="l"
 )
+CITRIC_ACID = Term(
+    "citric_acid", "OC(=O)CC(O)(CC(=O)O)C(=O)O", tex="H3Cit"
+)
+MESCALINE_CITRATE = Term(
+    "mescaline_citrate",
+    ".".join((MESCALINIUM.canonical_smiles, DIHYDROGEN_CITRATE.canonical_smiles)),
+    tex="(MesH)H2Cit * 1.5 H2O",
+    phase="s",
+    hydrate=1.5,
+    graph=MESCALINIUM.structure_smiles,
+)
 CALCIUM_CITRATE = Term(
     "calcium_citrate",
     ".".join([CALCIUM_ION_SMILES] * 3 + [CITRATE.canonical_smiles] * 2),
@@ -57,6 +68,44 @@ CALCIUM_CITRATE = Term(
     graph=CITRATE.canonical_smiles,
 )
 HYDRONIUM = Term("hydronium", "[OH3+]", tex="H3O+", phase="aq")
+
+LIME_STEP = Step(
+    key="lime_reservoir",
+    reactants=(LIME.as_role("substrate"),),
+    products=(CALCIUM, HYDROXIDE * 2),
+    kind="dissolution",
+    reversible=True,
+)
+DEPROTONATE_STEP = MESCALINE_STEP.around(
+    key="deprotonate",
+    reagents=(HYDROXIDE.as_role("reagent"),),
+    coproducts=(WATER,),
+    reversible=True,
+    conditions=Conditions(note="OH-"),
+)
+OIL_OUT_STEP = Step(
+    key="oil_out",
+    reactants=(MESCALINE.as_role("substrate"),),
+    products=(MESCALINE_OIL,),
+    kind="phase",
+)
+SALT_STEP = transform(
+    MESCALINE,
+    "[NX3+0;H2:1]>>[NX4+;H3:1]",
+    key="citrate_salt",
+    product_key="mescalinium",
+    tex="MesH+",
+).around(
+    reagents=(CITRIC_ACID.as_role("reagent"),),
+    coproducts=(DIHYDROGEN_CITRATE,),
+    conditions=Conditions(note="H3Cit"),
+)
+CRYSTAL_STEP = Step(
+    key="crystallize",
+    reactants=(MESCALINIUM, DIHYDROGEN_CITRATE, WATER * 1.5),
+    products=(MESCALINE_CITRATE.marked("v"),),
+    kind="association",
+)
 
 MESCALINE_CITRATE_TRANSITION_PATH = (
     "citrate_a2",
@@ -130,13 +179,7 @@ def mescaline_citrate_network() -> ReactionNetwork:
             "lime_reservoir",
             "buffer_a2",
             "buffer_a2",
-            Step(
-                key="lime_reservoir",
-                reactants=(LIME.as_role("substrate"),),
-                products=(CALCIUM, HYDROXIDE * 2),
-                kind="dissolution",
-                reversible=True,
-            ),
+            LIME_STEP,
         ),
         StateTransition(
             "citrate_a3",
@@ -165,24 +208,13 @@ def mescaline_citrate_network() -> ReactionNetwork:
             "deprotonate",
             "buffer_removed",
             "freebase_aq",
-            MESCALINE_STEP.around(
-                key="deprotonate",
-                reagents=(HYDROXIDE.as_role("reagent"),),
-                coproducts=(WATER,),
-                reversible=True,
-                conditions=Conditions(note="OH-"),
-            ),
+            DEPROTONATE_STEP,
         ),
         StateTransition(
             "oil_out",
             "freebase_aq",
             "oil",
-            Step(
-                key="oil_out",
-                reactants=(MESCALINE.as_role("substrate"),),
-                products=(MESCALINE_OIL,),
-                kind="phase",
-            ),
+            OIL_OUT_STEP,
         ),
         StateTransition(
             "redissolve",
@@ -225,12 +257,23 @@ def mescaline_citrate_pathway() -> ChemicalPathway:
 
 
 __all__ = [
+    "CITRIC_ACID",
+    "CRYSTAL_STEP",
+    "DEPROTONATE_STEP",
+    "DIHYDROGEN_CITRATE",
     "DIHYDROGEN_CITRATE_SMILES",
+    "LIME_STEP",
+    "MESCALINE",
+    "MESCALINE_CITRATE",
     "MESCALINE_CITRATE_FORMULA",
     "MESCALINE_CITRATE_TRANSITION_PATH",
     "MESCALINE_STEP",
     "MESCALINE_SMILES",
+    "MESCALINIUM",
     "MESCALINIUM_SMILES",
+    "OIL_OUT_STEP",
+    "SALT_STEP",
+    "WATER",
     "mescaline_citrate_network",
     "mescaline_citrate_pathway",
 ]

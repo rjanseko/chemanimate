@@ -429,6 +429,24 @@ class Step:
         products = format_terms(self.products, include_phase=include_phase)
         return formula_to_tex(f"{reactants} {self.equation_arrow} {products}")
 
+    def equation_parts(self, *, include_phase: bool = False) -> tuple[tuple[str, str], ...]:
+        """Named mhchem fragments for a highlightable :class:`~chemanimate.drawing.equation.ChemicalEquation`."""
+        parts: list[tuple[str, str]] = []
+        for index, term in enumerate(self.reactants):
+            if index:
+                parts.append((f"plus_r{index}", formula_to_tex("+")))
+            parts.append(
+                (term.key, formula_to_tex(term.as_tex(include_phase=include_phase)))
+            )
+        parts.append(("arrow", formula_to_tex(self.equation_arrow)))
+        for index, term in enumerate(self.products):
+            if index:
+                parts.append((f"plus_p{index}", formula_to_tex("+")))
+            parts.append(
+                (term.key, formula_to_tex(term.as_tex(include_phase=include_phase)))
+            )
+        return tuple(parts)
+
     def atom_balance(self) -> dict[str, float]:
         """Product minus reactant atom counts (all zero when balanced)."""
         reactant_atoms, _ = _term_totals(self.reactants)

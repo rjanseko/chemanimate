@@ -13,7 +13,7 @@ from manim import (
     VGroup,
 )
 
-from chemanimate.models.chemistry import formula_to_tex
+from chemanimate.models.chemistry import Step, formula_to_tex
 from chemanimate.styles import PRESENTATION_PALETTE
 
 
@@ -64,6 +64,22 @@ class ChemicalEquation(VGroup):
             mobs.append(mob)
         self._row = VGroup(*mobs).arrange(RIGHT, buff=buff)
         self.add(self._row)
+        self.reactant_keys: tuple[str, ...] = ()
+        self.product_keys: tuple[str, ...] = ()
+
+    @classmethod
+    def from_step(
+        cls,
+        step: Step,
+        *,
+        include_phase: bool = False,
+        **kwargs,
+    ) -> ChemicalEquation:
+        """Build a highlightable equation from a domain :class:`~chemanimate.models.chemistry.Step`."""
+        equation = cls(*step.equation_parts(include_phase=include_phase), **kwargs)
+        equation.reactant_keys = tuple(term.key for term in step.reactants)
+        equation.product_keys = tuple(term.key for term in step.products)
+        return equation
 
     def __getitem__(self, key: str) -> MathTex:
         return self.parts[key]

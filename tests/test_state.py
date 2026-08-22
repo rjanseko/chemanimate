@@ -223,6 +223,22 @@ class TestDemoNetwork:
         assert pathway.state_ids[0] == "acidic"
         assert pathway.state_ids[-1] == "oil"
 
+    def test_storyboard_steps_balance_and_map_the_salt(self):
+        from chemanimate.demos.cielo_chemistry import (
+            CRYSTAL_STEP,
+            DEPROTONATE_STEP,
+            LIME_STEP,
+            OIL_OUT_STEP,
+            SALT_STEP,
+        )
+
+        for step in (LIME_STEP, DEPROTONATE_STEP, OIL_OUT_STEP, SALT_STEP, CRYSTAL_STEP):
+            assert step.warnings() == [], step.warnings()
+        assert SALT_STEP.atom_changes
+        assert [term.key for term in SALT_STEP.reactants] == ["mescaline", "citric_acid"]
+        assert [term.key for term in SALT_STEP.products] == ["mescalinium", "dihydrogen_citrate"]
+        assert CRYSTAL_STEP.kind == "association"
+
 
 def test_circular_layout_covers_declared_order():
     import numpy as np

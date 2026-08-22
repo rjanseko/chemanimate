@@ -64,8 +64,9 @@ def step_animations(
 
     Highlights atoms that change charge or hydrogen count, flashes bonds that
     form, break, or change order, fades charge badges that disappear, and
-    fades in electron-push arrows. The caller plays the list; timing stays
-    in the Scene.
+    fades in electron-push arrows. Arrows are returned as their own mobjects;
+    the caller plays the list and Manim introduces them. Timing stays in the
+    Scene.
     """
     stroke = color or PRESENTATION_PALETTE.active
     anims: list = []
@@ -73,14 +74,14 @@ def step_animations(
         *(
             molecule.atom(index)
             for index in _focus_atoms(step)
-            if index in molecule._atom_mobjects
+            if molecule.has_atom(index)
         )
     )
     if len(targets):
         anims.append(Indicate(targets, color=stroke, scale_factor=1.12))
 
     for change in step.atom_changes:
-        badge = molecule._charge_mobjects.get(change.atom)
+        badge = molecule.charge_badge(change.atom)
         if badge is None:
             continue
         if change.charge_to == 0:
@@ -89,14 +90,17 @@ def step_animations(
             anims.append(Indicate(badge, color=stroke))
 
     for bond in step.bond_changes:
-        key = tuple(sorted((bond.begin, bond.end)))
-        mob = molecule._bond_mobjects.get(key)
-        if mob is not None:
-            anims.append(Indicate(mob, color=stroke, scale_factor=1.06))
+        if molecule.has_bond(bond.begin, bond.end):
+            anims.append(
+                Indicate(
+                    molecule.bond(bond.begin, bond.end),
+                    color=stroke,
+                    scale_factor=1.06,
+                )
+            )
 
     arrows = electron_arrows(molecule, step, color=stroke)
     if len(arrows):
-        molecule.add(arrows)
         anims.append(FadeIn(arrows))
     return anims
 
