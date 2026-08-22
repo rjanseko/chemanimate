@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemanimate.models import Molecule
+from chemanimate.models import Molecule, derive, reagent
 from chemanimate.models.chemistry import (
     Atom,
     Bond,
@@ -39,6 +39,58 @@ def test_records_are_immutable():
 def test_invalid_smiles_raises():
     with pytest.raises(ValueError, match="Invalid SMILES"):
         mol_from_smiles("not-a-molecule")
+
+
+def test_reagent_reports_rdkit_facts_and_hydrate_composition():
+    salt = reagent(
+        "calcium_chloride",
+        "[Ca+2].[Cl-].[Cl-]",
+        tex="CaCl2 * 2 H2O",
+        phase="s",
+        hydrate=2,
+    )
+
+    assert salt.formula == "CaCl2H4O2"
+    assert salt.charge == 0
+    assert salt.component_formulas == ("Ca+2", "Cl-", "Cl-", "H2O")
+    assert salt.average_mass == pytest.approx(147.01, abs=0.05)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"smiles": "not-smiles"}, "Invalid SMILES"),
+        ({"smiles": "O", "phase": "plasma"}, "Unknown phase"),
+        ({"smiles": "..."}, "needs at least one SMILES component"),
+    ],
+)
+def test_reagent_rejects_invalid_inputs(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        reagent("bad", tex="X", **kwargs)
+
+
+def test_derive_runs_smarts():
+    ammonia = reagent("ammonia", "N", tex="NH3")
+    ammonium = derive(
+        ammonia,
+        "[N:1]>>[N+:1]",
+        key="ammonium",
+        tex="NH4+",
+    )
+
+    assert ammonium.canonical_smiles == "[NH4+]"
+    assert ammonium.formula == "H4N+"
+
+
+def test_derive_rejects_a_non_matching_transform():
+    water = reagent("water", "O", tex="H2O", phase="l")
+    with pytest.raises(ValueError, match="does not apply"):
+        derive(
+            water,
+            "[N:1]>>[N+:1]",
+            key="impossible",
+            tex="X",
+        )
 
 
 def test_center_and_scale_spans_target():

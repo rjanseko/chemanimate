@@ -109,6 +109,34 @@ class TestReactionNetwork:
 
         assert model.validate() == ["unbalanced: atom imbalance (O-1)"]
 
+    def test_transition_reports_atom_and_charge_balance(self):
+        ammonium = reagent("ammonium", "[NH4+]", tex="NH4+")
+        hydroxide = reagent("hydroxide", "[OH-]", tex="OH-")
+        ammonia = reagent("ammonia", "N", tex="NH3")
+        water = _water()
+
+        balanced = StateTransition(
+            "deprotonate",
+            "ammonium",
+            "ammonia",
+            (Term(ammonium), Term(hydroxide)),
+            (Term(ammonia), Term(water)),
+        )
+        unbalanced = StateTransition(
+            "missing_water",
+            "ammonium",
+            "ammonia",
+            (Term(ammonium), Term(hydroxide)),
+            (Term(ammonia),),
+        )
+
+        assert balanced.atom_balance() == {}
+        assert balanced.charge_balance() == 0
+        assert balanced.warnings() == []
+        assert unbalanced.atom_balance() == {"H": -2.0, "O": -1.0}
+        assert unbalanced.charge_balance() == 0
+        assert "atom imbalance" in unbalanced.warnings()[0]
+
 
 class TestCompileChemicalPathway:
     def test_explicit_transition_path(self, network):
