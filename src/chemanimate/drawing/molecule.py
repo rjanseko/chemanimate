@@ -159,6 +159,14 @@ class Molecule(VGroup):
 
         return {a.index: a.position.copy() for a in self._atom_records}
 
+    @property
+    def atom_indices(self) -> tuple[int, ...]:
+        return tuple(atom.index for atom in self._atom_records)
+
+    @property
+    def bond_pairs(self) -> tuple[tuple[int, int], ...]:
+        return tuple(tuple(sorted((bond.begin, bond.end))) for bond in self._bond_records)
+
     def has_atom(self, index: int) -> bool:
         return index in self._atom_mobjects
 

@@ -11,6 +11,7 @@ from chemanimate.drawing.playback import (
     product_track,
     reactant_track,
 )
+from chemanimate.drawing.step import TransformMatchingAtoms, mapped_morph
 from chemanimate.models import (
     ChemicalState,
     ReactionNetwork,
@@ -105,9 +106,112 @@ def test_reactant_and_product_tracks_share_the_step():
     molecule = Molecule(ammonia, target_span=1.5)
     product = Molecule(step.product, target_span=1.5)
     reactants = reactant_track(equation, molecule, step)
-    products = product_track(equation, molecule, product)
+    products = product_track(equation, molecule, product, step)
     assert any(isinstance(anim, Indicate) for anim in reactants)
-    assert any(isinstance(anim, ReplacementTransform) for anim in products)
+    assert any(isinstance(anim, TransformMatchingAtoms) for anim in products)
+
+
+def test_mapped_morph_overlays_corresponding_atoms():
+    import numpy as np
+    from manim import RIGHT
+
+    ammonia = Term("ammonia", "N", tex="NH3")
+    step = transform(ammonia, "[N:1]>>[N+:1]", key="ammonium", tex="NH4+")
+    reactant = Molecule(ammonia, target_span=1.5)
+    product = Molecule(step.product, target_span=1.5).shift(RIGHT * 3)
+    anims = mapped_morph(reactant, product, step)
+    gap = np.linalg.norm(reactant.atom(0).get_center() - product.atom(0).get_center())
+    assert gap < 0.2
+    assert isinstance(anims[0], TransformMatchingAtoms)
+    assert reactant.bonds in reactant.submobjects
+    assert reactant.atoms in reactant.submobjects
+    assert getattr(reactant.atom(0), "_chemanimate_morph_key") == getattr(
+        product.atom(0), "_chemanimate_morph_key"
+    )
+
+
+def test_unmapped_morph_keeps_identity_replacement():
+    water = Term("water", "O", tex="H2O", phase="l")
+    steam = Term("steam", "O", tex="H2O", phase="g")
+    step = Step("boil", (water.as_role("substrate"),), (steam,), kind="phase")
+    reactant = Molecule(water, target_span=1.2)
+    product = Molecule(steam, target_span=1.2)
+    anims = mapped_morph(reactant, product, step)
+    assert len(anims) == 1
+    assert isinstance(anims[0], ReplacementTransform)
+    assert anims[0].mobject is reactant
+
+
+def test_mapped_morph_pairs_mescaline_skeleton():
+    from chemanimate.demos.cielo_chemistry import MESCALINE_STEP, MESCALINIUM
+    from chemanimate.drawing.step import _MORPH_KEY
+
+    reactant = Molecule(MESCALINIUM, target_span=2.0)
+    product = Molecule(MESCALINE_STEP.product, target_span=2.0)
+    mapped_morph(reactant, product, MESCALINE_STEP)
+    mapped_reactant = {item.reactant_index for item in MESCALINE_STEP.mapping}
+    mapped_product = {item.product_index for item in MESCALINE_STEP.mapping}
+    assert mapped_reactant
+    for item in MESCALINE_STEP.mapping:
+        assert getattr(reactant.atom(item.reactant_index), _MORPH_KEY) == getattr(
+            product.atom(item.product_index), _MORPH_KEY
+        )
+    leftover = [
+        index
+        for index in reactant.atom_indices
+        if index not in mapped_reactant and reactant.has_atom(index)
+    ]
+    appearing = [
+        index
+        for index in product.atom_indices
+        if index not in mapped_product and product.has_atom(index)
+    ]
+    assert leftover == []
+    assert appearing == []
+
+
+def test_mapped_morph_fades_unmapped_atoms():
+    from chemanimate.models.chemistry import AtomMap
+    from chemanimate.drawing.step import _MORPH_KEY
+
+    ethanol = Term("ethanol", "CCO", tex="EtOH")
+    ethane = Term("ethane", "CC", tex="C2H6")
+    step = Step(
+        "drop_oxygen",
+        (ethanol,),
+        (ethane,),
+        mapping=(AtomMap(0, 0, "C"), AtomMap(1, 1, "C")),
+    )
+    reactant = Molecule(ethanol, target_span=2.0)
+    product = Molecule(ethane, target_span=2.0)
+    mapped_morph(reactant, product, step)
+    assert getattr(reactant.atom(0), _MORPH_KEY) == getattr(product.atom(0), _MORPH_KEY)
+    assert not hasattr(reactant.atom(2), _MORPH_KEY)
+
+
+def test_align_mapped_undoes_a_flip():
+    import numpy as np
+    from chemanimate.models.chemistry import AtomMap
+
+    from chemanimate.drawing.step import align_mapped
+
+    reactant = Molecule("CCO", target_span=2.0)
+    product = Molecule("CCO", target_span=2.0)
+    product.flip()
+    product.shift(np.array([2.5, 1.1, 0.0]))
+    mapping = (
+        AtomMap(0, 0, "C"),
+        AtomMap(1, 1, "C"),
+        AtomMap(2, 2, "O"),
+    )
+    before = np.linalg.norm(reactant.atom(2).get_center() - product.atom(2).get_center())
+    align_mapped(product, reactant, mapping)
+    after = max(
+        np.linalg.norm(reactant.atom(index).get_center() - product.atom(index).get_center())
+        for index in (0, 1, 2)
+    )
+    assert after < before
+    assert after < 0.05
 
 
 def test_cielo_player_walks_the_canonical_hops():
@@ -142,7 +246,7 @@ def test_player_play_runs_intro_hop_and_outro_on_a_fake_scene():
     kinds = [[type(anim) for anim in call[1]] for call in scene.calls]
     assert FadeIn in kinds[0]
     assert ShowPassingFlash in kinds[2]
-    assert ReplacementTransform in kinds[3]
+    assert TransformMatchingAtoms in kinds[3]
     assert player.molecule is not None
     assert player.molecule.term is not None
     assert player.molecule.term.key == "ammonium"

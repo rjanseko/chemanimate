@@ -26,6 +26,7 @@ _LAZY = {
     "ReactionNetworkMobject": ("chemanimate.drawing", "ReactionNetworkMobject"),
     "PathwayPlayer": ("chemanimate.drawing", "PathwayPlayer"),
     "electron_arrows": ("chemanimate.drawing", "electron_arrows"),
+    "mapped_morph": ("chemanimate.drawing", "mapped_morph"),
     "step_animations": ("chemanimate.drawing", "step_animations"),
     "CieloFromWater": (
         "chemanimate.demos.cielo",
@@ -63,6 +64,7 @@ __all__ = [
     "compile_chemical_pathway",
     "step_animations",
     "electron_arrows",
+    "mapped_morph",
     "PathwayPlayer",
     "CieloFromWater",
     "chemistry_label",

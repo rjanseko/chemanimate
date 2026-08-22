@@ -118,11 +118,12 @@ may not. The resulting `ChemicalPathway` is one ordered walk of
 `PathwayPlayer` turns that walk into synchronized beats. Each hop is one
 `StateTransition`. One `scene.play()` flashes the graph edge and pulses the
 reactants while `step_animations()` runs on the substrate molecule; a second
-`scene.play()` pulses the products and morphs to the product structure. The
-Scene owns camera and optional scenery — it does not author chemistry
-Indicates. Substrate is the Term with `role="substrate"`, else
-`step.reactants[0]`. Phase hops have no atom map, so the molecule
-`ReplacementTransform`s by identity.
+`scene.play()` pulses the products and morphs to the product structure.
+Mapped hops overlay the product using the Step's atom map so corresponding
+atoms interpolate; phase hops have no map, so the molecule
+`ReplacementTransform`s by identity. The Scene owns camera and optional
+scenery — it does not author chemistry Indicates. Substrate is the Term with
+`role="substrate"`, else `step.reactants[0]`.
 
 ```python
 from manim import Scene

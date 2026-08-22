@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import numpy as np
-from manim import CurvedArrow, FadeIn, FadeOut, Indicate, VGroup
+from manim import CurvedArrow, FadeIn, FadeOut, Indicate, ReplacementTransform, VGroup
+from manim.animation.transform_matching_parts import TransformMatchingAbstractBase
 
 from chemanimate.drawing.molecule import Molecule
-from chemanimate.models.chemistry import Step
+from chemanimate.models.chemistry import AtomMap, Step
 from chemanimate.styles import PALETTE
+
+_MORPH_KEY = "_chemanimate_morph_key"
 
 
 def _anchor(molecule: Molecule, indices: tuple[int, ...]) -> np.ndarray:
@@ -105,4 +108,149 @@ def step_animations(
     return anims
 
 
-__all__ = ["electron_arrows", "step_animations"]
+def align_mapped(
+    product: Molecule,
+    reactant: Molecule,
+    mapping: tuple[AtomMap, ...],
+) -> None:
+    """Rigidly overlay ``product`` onto ``reactant`` using mapped atoms.
+
+    Rotation and optional reflection are chosen to minimize mapped-atom RMSD
+    so a mirrored RDKit layout still interpolates in place.
+    """
+    pairs = [
+        (item.reactant_index, item.product_index)
+        for item in mapping
+        if reactant.has_atom(item.reactant_index) and product.has_atom(item.product_index)
+    ]
+    if not pairs:
+        return
+    source = np.array([product.atom(prod).get_center()[:2] for _, prod in pairs])
+    target = np.array([reactant.atom(react).get_center()[:2] for react, _ in pairs])
+    source_center = source.mean(axis=0)
+    target_center = target.mean(axis=0)
+    centered = source - source_center
+    wanted = target - target_center
+    if len(pairs) >= 2 and float(np.linalg.norm(centered)) > 1e-8:
+        covariance = centered.T @ wanted
+        rotation = _best_overlay(centered, wanted, covariance)
+        matrix = np.eye(3)
+        matrix[:2, :2] = rotation
+        product.apply_matrix(
+            matrix,
+            about_point=np.array([source_center[0], source_center[1], 0.0]),
+        )
+    product.shift(
+        np.array(
+            [target_center[0] - source_center[0], target_center[1] - source_center[1], 0.0]
+        )
+    )
+
+
+def _best_overlay(
+    centered: np.ndarray, wanted: np.ndarray, covariance: np.ndarray
+) -> np.ndarray:
+    def rotation_from(u: np.ndarray, vt: np.ndarray, *, proper: bool) -> np.ndarray:
+        vt = vt.copy()
+        rotation = vt.T @ u.T
+        if proper and np.linalg.det(rotation) < 0:
+            vt[1] *= -1
+            rotation = vt.T @ u.T
+        return rotation
+
+    def rmsd(rotation: np.ndarray) -> float:
+        fitted = centered @ rotation.T
+        return float(np.mean(np.sum((fitted - wanted) ** 2, axis=1)))
+
+    u, _, vt = np.linalg.svd(covariance)
+    proper = rotation_from(u, vt, proper=True)
+    reflected = rotation_from(u, vt, proper=False)
+    if rmsd(reflected) + 1e-12 < rmsd(proper):
+        return reflected
+    return proper
+
+
+def _tag_morph_keys(
+    reactant: Molecule, product: Molecule, mapping: tuple[AtomMap, ...]
+) -> None:
+    product_of = {item.reactant_index: item.product_index for item in mapping}
+    for item in mapping:
+        key = ("atom", item.reactant_index, item.product_index)
+        if reactant.has_atom(item.reactant_index):
+            setattr(reactant.atom(item.reactant_index), _MORPH_KEY, key)
+        if product.has_atom(item.product_index):
+            setattr(product.atom(item.product_index), _MORPH_KEY, key)
+    for begin, end in reactant.bond_pairs:
+        if begin not in product_of or end not in product_of:
+            continue
+        pair = tuple(sorted((product_of[begin], product_of[end])))
+        if not product.has_bond(*pair):
+            continue
+        key = ("bond", tuple(sorted((begin, end))))
+        setattr(reactant.bond(begin, end), _MORPH_KEY, key)
+        setattr(product.bond(*pair), _MORPH_KEY, key)
+    if reactant.caption_mobject is not None and product.caption_mobject is not None:
+        setattr(reactant.caption_mobject, _MORPH_KEY, "caption")
+        setattr(product.caption_mobject, _MORPH_KEY, "caption")
+
+
+def _morph_parts(molecule: Molecule) -> list:
+    parts = [
+        molecule.atom(index)
+        for index in molecule.atom_indices
+        if molecule.has_atom(index)
+    ]
+    parts.extend(
+        molecule.bond(begin, end)
+        for begin, end in molecule.bond_pairs
+        if molecule.has_bond(begin, end)
+    )
+    if molecule.caption_mobject is not None:
+        parts.append(molecule.caption_mobject)
+    return parts
+
+
+class TransformMatchingAtoms(TransformMatchingAbstractBase):
+    """Morph one :class:`Molecule` into another using an atom map."""
+
+    def __init__(
+        self,
+        reactant: Molecule,
+        product: Molecule,
+        mapping: tuple[AtomMap, ...],
+        **kwargs,
+    ) -> None:
+        _tag_morph_keys(reactant, product, mapping)
+        super().__init__(reactant, product, **kwargs)
+
+    @staticmethod
+    def get_mobject_parts(mobject) -> list:
+        if isinstance(mobject, Molecule):
+            return _morph_parts(mobject)
+        return list(mobject.submobjects)
+
+    @staticmethod
+    def get_mobject_key(mobject) -> object:
+        return getattr(mobject, _MORPH_KEY, ("unmapped", id(mobject)))
+
+
+def mapped_morph(reactant: Molecule, product: Molecule, step: Step) -> list:
+    """Morph ``reactant`` into ``product`` using ``step.mapping``.
+
+    Mapped atoms and bonds interpolate onto each other after a rigid overlay.
+    Unmapped pieces fade. Phase hops with no map still
+    :class:`~manim.ReplacementTransform` by identity.
+    """
+    if not step.mapping:
+        return [ReplacementTransform(reactant, product)]
+    align_mapped(product, reactant, step.mapping)
+    return [TransformMatchingAtoms(reactant, product, step.mapping)]
+
+
+__all__ = [
+    "TransformMatchingAtoms",
+    "align_mapped",
+    "electron_arrows",
+    "mapped_morph",
+    "step_animations",
+]

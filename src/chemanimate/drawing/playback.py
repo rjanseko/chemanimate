@@ -9,12 +9,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from manim import DOWN, FadeIn, FadeOut, LEFT, ReplacementTransform
+from manim import DOWN, FadeIn, FadeOut, LEFT
 
 from chemanimate.drawing.equation import ChemicalEquation
 from chemanimate.drawing.molecule import Molecule
 from chemanimate.drawing.network import ReactionNetworkMobject
-from chemanimate.drawing.step import step_animations
+from chemanimate.drawing.step import mapped_morph, step_animations
 from chemanimate.models.chemistry import Step, Term
 from chemanimate.models.state import (
     ChemicalPathway,
@@ -89,11 +89,12 @@ def product_track(
     equation: ChemicalEquation,
     molecule: Molecule,
     product: Molecule,
+    step: Step,
 ) -> list:
-    """Equation product pulse plus a substrate-to-product morph."""
+    """Equation product pulse plus a mapped substrate-to-product morph."""
     return [
         *equation.pulse(*equation.product_keys),
-        ReplacementTransform(molecule, product),
+        *mapped_morph(molecule, product, step),
     ]
 
 
@@ -107,7 +108,9 @@ class PathwayPlayer:
     Each :class:`StateTransition` is one hop. The reactant clock and the
     product clock are each a single ``scene.play()`` shared by all tracks.
     Phase hops still flash the graph and equation; the molecule morphs by
-    identity because there is no atom map.
+    identity because there is no atom map. Mapped hops overlay the product on
+    the substrate using :class:`~chemanimate.models.chemistry.AtomMap` so the
+    skeleton interpolates instead of cross-fading as two blobs.
     """
 
     def __init__(
@@ -186,7 +189,7 @@ class PathwayPlayer:
             product = self._make_molecule(beat.product)
             product.move_to(self.molecule.get_center())
             scene.play(
-                *product_track(self.equation, self.molecule, product),
+                *product_track(self.equation, self.molecule, product, beat.step),
                 run_time=run_time,
             )
             self.molecule = product
