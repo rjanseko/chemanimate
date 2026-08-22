@@ -28,6 +28,17 @@ ROLES = (
 STEP_KINDS = ("elementary", "net", "phase", "association", "dissolution")
 BOND_ACTIONS = ("form", "break", "change")
 BALANCE_TOL = 1e-6
+AMMONIUM_DEPROTONATION = "[NX4+;H3:1]>>[NX3+0;H2:1]"
+CARBOXYL_DEPROTONATION = (
+    "[CX3:1](=[OX1:2])[OX2H1:3]>>[CX3:1](=[OX1:2])[O-:3]"
+)
+_AMMONIUM_DEPROTONATIONS = (
+    "[NX4+;H4:1]>>[NX3+0;H3:1]",
+    AMMONIUM_DEPROTONATION,
+    "[NX4+;H2:1]>>[NX3+0;H1:1]",
+    "[NX4+;H1:1]>>[NX3+0;H0:1]",
+)
+DEPROTONATION_SMARTS = (*_AMMONIUM_DEPROTONATIONS, CARBOXYL_DEPROTONATION)
 
 
 @dataclass(frozen=True)
@@ -1928,6 +1939,191 @@ def transform(
     )
 
 
+def _smarts_applies(smarts: str, smiles: str) -> bool:
+    try:
+        return bool(_run_reaction(smarts, (smiles,)))
+    except ValueError:
+        return False
+
+
+def _choose_deprotonation_smarts(acid: Term, smarts: str | None) -> str:
+    if smarts is not None:
+        return smarts
+    matches = [
+        template
+        for template in DEPROTONATION_SMARTS
+        if _smarts_applies(template, acid.structure_smiles)
+    ]
+    if not matches:
+        raise ValueError(f"No deprotonation SMARTS applies to {acid.key!r}")
+    if len(matches) > 1:
+        raise ValueError(
+            f"Ambiguous deprotonation site on {acid.key!r}; pass smarts="
+        )
+    return matches[0]
+
+
+def _inferred_product_tex(acid: Term, smarts: str) -> str | tuple[str, ...]:
+    outcomes = _run_reaction(smarts, (acid.structure_smiles,))
+    if not outcomes:
+        raise ValueError(f"SMARTS {smarts!r} does not apply to {acid.key!r}")
+    canonicals = next(iter(outcomes))
+    labels = tuple(structure_facts(smiles).formula for smiles in canonicals)
+    return labels[0] if len(labels) == 1 else labels
+
+
+def _is_hydroxide(term: Term) -> bool:
+    return structure_facts(term.structure_smiles).canonical == "[OH-]"
+
+
+def _water_term() -> Term:
+    return Term("water", "O", tex="H2O", phase="l")
+
+
+def deprotonate(
+    acid: Term,
+    *,
+    key: str,
+    tex: str | None = None,
+    product_key: str | None = None,
+    step_key: str | None = None,
+    smarts: str | None = None,
+    base: Term | None = None,
+    coproduct: Term | None = None,
+    reversible: bool = False,
+    phase: str | None = None,
+    conditions: Conditions | None = None,
+    pushes: tuple[ElectronPush, ...] = (),
+) -> Step:
+    """Build an elementary proton-loss step from ammonium or carboxyl SMARTS.
+
+    ``key`` names the conjugate-base product (same as :func:`transform`).
+    Pass ``step_key`` when the network hop should differ, e.g. ``deprotonate``.
+    ``base=`` hydroxide appends water unless ``coproduct`` is set.
+    """
+    chosen = _choose_deprotonation_smarts(acid, smarts)
+    labels = tex if tex is not None else _inferred_product_tex(acid, chosen)
+    step = transform(
+        acid,
+        chosen,
+        key=key,
+        product_key=product_key,
+        tex=labels,
+        phase=phase,
+        reversible=reversible if base is None else False,
+        conditions=conditions if base is None else None,
+        pushes=pushes,
+    )
+    if base is None:
+        return replace(step, key=step_key) if step_key else step
+    if coproduct is None and _is_hydroxide(base):
+        coproduct = _water_term()
+    if conditions is None and _is_hydroxide(base):
+        conditions = Conditions(note="OH-")
+    return step.around(
+        key=step_key or step.key,
+        reagents=(base if base.role else base.as_role("reagent"),),
+        coproducts=(coproduct,) if coproduct is not None else (),
+        reversible=reversible,
+        conditions=conditions,
+    )
+
+
+def _canonical_part_counts(term: Term) -> dict[str, float]:
+    counts: dict[str, float] = {}
+    for smiles, count in term._parts():
+        canon = structure_facts(smiles).canonical
+        counts[canon] = counts.get(canon, 0.0) + count * term.count
+    return counts
+
+
+def _merged_part_counts(terms: tuple[Term, ...]) -> dict[str, float]:
+    merged: dict[str, float] = {}
+    for term in terms:
+        for smiles, count in _canonical_part_counts(term).items():
+            merged[smiles] = merged.get(smiles, 0.0) + count
+    return merged
+
+
+def _counts_match(left: dict[str, float], right: dict[str, float]) -> bool:
+    keys = left.keys() | right.keys()
+    return all(
+        abs(left.get(key, 0.0) - right.get(key, 0.0)) <= BALANCE_TOL for key in keys
+    )
+
+
+def _ion_tex(smiles: str) -> str:
+    facts = structure_facts(smiles)
+    if facts.canonical == "[OH-]":
+        return "OH-"
+    if facts.canonical == "O":
+        return "H2O"
+    body = hill_formula(dict(facts.atoms), 0.0)
+    if abs(facts.charge) < BALANCE_TOL:
+        return body
+    sign = "+" if facts.charge > 0 else "-"
+    magnitude = abs(facts.charge)
+    if abs(magnitude - 1.0) < BALANCE_TOL:
+        return f"{body}{sign}"
+    tail = int(magnitude) if float(magnitude).is_integer() else f"{magnitude:g}"
+    return f"{body}^{tail}{sign}"
+
+
+def _ion_phase(smiles: str, phase: str) -> str:
+    return "l" if structure_facts(smiles).canonical == "O" else phase
+
+
+def _infer_ion_products(salt: Term, *, phase: str) -> tuple[Term, ...]:
+    grouped: dict[str, float] = {}
+    order: list[str] = []
+    for smiles, count in salt._parts():
+        canon = structure_facts(smiles).canonical
+        if canon not in grouped:
+            order.append(canon)
+        grouped[canon] = grouped.get(canon, 0.0) + count * salt.count
+    return tuple(
+        Term(
+            key=structure_facts(smiles).formula,
+            smiles=smiles,
+            tex=_ion_tex(smiles),
+            count=grouped[smiles],
+            phase=_ion_phase(smiles, phase),
+        )
+        for smiles in order
+    )
+
+
+def dissociate(
+    salt: Term,
+    *,
+    key: str,
+    products: tuple[Term, ...] | None = None,
+    reversible: bool = True,
+    phase: str = "aq",
+) -> Step:
+    """Split an ionic salt into its ion (and hydrate-water) products.
+
+    Uses ``kind="dissolution"`` so pathway playback fades contacts and
+    separates fragments. Pass ``products=`` to keep named ion Terms.
+    """
+    parts = salt._parts()
+    if len(parts) < 2:
+        raise ValueError(f"Term {salt.key!r} has no ionic fragments to dissociate")
+    ions = products if products is not None else _infer_ion_products(salt, phase=phase)
+    if not _counts_match(_canonical_part_counts(salt), _merged_part_counts(ions)):
+        raise ValueError(
+            f"products for {salt.key!r} do not match the salt fragments"
+        )
+    reactant = salt if salt.role else salt.as_role("substrate")
+    return Step(
+        key=key,
+        reactants=(reactant,),
+        products=ions,
+        kind="dissolution",
+        reversible=reversible,
+    )
+
+
 __all__ = [
     "Atom",
     "AtomChange",
@@ -1949,6 +2145,10 @@ __all__ = [
     "extract_bonds",
     "format_terms",
     "formula_to_tex",
+    "AMMONIUM_DEPROTONATION",
+    "CARBOXYL_DEPROTONATION",
+    "deprotonate",
+    "dissociate",
     "mol_from_smiles",
     "mol_from_term",
     "transform",

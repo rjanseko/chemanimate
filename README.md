@@ -78,17 +78,16 @@ Transitions may be reversible, reciprocal, self-looping, or cyclic. A pathway
 is always linear: `state → transition → state → …`.
 
 ```python
-from chemanimate.models import Term, compile_chemical_pathway, transform
+from chemanimate.models import Term, compile_chemical_pathway, deprotonate, dissociate
 from chemanimate.demos import mescaline_citrate_network
 
 oh = Term("hydroxide", "[OH-]", tex="OH-", phase="aq")
 ammonium = Term("ammonium", "[NH4+]", tex="NH4+")
-deprotonate = transform(
-    ammonium,
-    "[NX4+;H3:1]>>[NX3+0;H2:1]",
-    key="ammonia",
-    tex="NH3",
-).around(reagents=(oh,), coproducts=(Term("water", "O", tex="H2O", phase="l"),))
+freebase = deprotonate(
+    ammonium, key="ammonia", tex="NH3", base=oh, reversible=True,
+)
+lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
+ions = dissociate(lime, key="lime_reservoir")
 
 network = mescaline_citrate_network()
 network.shortest_path("acidic", "oil")
@@ -100,9 +99,12 @@ pathway = compile_chemical_pathway(network, source="acidic", target="oil")
 ```
 
 A `Term` is one formula unit (SMILES, coefficient, phase, optional role).
-`transform()` runs reaction SMARTS — one substrate, or extra reactant templates
-filled from `reagents=` — and returns a `Step` with atom mapping plus charge,
-hydrogen, and bond changes on the substrate. Extra product fragments become
+`deprotonate()` picks ammonium or carboxyl SMARTS and returns an elementary
+`Step`. `dissociate()` splits a dotted ionic salt into ion products as
+`kind="dissolution"`. `transform()` runs arbitrary reaction SMARTS — one
+substrate, or extra reactant templates filled from `reagents=` — and returns
+a `Step` with atom mapping plus charge, hydrogen, and bond changes on the
+substrate. Extra product fragments become
 extra Step products. Mapping always describes substrate → first product, so
 `PathwayPlayer` can morph one molecule. `step_animations()` turns that `Step`
 into Manim animations on a reactant `Molecule` (highlight atoms, flash bonds,

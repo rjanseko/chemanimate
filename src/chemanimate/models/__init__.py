@@ -4,6 +4,8 @@ Manim-free. Drawing types live in :mod:`chemanimate.drawing`.
 """
 
 from chemanimate.models.chemistry import (
+    AMMONIUM_DEPROTONATION,
+    CARBOXYL_DEPROTONATION,
     Atom,
     AtomChange,
     AtomMap,
@@ -14,6 +16,8 @@ from chemanimate.models.chemistry import (
     Step,
     Term,
     center_and_scale,
+    deprotonate,
+    dissociate,
     ensure_2d_coords,
     ensure_3d_coords,
     extract_atoms,
@@ -58,6 +62,10 @@ __all__ = [
     "extract_atoms",
     "extract_bonds",
     "format_terms",
+    "AMMONIUM_DEPROTONATION",
+    "CARBOXYL_DEPROTONATION",
+    "deprotonate",
+    "dissociate",
     "formula_to_tex",
     "mol_from_smiles",
     "mol_from_term",

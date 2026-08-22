@@ -11,7 +11,6 @@ from dataclasses import replace
 from chemanimate.demos.cielo_chemistry import (
     CALCIUM,
     CALCIUM_ION_SMILES,
-    CARBOXYL_DEPROTONATION,
     DEPROTONATE_POWDER_STEP,
     DEPROTONATE_STEP,
     HYDRONIUM,
@@ -35,6 +34,7 @@ from chemanimate.models import (
     Step,
     Term,
     compile_chemical_pathway,
+    deprotonate,
     transform,
 )
 
@@ -49,13 +49,11 @@ AMINE_FUMARATE_PROTON_TRANSFER = (
 )
 
 FUMARIC_ACID = Term("fumaric_acid", FUMARIC_SMILES, tex="H2Fum")
-_HYDROGEN_FUMARATE = transform(
-    FUMARIC_ACID, CARBOXYL_DEPROTONATION, key="hydrogen_fumarate", tex="HFum-"
+_HYDROGEN_FUMARATE = deprotonate(
+    FUMARIC_ACID, key="hydrogen_fumarate", tex="HFum-"
 )
 HYDROGEN_FUMARATE = _HYDROGEN_FUMARATE.product
-_FUMARATE = transform(
-    HYDROGEN_FUMARATE, CARBOXYL_DEPROTONATION, key="fumarate", tex="Fum^2-"
-)
+_FUMARATE = deprotonate(HYDROGEN_FUMARATE, key="fumarate", tex="Fum^2-")
 FUMARATE = _FUMARATE.product
 MESCALINE_FUMARATE = Term(
     "mescaline_fumarate",

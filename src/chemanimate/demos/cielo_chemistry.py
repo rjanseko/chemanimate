@@ -15,6 +15,8 @@ from chemanimate.models import (
     Step,
     Term,
     compile_chemical_pathway,
+    deprotonate,
+    dissociate,
     transform,
 )
 
@@ -25,8 +27,6 @@ CALCIUM_ION_SMILES = "[Ca+2]"
 MESCALINE_CITRATE_FORMULA = "(MesH)H₂Cit·1.5H₂O"
 MESCALINIUM_PKA = 9.5
 CITRIC_PKA = (3.13, 4.76, 6.40)
-AMMONIUM_DEPROTONATION = "[NX4+;H3:1]>>[NX3+0;H2:1]"
-CARBOXYL_DEPROTONATION = "[CX3:1](=[OX1:2])[OX2H1:3]>>[CX3:1](=[OX1:2])[O-:3]"
 # Central citrate carboxyl (the carbon on the tertiary alcohol), not a terminal acid.
 AMINE_CITRATE_PROTON_TRANSFER = (
     "[NX3+0;H2:1].[CX3:2](=[OX1])([OX2H1:3])[C:4]([OH])>>"
@@ -46,17 +46,13 @@ MESCALINE_SALT = Term(
 DIHYDROGEN_CITRATE = Term(
     "dihydrogen_citrate", DIHYDROGEN_CITRATE_SMILES, tex="H2Cit-"
 )
-_HYDROGEN_CITRATE = transform(
-    DIHYDROGEN_CITRATE, CARBOXYL_DEPROTONATION, key="hydrogen_citrate", tex="HCit^2-"
+_HYDROGEN_CITRATE = deprotonate(
+    DIHYDROGEN_CITRATE, key="hydrogen_citrate", tex="HCit^2-"
 )
 HYDROGEN_CITRATE = _HYDROGEN_CITRATE.product
-_CITRATE = transform(
-    HYDROGEN_CITRATE, CARBOXYL_DEPROTONATION, key="citrate", tex="Cit^3-"
-)
+_CITRATE = deprotonate(HYDROGEN_CITRATE, key="citrate", tex="Cit^3-")
 CITRATE = _CITRATE.product
-MESCALINE_STEP = transform(
-    MESCALINIUM, AMMONIUM_DEPROTONATION, key="mescaline", tex="Mes"
-)
+MESCALINE_STEP = deprotonate(MESCALINIUM, key="mescaline", tex="Mes")
 MESCALINE = MESCALINE_STEP.product
 MESCALINE_OIL = Term(
     "mescaline_oil", MESCALINE.canonical_smiles, tex="Mes", phase="l"
@@ -82,32 +78,25 @@ CALCIUM_CITRATE = Term(
 )
 HYDRONIUM = Term("hydronium", "[OH3+]", tex="H3O+", phase="aq")
 
-LIME_STEP = Step(
-    key="lime_reservoir",
-    reactants=(LIME.as_role("substrate"),),
-    products=(CALCIUM, HYDROXIDE * 2),
-    kind="dissolution",
-    reversible=True,
+LIME_STEP = dissociate(
+    LIME, key="lime_reservoir", products=(CALCIUM, HYDROXIDE * 2)
 )
-DEPROTONATE_STEP = MESCALINE_STEP.around(
-    key="deprotonate",
-    reagents=(HYDROXIDE.as_role("reagent"),),
-    coproducts=(WATER,),
-    reversible=True,
-    conditions=Conditions(note="OH-"),
-)
-DEPROTONATE_POWDER_STEP = transform(
-    MESCALINE_SALT,
-    AMMONIUM_DEPROTONATION,
+DEPROTONATE_STEP = deprotonate(
+    MESCALINIUM,
     key="mescaline",
     tex="Mes",
-    phase="aq",
-).around(
-    key="deprotonate",
-    reagents=(HYDROXIDE.as_role("reagent"),),
-    coproducts=(WATER,),
+    step_key="deprotonate",
+    base=HYDROXIDE,
     reversible=True,
-    conditions=Conditions(note="OH-"),
+)
+DEPROTONATE_POWDER_STEP = deprotonate(
+    MESCALINE_SALT,
+    key="mescaline",
+    tex="Mes",
+    step_key="deprotonate",
+    phase="aq",
+    base=HYDROXIDE,
+    reversible=True,
 )
 OIL_OUT_STEP = Step(
     key="oil_out",

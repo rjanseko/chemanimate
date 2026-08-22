@@ -3,6 +3,8 @@
 from importlib import import_module
 
 from chemanimate.models import (
+    AMMONIUM_DEPROTONATION,
+    CARBOXYL_DEPROTONATION,
     Atom,
     Bond,
     ChemicalPathway,
@@ -14,6 +16,8 @@ from chemanimate.models import (
     Step,
     Term,
     compile_chemical_pathway,
+    deprotonate,
+    dissociate,
     formula_to_tex,
     transform,
 )
@@ -64,6 +68,10 @@ __all__ = [
     "Step",
     "Conditions",
     "ElectronPush",
+    "AMMONIUM_DEPROTONATION",
+    "CARBOXYL_DEPROTONATION",
+    "deprotonate",
+    "dissociate",
     "transform",
     "Molecule",
     "ChemicalEquation",

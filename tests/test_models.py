@@ -6,7 +6,13 @@ import numpy as np
 import pytest
 
 from chemanimate.drawing import Molecule, electron_arrows, step_animations
-from chemanimate.models import Term, transform
+from chemanimate.models import (
+    AMMONIUM_DEPROTONATION,
+    Term,
+    deprotonate,
+    dissociate,
+    transform,
+)
 from chemanimate.models.chemistry import (
     Atom,
     Bond,
@@ -164,6 +170,123 @@ def test_transform_rejects_a_non_matching_smarts():
             key="impossible",
             tex="X",
         )
+
+
+def test_deprotonate_records_ammonium_charge_and_hydrogen_loss():
+    mescalinium = Term(
+        "mescalinium", "COc1cc(CC[NH3+])cc(OC)c1OC", tex="MesH+"
+    )
+    step = deprotonate(mescalinium, key="mescaline", tex="Mes")
+
+    assert step.kind == "elementary"
+    assert step.smarts is not None
+    assert step.product.key == "mescaline"
+    assert len(step.atom_changes) == 1
+    change = step.atom_changes[0]
+    assert change.charge_from == 1 and change.charge_to == 0
+    assert change.hydrogens_from == 3 and change.hydrogens_to == 2
+
+
+def test_deprotonate_records_carboxyl_charge():
+    acetic = Term("acetic", "CC(=O)O", tex="AcOH")
+    step = deprotonate(acetic, key="acetate")
+
+    assert step.product.charge == -1
+    change = next(item for item in step.atom_changes if item.charge_to == -1)
+    assert change.charge_from == 0
+    assert step.product.tex == step.product.formula
+
+
+def test_deprotonate_with_hydroxide_adds_water_and_balances():
+    ammonium = Term("ammonium", "[NH4+]", tex="NH4+")
+    hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
+    step = deprotonate(
+        ammonium,
+        key="ammonia",
+        tex="NH3",
+        step_key="deprotonate",
+        base=hydroxide,
+        reversible=True,
+    )
+
+    assert step.key == "deprotonate"
+    assert step.reversible
+    assert [term.key for term in step.reactants] == ["ammonium", "hydroxide"]
+    assert [term.key for term in step.products] == ["ammonia", "water"]
+    assert step.conditions is not None and step.conditions.note == "OH-"
+    assert step.warnings() == []
+
+
+def test_deprotonate_rejects_molecules_without_an_acidic_site():
+    water = Term("water", "O", tex="H2O", phase="l")
+    methane = Term("methane", "C", tex="CH4")
+    with pytest.raises(ValueError, match="No deprotonation SMARTS"):
+        deprotonate(water, key="impossible")
+    with pytest.raises(ValueError, match="No deprotonation SMARTS"):
+        deprotonate(methane, key="impossible")
+
+
+def test_deprotonate_requires_smarts_when_both_templates_match():
+    glycinium = Term("glycinium", "[NH3+]CC(=O)O", tex="H2Gly+")
+    with pytest.raises(ValueError, match="Ambiguous deprotonation site"):
+        deprotonate(glycinium, key="ambiguous")
+    step = deprotonate(
+        glycinium,
+        key="glycine",
+        tex="HGly",
+        smarts=AMMONIUM_DEPROTONATION,
+    )
+    assert step.atom_changes[0].charge_from == 1
+
+
+def test_dissociate_splits_lime_into_ions():
+    lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
+    step = dissociate(lime, key="lime_reservoir")
+
+    assert step.kind == "dissolution"
+    assert step.reversible
+    assert step.reactants[0].role == "substrate"
+    assert [term.key for term in step.products] == ["Ca+2", "HO-"]
+    assert step.products[0].tex == "Ca^2+"
+    assert step.products[1].tex == "OH-"
+    assert step.products[1].count == 2
+    assert step.warnings() == []
+
+
+def test_dissociate_includes_hydrate_water():
+    hydrate = Term(
+        "calcium_chloride",
+        "[Ca+2].[Cl-].[Cl-]",
+        tex="CaCl2 * 2 H2O",
+        phase="s",
+        hydrate=2,
+    )
+    step = dissociate(hydrate, key="dissolve")
+    keys = [term.key for term in step.products]
+    assert "H2O" in keys
+    water = next(term for term in step.products if term.key == "H2O")
+    assert water.count == 2
+    assert water.phase == "l"
+    assert step.warnings() == []
+
+
+def test_dissociate_rejects_a_single_fragment():
+    water = Term("water", "O", tex="H2O", phase="l")
+    with pytest.raises(ValueError, match="no ionic fragments"):
+        dissociate(water, key="impossible")
+
+
+def test_dissociate_products_override_keeps_caller_keys():
+    lime = Term("lime", "[Ca+2].[OH-].[OH-]", tex="Ca(OH)2", phase="s")
+    calcium = Term("calcium", "[Ca+2]", tex="Ca^2+")
+    hydroxide = Term("hydroxide", "[OH-]", tex="OH-")
+    step = dissociate(
+        lime, key="lime_reservoir", products=(calcium, hydroxide * 2)
+    )
+    assert [term.key for term in step.products] == ["calcium", "hydroxide"]
+    assert step.products[1].count == 2
+    with pytest.raises(ValueError, match="do not match"):
+        dissociate(lime, key="bad", products=(calcium,))
 
 
 def test_step_equation_parts_are_named_mhchem_fragments():
