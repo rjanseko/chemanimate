@@ -22,7 +22,6 @@ from chemanimate.process import (
     StatePlan,
     StateSegment,
     StateTransition,
-    Step,
     compile_state_plan,
 )
 
@@ -34,10 +33,6 @@ _LAZY = {
     "StateDiagramMobject": (
         "chemanimate.process.state_diagram",
         "StateDiagramMobject",
-    ),
-    "ChemicalStateCard": (
-        "chemanimate.process.state_diagram",
-        "ChemicalStateCard",
     ),
     "MoleculeStylesScene": (
         "chemanimate.demos.molecule_styles",
@@ -88,9 +83,7 @@ __all__ = [
     "StateTransition",
     "StatePlan",
     "StateSegment",
-    "Step",
     "StateDiagramMobject",
-    "ChemicalStateCard",
     "compile_state_plan",
     "CieloFromWater",
     "MescalineStateDiagram",

@@ -26,19 +26,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from chemanimate.process.model import (
-    BufferNote,
-    ConstantNote,
+from chemanimate.process import (
+    ChemicalState,
+    ChemicalStateDiagram,
+    StatePlan,
+    StateTransition,
     Term,
+    compile_state_plan,
     derive,
     reagent,
 )
-from chemanimate.process.state import (
-    ChemicalState,
-    ChemicalStateDiagram,
-    StateTransition,
-)
-from chemanimate.process.plan import StatePlan, compile_state_plan
 
 MESCALINE_SMILES = "COc1cc(CCN)cc(OC)c1OC"
 MESCALINIUM_SMILES = "COc1cc(CC[NH3+])cc(OC)c1OC"
@@ -54,9 +51,6 @@ CALCIUM_HYDROXIDE_SMILES = "[Ca+2].[OH-].[OH-]"
 MESCALINE_CITRATE_FORMULA = "(MesH)H₂Cit·1.5H₂O"
 MESCALINIUM_PKA = 9.5
 CITRIC_PKA = (3.13, 4.76, 6.40)
-LIME_KSP = 5.5e-6
-CALCIUM_CITRATE_KSP = 1.2e-13
-MESCALINE_LOGP = 0.8
 
 
 @dataclass(frozen=True)
@@ -104,7 +98,6 @@ LIME = reagent(
     CALCIUM_HYDROXIDE_SMILES,
     tex="Ca(OH)2",
     phase="s",
-    notes="picking / pickling lime; sparingly soluble base reservoir",
 )
 
 MESCALINIUM = reagent(
@@ -112,7 +105,6 @@ MESCALINIUM = reagent(
     "mescalinium cation",
     MESCALINIUM_SMILES,
     tex="MesH+",
-    pka=MESCALINIUM_PKA,
 )
 
 DIHYDROGEN_CITRATE = reagent(
@@ -120,7 +112,6 @@ DIHYDROGEN_CITRATE = reagent(
     "dihydrogen citrate",
     DIHYDROGEN_CITRATE_SMILES,
     tex="H2Cit-",
-    pka=PKA2,
 )
 
 CITRATE_SALT = reagent(
@@ -131,7 +122,6 @@ CITRATE_SALT = reagent(
     phase="s",
     hydrate=1.5,
     structure=MESCALINIUM_SMILES,
-    notes="CIELO citrate product, 1 MesH+ : 1 H2Cit- : 1.5 H2O",
 )
 
 HYDROGEN_CITRATE = derive(
@@ -140,7 +130,6 @@ HYDROGEN_CITRATE = derive(
     key="hydrogen_citrate",
     name="hydrogen citrate",
     tex="HCit^2-",
-    pka=PKA3,
 )
 
 CITRATE = derive(
@@ -165,7 +154,6 @@ MESCALINE_OIL = reagent(
     MESCALINE.canonical_smiles,
     tex="Mes",
     phase="l",
-    notes="poorly water-soluble; separates once deprotonated",
 )
 
 CALCIUM_CITRATE = reagent(
@@ -176,7 +164,6 @@ CALCIUM_CITRATE = reagent(
     phase="s",
     hydrate=4.0,
     structure=CITRATE.canonical_smiles,
-    notes="removes citrate from solution instead of merely neutralising it",
 )
 
 HYDRONIUM = reagent(
@@ -201,8 +188,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(MESCALINIUM), Term(DIHYDROGEN_CITRATE)),
             ph=3.9,
             phase="aq",
-            solvent="water",
-            note="MesH+ dominates; citrate is H2Cit-",
         ),
         ChemicalState(
             "buffer_a2",
@@ -210,7 +195,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(MESCALINIUM), Term(HYDROGEN_CITRATE)),
             ph=PKA2,
             phase="aq",
-            solvent="water",
         ),
         ChemicalState(
             "buffer_a3",
@@ -218,7 +202,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(MESCALINIUM), Term(CITRATE), Term(CALCIUM)),
             ph=PKA3,
             phase="aq",
-            solvent="water",
         ),
         ChemicalState(
             "buffer_removed",
@@ -226,8 +209,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(MESCALINIUM), Term(CALCIUM_CITRATE)),
             ph=(PKA3, MESCALINIUM_PKA),
             phase="aq + s",
-            solvent="water",
-            note="solid citrate sink releases the pH",
         ),
         ChemicalState(
             "freebase_aq",
@@ -235,7 +216,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(MESCALINE),),
             ph=(MESCALINIUM_PKA, 12.4),
             phase="aq",
-            solvent="water",
         ),
         ChemicalState(
             "oil",
@@ -243,8 +223,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(MESCALINE_OIL),),
             ph=(11.0, 12.4),
             phase="l + aq",
-            solvent="water",
-            note="neutral Mes oils out",
         ),
     )
     transitions = (
@@ -258,7 +236,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             reversible=True,
             equilibrium=True,
             conditions="OH-",
-            note=BufferNote("H2Cit-", "HCit^2-", PKA2, label="a2"),
             kind="acid_base",
         ),
         StateTransition(
@@ -270,7 +247,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             (Term(CALCIUM), Term(HYDROXIDE, 2)),
             reversible=True,
             equilibrium=True,
-            equilibrium_constant=ConstantNote("Ksp", LIME_KSP),
             kind="equilibrium",
         ),
         StateTransition(
@@ -283,7 +259,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             reversible=True,
             equilibrium=True,
             conditions="OH-",
-            note=BufferNote("HCit^2-", "Cit^3-", PKA3, label="a3"),
             kind="acid_base",
         ),
         StateTransition(
@@ -293,7 +268,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             "Calcium citrate precipitation",
             (Term(CALCIUM, 3), Term(CITRATE, 2), Term(WATER, 4)),
             (Term(CALCIUM_CITRATE, marker="v"),),
-            equilibrium_constant=ConstantNote("Ksp", CALCIUM_CITRATE_KSP),
             kind="precipitation",
         ),
         StateTransition(
@@ -306,7 +280,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             reversible=True,
             equilibrium=True,
             conditions="OH-",
-            note=BufferNote("MesH+", "Mes", MESCALINIUM_PKA),
             kind="acid_base",
         ),
         StateTransition(
@@ -316,7 +289,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
             "Freebase oils out",
             (Term(MESCALINE),),
             (Term(MESCALINE_OIL),),
-            equilibrium_constant=ConstantNote("logP", MESCALINE_LOGP),
             kind="partition",
         ),
         StateTransition(
@@ -341,7 +313,6 @@ def mescaline_citrate_state_diagram() -> ChemicalStateDiagram:
     )
     return ChemicalStateDiagram(
         title="Mescaline citrate basing — state space",
-        subtitle="equilibria, phase states, and a reversible chemical cycle",
         states=states,
         transitions=transitions,
     )

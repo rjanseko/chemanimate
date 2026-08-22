@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from chemanimate.process.model import Step, Term, derive, reagent
+from chemanimate.process import StateTransition, Term, derive, reagent
 
 
 def test_reagent_reports_rdkit_facts_and_hydrate_composition():
@@ -36,20 +36,24 @@ def test_reagent_rejects_invalid_inputs(kwargs, message):
         reagent("bad", "bad reagent", tex="X", **kwargs)
 
 
-def test_step_checks_atom_and_charge_balance():
+def test_transition_checks_atom_and_charge_balance():
     ammonium = reagent("ammonium", "ammonium", "[NH4+]", tex="NH4+")
     hydroxide = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-")
     ammonia = reagent("ammonia", "ammonia", "N", tex="NH3")
     water = reagent("water", "water", "O", tex="H2O", phase="l")
 
-    balanced = Step(
+    balanced = StateTransition(
         "deprotonate",
+        "ammonium",
+        "ammonia",
         "Ammonium deprotonation",
         (Term(ammonium), Term(hydroxide)),
         (Term(ammonia), Term(water)),
     )
-    unbalanced = Step(
+    unbalanced = StateTransition(
         "missing_water",
+        "ammonium",
+        "ammonia",
         "Unbalanced deprotonation",
         (Term(ammonium), Term(hydroxide)),
         (Term(ammonia),),

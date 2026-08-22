@@ -19,13 +19,15 @@ from chemanimate.demos.mescaline import (
     MESCALINIUM,
     WATER,
 )
-from chemanimate.process.model import Term, reagent
-from chemanimate.process.state import (
+from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
+    StatePlan,
     StateTransition,
+    Term,
+    compile_state_plan,
+    reagent,
 )
-from chemanimate.process.plan import StatePlan, compile_state_plan
 
 
 PLANT_MATRIX = reagent(
@@ -34,7 +36,6 @@ PLANT_MATRIX = reagent(
     "C",
     tex="matrix",
     phase="s",
-    notes="Schematic carrier only; not a molecular structure of cactus tissue.",
 )
 WET_MATRIX = reagent(
     "wet_matrix",
@@ -42,7 +43,6 @@ WET_MATRIX = reagent(
     "C",
     tex="wet matrix",
     phase="aq",
-    notes="Schematic hydrated carrier.",
 )
 ETHYL_ACETATE = reagent(
     "ethyl_acetate",
@@ -64,7 +64,6 @@ CITRATE_ION_PAIR = reagent(
     f"{MESCALINIUM.canonical_smiles}.{DIHYDROGEN_CITRATE.canonical_smiles}",
     tex="(MesH)H2Cit",
     phase="l",
-    notes="Ionic association; no covalent bond or coordination geometry implied.",
 )
 CITRATE_NUCLEUS = reagent(
     "citrate_nucleus",
@@ -74,7 +73,6 @@ CITRATE_NUCLEUS = reagent(
     phase="s",
     hydrate=1.5,
     structure=MESCALINIUM.canonical_smiles,
-    notes="Schematic nucleus of the established citrate sesquihydrate.",
 )
 
 
@@ -127,14 +125,12 @@ def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
             "Dry cactus powder + lime",
             (Term(PLANT_MATRIX), Term(LIME), Term(MESCALINIUM)),
             phase="solid mixture",
-            note="The story begins here, before water enters the vessel.",
         ),
         ChemicalState(
             "hydrated_matrix",
             "Wetted, swollen plant matrix",
             (Term(WET_MATRIX), Term(LIME), Term(MESCALINIUM), Term(WATER)),
             phase="wet matrix",
-            note="Water hydrates the schematic matrix and makes an aqueous microenvironment.",
         ),
         ChemicalState(
             "basic_matrix",
@@ -146,63 +142,54 @@ def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
                 Term(MESCALINIUM),
             ),
             phase="wet matrix",
-            note="Available lime establishes a Ca²⁺ / OH⁻ dissolution equilibrium.",
         ),
         ChemicalState(
             "freebase_matrix",
             "Neutral mescaline in wet matrix",
             (Term(WET_MATRIX), Term(MESCALINE), Term(CALCIUM), Term(WATER)),
             phase="wet matrix",
-            note="Acid–base equilibrium shifts MesH⁺ toward neutral Mes.",
         ),
         ChemicalState(
             "two_phases",
             "Aqueous matrix + organic phase",
             (Term(WET_MATRIX), Term(MESCALINE, phase="aq"), Term(ETHYL_ACETATE)),
             phase="aq + org",
-            note="Two liquid regions are shown schematically.",
         ),
         ChemicalState(
             "partitioned",
             "Mescaline distributed into EtOAc",
             (Term(WET_MATRIX), Term(MESCALINE, phase="org"), Term(ETHYL_ACETATE)),
             phase="aq + org",
-            note="Partition is physical redistribution, not a chemical reaction.",
         ),
         ChemicalState(
             "organic_fraction",
             "Conceptual organic-phase transfer",
             (Term(MESCALINE, phase="org"), Term(ETHYL_ACETATE)),
             phase="org",
-            note="Only phase continuity is depicted; no handling instructions are implied.",
         ),
         ChemicalState(
             "citrate_pairs",
             "Mescalinium–dihydrogen citrate ion pairs",
             (Term(CITRATE_ION_PAIR), Term(ETHYL_ACETATE)),
             phase="org",
-            note="Proton transfer creates MesH⁺ and H₂Cit⁻; the pairing is ionic.",
         ),
         ChemicalState(
             "supersaturated",
             "Supersaturated citrate population",
             (Term(CITRATE_ION_PAIR), Term(ETHYL_ACETATE)),
             phase="supersaturated org",
-            note="Supersaturation is a solution-state condition, not covalent change.",
         ),
         ChemicalState(
             "nuclei",
             "Citrate hydrate nuclei",
             (Term(CITRATE_NUCLEUS), Term(CITRATE_ION_PAIR), Term(ETHYL_ACETATE)),
             phase="org + s",
-            note="Small ordered clusters act as schematic crystal nuclei.",
         ),
         ChemicalState(
             "crystals",
             "Mescaline citrate sesquihydrate crystals",
             (Term(CITRATE_SALT), Term(ETHYL_ACETATE)),
             phase="org + s",
-            note="Final solid: (MesH)H₂Cit·1.5H₂O — not calcium citrate.",
         ),
     )
     transitions = (
@@ -305,7 +292,6 @@ def cactus_to_citrate_state_diagram() -> ChemicalStateDiagram:
     )
     return ChemicalStateDiagram(
         title="From water addition to citrate crystals",
-        subtitle="Conceptual chemistry and phase-state continuity",
         states=states,
         transitions=transitions,
     )

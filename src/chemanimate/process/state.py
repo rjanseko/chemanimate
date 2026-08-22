@@ -13,28 +13,21 @@ from functools import cached_property
 
 from chemanimate.process.model import (
     BALANCE_TOL,
-    BufferNote,
-    ConstantNote,
-    Step,
     Term,
+    _term_totals,
     hill_formula,
 )
 
 
 @dataclass(frozen=True)
 class ChemicalState:
-    """A system state: species population plus optional observables."""
+    """A system state: species population plus visible observables."""
 
     key: str
     title: str
     composition: tuple[Term, ...]
     ph: float | tuple[float, float] | None = None
     phase: str | None = None
-    temperature_c: float | None = None
-    solvent: str | None = None
-    energy: float | None = None
-    free_energy: float | None = None
-    note: str = ""
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -44,15 +37,16 @@ class ChemicalState:
 
     @property
     def atom_counts(self) -> dict[str, float]:
-        totals: dict[str, float] = {}
-        for term in self.composition:
-            for symbol, count in term.reagent.atom_counts.items():
-                totals[symbol] = totals.get(symbol, 0.0) + count * term.count
-        return {key: value for key, value in totals.items() if abs(value) > BALANCE_TOL}
+        return {
+            symbol: count
+            for symbol, count in _term_totals(self.composition)[0].items()
+            if abs(count) > BALANCE_TOL
+        }
 
     @property
     def charge(self) -> float:
-        return sum(term.reagent.charge * term.count for term in self.composition)
+        charge = _term_totals(self.composition)[1]
+        return 0.0 if abs(charge) < BALANCE_TOL else charge
 
     @property
     def formula(self) -> str:
@@ -73,9 +67,6 @@ class StateTransition:
     reversible: bool = False
     equilibrium: bool = False
     conditions: str | None = None
-    rate_constant: ConstantNote | None = None
-    equilibrium_constant: ConstantNote | None = None
-    note: BufferNote | ConstantNote | None = None
     kind: str = "reaction"
 
     def __post_init__(self) -> None:
@@ -90,27 +81,36 @@ class StateTransition:
     def arrow(self) -> str:
         return "<=>" if self.reversible else "->"
 
-    def as_step(self) -> Step:
-        """Adapt to the shared chemistry/equation implementation."""
-        return Step(
-            key=self.key,
-            title=self.title,
-            reactants=self.reactants,
-            products=self.products,
-            arrow=self.arrow,
-            over=self.conditions,
-            kind=self.kind,
-            note=self.note or self.equilibrium_constant or self.rate_constant,
-        )
-
     def atom_balance(self) -> dict[str, float]:
-        return self.as_step().atom_balance()
+        """Product minus reactant atom counts (all zero when balanced)."""
+        reactant_atoms, _ = _term_totals(self.reactants)
+        product_atoms, _ = _term_totals(self.products)
+        symbols = reactant_atoms.keys() | product_atoms.keys()
+        return {
+            symbol: delta
+            for symbol in symbols
+            if abs(
+                delta := product_atoms.get(symbol, 0.0)
+                - reactant_atoms.get(symbol, 0.0)
+            )
+            > BALANCE_TOL
+        }
 
     def charge_balance(self) -> float:
-        return self.as_step().charge_balance()
+        """Product minus reactant net charge (zero when balanced)."""
+        charge = _term_totals(self.products)[1] - _term_totals(self.reactants)[1]
+        return 0.0 if abs(charge) < BALANCE_TOL else charge
 
     def warnings(self) -> list[str]:
-        return self.as_step().warnings()
+        issues: list[str] = []
+        delta = self.atom_balance()
+        if delta:
+            detail = ", ".join(f"{s}{n:+g}" for s, n in sorted(delta.items()))
+            issues.append(f"{self.key}: atom imbalance ({detail})")
+        charge = self.charge_balance()
+        if charge:
+            issues.append(f"{self.key}: charge imbalance ({charge:+g})")
+        return issues
 
 
 @dataclass
@@ -120,7 +120,6 @@ class ChemicalStateDiagram:
     title: str
     states: tuple[ChemicalState, ...]
     transitions: tuple[StateTransition, ...]
-    subtitle: str = ""
     _state_map: dict[str, ChemicalState] = field(init=False, repr=False)
     _transition_map: dict[str, StateTransition] = field(init=False, repr=False)
 
@@ -186,17 +185,6 @@ class ChemicalStateDiagram:
                 t.source
                 for t in self.incoming[key]
                 if t.reversible and t.source not in neighbors
-            )
-        return tuple(dict.fromkeys(neighbors))
-
-    def incoming_neighbors(self, key: str, *, semantic: bool = True) -> tuple[str, ...]:
-        self.state(key)
-        neighbors = [t.source for t in self.incoming[key]]
-        if semantic:
-            neighbors.extend(
-                t.target
-                for t in self.outgoing[key]
-                if t.reversible and t.target not in neighbors
             )
         return tuple(dict.fromkeys(neighbors))
 

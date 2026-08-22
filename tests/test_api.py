@@ -7,11 +7,29 @@ import subprocess
 import sys
 
 import chemanimate
+import chemanimate.process as process
 
 
 def test_every_public_name_resolves():
     for name in chemanimate.__all__:
         assert getattr(chemanimate, name) is not None, name
+
+
+def test_process_exports_only_the_headless_core():
+    assert set(process.__all__) == {
+        "ChemicalState",
+        "ChemicalStateDiagram",
+        "Reagent",
+        "StatePlan",
+        "StateSegment",
+        "StateTransition",
+        "Term",
+        "compile_state_plan",
+        "derive",
+        "reagent",
+    }
+    assert "Step" not in chemanimate.__all__
+    assert "ChemicalStateCard" not in chemanimate.__all__
 
 
 def test_runnable_scenes_are_exported():

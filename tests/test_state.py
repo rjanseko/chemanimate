@@ -13,12 +13,13 @@ from chemanimate.demos.mescaline import (
     mescaline_citrate_plan,
     mescaline_citrate_state_diagram,
 )
-from chemanimate.process import compile_state_plan
-from chemanimate.process.model import Term, reagent
-from chemanimate.process.state import (
+from chemanimate.process import (
     ChemicalState,
     ChemicalStateDiagram,
     StateTransition,
+    Term,
+    compile_state_plan,
+    reagent,
 )
 
 

@@ -109,9 +109,9 @@ model.validate()  # [] when transitions balance
 plan = compile_state_plan(model, source="acidic", target="oil")
 ```
 
-`Reagent` exposes canonical SMILES, formula, mass, and charge. `Step` (and
-`StateTransition` via `as_step()`) checks atom and charge balance. Labels use
-`mhchem` (`\ce{...}`).
+`Reagent` exposes canonical SMILES, formula, mass, and charge.
+`StateTransition` is the single operation model and checks atom and charge
+balance directly. Labels use `mhchem` (`\ce{...}`).
 
 `compile_state_plan()` accepts explicit `transition_ids` or a `source` /
 `target` pair. Reversible edges may be traversed backwards; irreversible ones

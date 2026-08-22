@@ -1,12 +1,11 @@
-"""RDKit-backed chemistry types — reagents, terms, and balanced steps.
+"""RDKit-backed reagents, terms, and SMARTS derivation.
 
 Manim is never imported here, so the chemistry is unit-testable headlessly.
 
 A :class:`Reagent` is a multiset of RDKit components, so ions, salts and
-fractional hydrates (``1.5 H2O``) all describe one bench-level species. A
-:class:`Step` couples reactant/product terms with an optional single-substrate
-reaction SMARTS. :class:`ChemicalStateDiagram` (in ``state.py``) is the graph
-these types feed; there is no separate process DAG.
+fractional hydrates (``1.5 H2O``) all describe one bench-level species.
+:class:`ChemicalStateDiagram` (in ``state.py``) is the graph these types feed;
+there is no separate process DAG or parallel step model.
 """
 
 from __future__ import annotations
@@ -29,12 +28,7 @@ class MolFacts:
     formula: str
     charge: int
     average_mass: float
-    exact_mass: float
     atoms: tuple[tuple[str, int], ...]
-
-    @property
-    def atom_counts(self) -> dict[str, int]:
-        return dict(self.atoms)
 
 
 @lru_cache(maxsize=None)
@@ -53,7 +47,6 @@ def mol_facts(smiles: str) -> MolFacts:
         formula=rdMolDescriptors.CalcMolFormula(mol),
         charge=int(Chem.GetFormalCharge(mol)),
         average_mass=float(Descriptors.MolWt(mol)),
-        exact_mass=float(Descriptors.ExactMolWt(mol)),
         atoms=tuple(sorted(counts.items())),
     )
 
@@ -110,9 +103,7 @@ class Reagent:
     components: tuple[Component, ...]
     tex: str
     phase: str = "aq"
-    pka: float | None = None
     structure_smiles: str | None = None
-    notes: str = ""
 
     @property
     def atom_counts(self) -> dict[str, float]:
@@ -129,10 +120,6 @@ class Reagent:
     @property
     def average_mass(self) -> float:
         return sum(c.facts.average_mass * c.count for c in self.components)
-
-    @property
-    def exact_mass(self) -> float:
-        return sum(c.facts.exact_mass * c.count for c in self.components)
 
     @property
     def formula(self) -> str:
@@ -153,11 +140,6 @@ class Reagent:
             parts.extend([component.facts.canonical] * max(reps, 1))
         return ".".join(parts)
 
-    @property
-    def mols(self) -> tuple[Chem.Mol, ...]:
-        return tuple(Chem.MolFromSmiles(c.smiles) for c in self.components)
-
-
 def reagent(
     key: str,
     name: str,
@@ -165,10 +147,8 @@ def reagent(
     *,
     tex: str,
     phase: str = "aq",
-    pka: float | None = None,
     hydrate: float = 0.0,
     structure: str | None = None,
-    notes: str = "",
 ) -> Reagent:
     """Build a :class:`Reagent` from dot-separated SMILES plus optional hydrate."""
     if phase not in PHASES:
@@ -186,9 +166,7 @@ def reagent(
         components=tuple(components),
         tex=tex,
         phase=phase,
-        pka=pka,
         structure_smiles=structure or components[0].smiles,
-        notes=notes,
     )
 
 
@@ -206,36 +184,8 @@ class Term:
         return self.reagent.key
 
 
-@dataclass(frozen=True)
-class BufferNote:
-    """Henderson–Hasselbalch annotation for a buffer stage."""
-
-    acid: str
-    base: str
-    pka: float
-    label: str = "a"
-
-
-@dataclass(frozen=True)
-class ConstantNote:
-    """An equilibrium constant annotation, optionally with its mass-action form."""
-
-    symbol: str
-    value: float
-    terms: tuple[tuple[str, int], ...] = ()
-
-
-@dataclass(frozen=True)
-class Transform:
-    """Single-substrate reaction SMARTS asserting how a step's product arises."""
-
-    smarts: str
-    substrate: str
-    product: str
-
-
 @lru_cache(maxsize=None)
-def apply_smarts(smarts: str, smiles: str) -> tuple[str, ...]:
+def _apply_smarts(smarts: str, smiles: str) -> tuple[str, ...]:
     """Run a one-reactant reaction SMARTS; return unique canonical products."""
     rxn = rdChemReactions.ReactionFromSmarts(smarts)
     if rxn is None:
@@ -254,6 +204,21 @@ def apply_smarts(smarts: str, smiles: str) -> tuple[str, ...]:
     return tuple(sorted(products))
 
 
+def _substrate_smiles(reagent: Reagent) -> str:
+    return reagent.structure_smiles or reagent.components[0].smiles
+
+
+def _term_totals(terms: tuple[Term, ...]) -> tuple[dict[str, float], float]:
+    """Aggregate atom counts and charge for stoichiometric terms."""
+    atoms: dict[str, float] = {}
+    charge = 0.0
+    for term in terms:
+        for symbol, count in term.reagent.atom_counts.items():
+            atoms[symbol] = atoms.get(symbol, 0.0) + count * term.count
+        charge += term.reagent.charge * term.count
+    return atoms, charge
+
+
 def derive(
     source: Reagent,
     smarts: str,
@@ -262,16 +227,13 @@ def derive(
     name: str,
     tex: str,
     phase: str | None = None,
-    pka: float | None = None,
-    notes: str = "",
 ) -> Reagent:
     """Build the product reagent by *running* ``smarts`` on ``source``.
 
     Raises when the transform does not apply or is ambiguous, so a broken
     SMARTS fails loudly at construction instead of silently hardcoding.
     """
-    substrate = source.structure_smiles or source.components[0].smiles
-    products = apply_smarts(smarts, substrate)
+    products = _apply_smarts(smarts, _substrate_smiles(source))
     if not products:
         raise ValueError(f"SMARTS {smarts!r} does not apply to {source.key!r}")
     if len(products) > 1:
@@ -284,95 +246,4 @@ def derive(
         smiles=products[0],
         tex=tex,
         phase=phase or source.phase,
-        pka=pka,
-        notes=notes,
     )
-
-
-@dataclass(frozen=True)
-class Step:
-    """One node of the process: a (near-)balanced transformation plus metadata."""
-
-    key: str
-    title: str
-    reactants: tuple[Term, ...]
-    products: tuple[Term, ...]
-    arrow: str = "->"
-    over: str | None = None
-    kind: str = "reaction"
-    ph: float | tuple[float, float] | None = None
-    pka: float | None = None
-    temperature_c: float | None = None
-    note: BufferNote | ConstantNote | None = None
-    transform: Transform | None = None
-    after: tuple[str, ...] = ()
-    caption: str = ""
-
-    @property
-    def reactant_keys(self) -> tuple[str, ...]:
-        return tuple(t.key for t in self.reactants)
-
-    @property
-    def product_keys(self) -> tuple[str, ...]:
-        return tuple(t.key for t in self.products)
-
-    @property
-    def phases(self) -> tuple[str, ...]:
-        seen: list[str] = []
-        for term in self.reactants + self.products:
-            phase = term.phase or term.reagent.phase
-            if phase not in seen:
-                seen.append(phase)
-        return tuple(seen)
-
-    def atom_balance(self) -> dict[str, float]:
-        """Product minus reactant atom counts (all zero when balanced)."""
-        delta: dict[str, float] = {}
-        for sign, terms in ((-1.0, self.reactants), (1.0, self.products)):
-            for term in terms:
-                for symbol, n in term.reagent.atom_counts.items():
-                    delta[symbol] = delta.get(symbol, 0.0) + sign * n * term.count
-        return {s: n for s, n in delta.items() if abs(n) > BALANCE_TOL}
-
-    def charge_balance(self) -> float:
-        """Product minus reactant net charge (zero when balanced)."""
-        total = sum(t.reagent.charge * t.count for t in self.products)
-        total -= sum(t.reagent.charge * t.count for t in self.reactants)
-        return 0.0 if abs(total) < BALANCE_TOL else total
-
-    def derived_products(self) -> tuple[str, ...]:
-        """Canonical products from running the step's SMARTS (empty if none)."""
-        if self.transform is None:
-            return ()
-        substrate = self.reagent(self.transform.substrate)
-        smiles = substrate.structure_smiles or substrate.components[0].smiles
-        return apply_smarts(self.transform.smarts, smiles)
-
-    def reagent(self, key: str) -> Reagent:
-        for term in self.reactants + self.products:
-            if term.key == key:
-                return term.reagent
-        raise KeyError(f"Step {self.key!r} has no reagent {key!r}")
-
-    def warnings(self) -> list[str]:
-        issues: list[str] = []
-        delta = self.atom_balance()
-        if delta:
-            detail = ", ".join(f"{s}{n:+g}" for s, n in sorted(delta.items()))
-            issues.append(f"{self.key}: atom imbalance ({detail})")
-        charge = self.charge_balance()
-        if charge:
-            issues.append(f"{self.key}: charge imbalance ({charge:+g})")
-        if self.transform is not None:
-            expected = self.reagent(self.transform.product)
-            target = expected.structure_smiles or expected.components[0].smiles
-            canonical = mol_facts(target).canonical
-            derived = self.derived_products()
-            if not derived:
-                issues.append(f"{self.key}: SMARTS did not apply to declared substrate")
-            elif canonical not in derived:
-                issues.append(
-                    f"{self.key}: declared product {expected.key!r} not among "
-                    f"SMARTS products {derived}"
-                )
-        return issues
