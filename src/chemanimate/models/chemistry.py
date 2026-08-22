@@ -495,35 +495,60 @@ class Step:
         reversible: bool | None = None,
         conditions: Conditions | None = None,
     ) -> Step:
-        """Expand a unimolecular transform with stoichiometric reagents and coproducts."""
+        """Append stoichiometric spectators. Mapped partners already on the Step stay."""
         return replace(
             self,
             key=key or self.key,
-            reactants=(self.reactants[0], *reagents),
-            products=(self.products[0], *coproducts),
+            reactants=(*self.reactants, *reagents),
+            products=(*self.products, *coproducts),
             reversible=self.reversible if reversible is None else reversible,
             conditions=self.conditions if conditions is None else conditions,
         )
 
 
-def _run_unimolecular(smarts: str, smiles: str) -> dict[str, tuple[Chem.Mol, Chem.Mol]]:
-    """Run one-reactant SMARTS; map canonical product SMILES to (reactant, product) mols."""
+def _reaction_from_smarts(smarts: str) -> rdChemReactions.ChemicalReaction:
     rxn = rdChemReactions.ReactionFromSmarts(smarts)
     if rxn is None:
         raise ValueError(f"Invalid reaction SMARTS: {smarts!r}")
-    reactant = mol_from_smiles(smiles)
-    unique: dict[str, tuple[Chem.Mol, Chem.Mol]] = {}
-    for group in rxn.RunReactants((reactant,)):
-        if len(group) != 1:
-            raise ValueError(
-                f"SMARTS {smarts!r} produced {len(group)} fragments; expected one"
-            )
-        product = Chem.Mol(group[0])
-        try:
-            Chem.SanitizeMol(product)
-        except (Chem.AtomValenceException, Chem.KekulizeException, ValueError):
+    return rxn
+
+
+def _sanitize_product(mol: Chem.Mol) -> Chem.Mol | None:
+    product = Chem.Mol(mol)
+    try:
+        Chem.SanitizeMol(product)
+    except (Chem.AtomValenceException, Chem.KekulizeException, ValueError):
+        return None
+    return product
+
+
+def _run_reaction(
+    smarts: str, smiles: tuple[str, ...]
+) -> dict[tuple[str, ...], tuple[tuple[Chem.Mol, ...], tuple[Chem.Mol, ...]]]:
+    """Run SMARTS on reactant SMILES; map product-SMILES tuples to mols."""
+    rxn = _reaction_from_smarts(smarts)
+    needed = rxn.GetNumReactantTemplates()
+    if len(smiles) != needed:
+        raise ValueError(
+            f"SMARTS {smarts!r} needs {needed} reactant(s); got {len(smiles)}"
+        )
+    reactants = tuple(mol_from_smiles(item) for item in smiles)
+    unique: dict[tuple[str, ...], tuple[tuple[Chem.Mol, ...], tuple[Chem.Mol, ...]]] = {}
+    for group in rxn.RunReactants(reactants):
+        products: list[Chem.Mol] = []
+        skipped = False
+        for mol in group:
+            product = _sanitize_product(mol)
+            if product is None:
+                skipped = True
+                break
+            products.append(product)
+        if skipped:
             continue
-        unique.setdefault(Chem.MolToSmiles(product), (reactant, product))
+        unique.setdefault(
+            tuple(Chem.MolToSmiles(item) for item in products),
+            (reactants, tuple(products)),
+        )
     return unique
 
 
@@ -534,7 +559,8 @@ def _infer_changes(
     product_of: dict[int, Chem.Atom] = {}
     for atom in product.GetAtoms():
         reactant_index = _int_prop(atom, "react_atom_idx")
-        if reactant_index is None:
+        source = _int_prop(atom, "react_idx")
+        if reactant_index is None or (source is not None and source != 0):
             continue
         product_of[reactant_index] = atom
         mapping.append(
@@ -606,13 +632,39 @@ def _infer_changes(
     return tuple(mapping), tuple(atom_changes), tuple(bond_changes)
 
 
+def _tex_labels(tex: str | tuple[str, ...], count: int) -> tuple[str, ...]:
+    labels = tex if isinstance(tex, tuple) else (tex,)
+    if len(labels) != count:
+        raise ValueError(f"SMARTS produced {count} product(s); tex has {len(labels)}")
+    return labels
+
+
+def _product_keys(
+    *,
+    key: str,
+    product_key: str | None,
+    product_keys: tuple[str, ...] | None,
+    count: int,
+) -> tuple[str, ...]:
+    if product_keys is not None:
+        if len(product_keys) != count:
+            raise ValueError(
+                f"SMARTS produced {count} product(s); product_keys has {len(product_keys)}"
+            )
+        return product_keys
+    if count == 1:
+        return (product_key or key,)
+    raise ValueError("Multiple SMARTS products need product_keys=")
+
+
 def transform(
     substrate: Term,
     smarts: str,
     *,
     key: str,
     product_key: str | None = None,
-    tex: str,
+    product_keys: tuple[str, ...] | None = None,
+    tex: str | tuple[str, ...],
     phase: str | None = None,
     reagents: tuple[Term, ...] = (),
     coproducts: tuple[Term, ...] = (),
@@ -620,27 +672,63 @@ def transform(
     conditions: Conditions | None = None,
     pushes: tuple[ElectronPush, ...] = (),
 ) -> Step:
-    """Run ``smarts`` on ``substrate`` and record mapping plus atom/bond changes."""
-    products = _run_unimolecular(smarts, substrate.structure_smiles)
-    if not products:
+    """Run ``smarts`` and record mapping plus atom/bond changes on the substrate.
+
+    Extra reactant templates consume leading ``reagents``. Extra product
+    templates become Step products. Mapping always describes substrate → the
+    first product, so playback can morph one molecule. Curved arrows stay in
+    ``pushes`` (skeletal implicit H cannot infer them).
+    """
+    rxn = _reaction_from_smarts(smarts)
+    mapped_reagents = reagents[: rxn.GetNumReactantTemplates() - 1]
+    spectators = reagents[rxn.GetNumReactantTemplates() - 1 :]
+    outcomes = _run_reaction(
+        smarts,
+        (substrate.structure_smiles, *(item.structure_smiles for item in mapped_reagents)),
+    )
+    if not outcomes:
         raise ValueError(f"SMARTS {smarts!r} does not apply to {substrate.key!r}")
-    if len(products) > 1:
+    if len(outcomes) > 1:
         raise ValueError(
-            f"SMARTS {smarts!r} on {substrate.key!r} is ambiguous: {tuple(products)}"
+            f"SMARTS {smarts!r} on {substrate.key!r} is ambiguous: {tuple(outcomes)}"
         )
-    canonical, (reactant_mol, product_mol) = next(iter(products.items()))
-    mapping, atom_changes, bond_changes = _infer_changes(reactant_mol, product_mol)
-    product = Term(
-        key=product_key or key,
-        smiles=canonical,
-        tex=tex,
-        phase=phase or substrate.phase,
+    canonicals, (reactant_mols, product_mols) = next(iter(outcomes.items()))
+    mapping, atom_changes, bond_changes = _infer_changes(
+        reactant_mols[0], product_mols[0]
+    )
+    labels = _tex_labels(tex, len(product_mols))
+    keys = _product_keys(
+        key=key,
+        product_key=product_key,
+        product_keys=product_keys,
+        count=len(product_mols),
+    )
+    origins = (substrate, *mapped_reagents)
+    products = tuple(
+        Term(
+            key=item_key,
+            smiles=smiles,
+            tex=label,
+            phase=(
+                phase
+                if index == 0 and phase is not None
+                else origins[index].phase
+                if index < len(origins)
+                else substrate.phase
+            ),
+        )
+        for index, (item_key, smiles, label) in enumerate(
+            zip(keys, canonicals, labels)
+        )
     )
     reactant = substrate if substrate.role else replace(substrate, role="substrate")
+    partners = tuple(
+        item if item.role else replace(item, role="reagent") for item in mapped_reagents
+    )
     return Step(
         key=key,
-        reactants=(reactant, *reagents),
-        products=(product, *coproducts),
+        reactants=(reactant, *partners, *spectators),
+        products=(*products, *coproducts),
         kind="elementary",
         reversible=reversible,
         smarts=smarts,

@@ -227,7 +227,9 @@ class TestDemoNetwork:
         from chemanimate.demos.cielo_chemistry import (
             CRYSTAL_STEP,
             DEPROTONATE_STEP,
+            DIHYDROGEN_CITRATE,
             LIME_STEP,
+            MESCALINIUM,
             OIL_OUT_STEP,
             SALT_STEP,
         )
@@ -235,8 +237,11 @@ class TestDemoNetwork:
         for step in (LIME_STEP, DEPROTONATE_STEP, OIL_OUT_STEP, SALT_STEP, CRYSTAL_STEP):
             assert step.warnings() == [], step.warnings()
         assert SALT_STEP.atom_changes
+        assert SALT_STEP.smarts
         assert [term.key for term in SALT_STEP.reactants] == ["mescaline", "citric_acid"]
         assert [term.key for term in SALT_STEP.products] == ["mescalinium", "dihydrogen_citrate"]
+        assert SALT_STEP.product.canonical_smiles == MESCALINIUM.canonical_smiles
+        assert SALT_STEP.products[1].canonical_smiles == DIHYDROGEN_CITRATE.canonical_smiles
         assert CRYSTAL_STEP.kind == "association"
 
     def test_cielo_from_water_balances_and_compiles(self):

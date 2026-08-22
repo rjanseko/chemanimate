@@ -23,6 +23,11 @@ MESCALINIUM_PKA = 9.5
 CITRIC_PKA = (3.13, 4.76, 6.40)
 AMMONIUM_DEPROTONATION = "[NX4+;H3:1]>>[NX3+0;H2:1]"
 CARBOXYL_DEPROTONATION = "[CX3:1](=[OX1:2])[OX2H1:3]>>[CX3:1](=[OX1:2])[O-:3]"
+# Central citrate carboxyl (the carbon on the tertiary alcohol), not a terminal acid.
+AMINE_CITRATE_PROTON_TRANSFER = (
+    "[NX3+0;H2:1].[CX3:2](=[OX1])([OX2H1:3])[C:4]([OH])>>"
+    "[NX4+;H3:1].[CX3:2](=[OX1])([O-:3])[C:4]([OH])"
+)
 PKA2, PKA3 = CITRIC_PKA[1], CITRIC_PKA[2]
 
 WATER = Term("water", "O", tex="H2O", phase="l")
@@ -91,13 +96,11 @@ OIL_OUT_STEP = Step(
 )
 SALT_STEP = transform(
     MESCALINE,
-    "[NX3+0;H2:1]>>[NX4+;H3:1]",
+    AMINE_CITRATE_PROTON_TRANSFER,
     key="citrate_salt",
-    product_key="mescalinium",
-    tex="MesH+",
-).around(
     reagents=(CITRIC_ACID.as_role("reagent"),),
-    coproducts=(DIHYDROGEN_CITRATE,),
+    product_keys=("mescalinium", "dihydrogen_citrate"),
+    tex=("MesH+", "H2Cit-"),
     conditions=Conditions(note="H3Cit"),
 )
 CRYSTAL_STEP = Step(

@@ -101,11 +101,15 @@ pathway = compile_chemical_pathway(network, source="acidic", target="oil")
 ```
 
 A `Term` is one formula unit (SMILES, coefficient, phase, optional role).
-`transform()` runs reaction SMARTS and returns a `Step` with atom mapping plus
-charge, hydrogen, and bond changes. `step_animations()` turns that `Step` into
-Manim animations on a reactant `Molecule` (highlight atoms, flash bonds, fade
-charge badges, electron-push arrows). `Step.around()` adds stoichiometric
-reagents and coproducts. Physical hops (phase change, precipitation) are
+`transform()` runs reaction SMARTS — one substrate, or extra reactant templates
+filled from `reagents=` — and returns a `Step` with atom mapping plus charge,
+hydrogen, and bond changes on the substrate. Extra product fragments become
+extra Step products. Mapping always describes substrate → first product, so
+`PathwayPlayer` can morph one molecule. `step_animations()` turns that `Step`
+into Manim animations on a reactant `Molecule` (highlight atoms, flash bonds,
+fade charge badges, electron-push arrows). Curved arrows stay in `pushes=`
+because skeletal implicit H cannot infer them. `Step.around()` appends
+stoichiometric spectators. Physical hops (phase change, precipitation) are
 editorial `Step`s with a `kind`. `StateTransition` is a network edge that
 carries a `Step` and checks atom and charge balance. Labels use `mhchem`
 (`\ce{...}`).

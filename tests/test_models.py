@@ -108,6 +108,53 @@ def test_transform_records_bond_order_changes():
     )
 
 
+def test_transform_maps_a_bimolecular_proton_transfer():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    hydronium = Term("hydronium", "[OH3+]", tex="H3O+")
+    step = transform(
+        ammonia,
+        "[N:1].[O+;H3:2]>>[N+:1].[O+0;H2:2]",
+        key="protonate",
+        reagents=(hydronium.as_role("reagent"),),
+        product_keys=("ammonium", "water"),
+        tex=("NH4+", "H2O"),
+    )
+
+    assert [term.key for term in step.reactants] == ["ammonia", "hydronium"]
+    assert [term.key for term in step.products] == ["ammonium", "water"]
+    assert step.product.canonical_smiles == "[NH4+]"
+    assert step.products[1].canonical_smiles == "O"
+    assert step.warnings() == []
+    assert step.mapping[0].reactant_index == 0
+    assert all(item.reactant_index == 0 for item in step.mapping)
+    drawn = Molecule(ammonia)
+    assert all(drawn.has_atom(item.reactant_index) for item in step.mapping)
+
+
+def test_transform_keeps_cleavage_fragments_as_products():
+    ethane = Term("ethane", "CC", tex="C2H6")
+    step = transform(
+        ethane,
+        "[C:1]-[C:2]>>[C:1].[C:2]",
+        key="split",
+        product_keys=("left", "right"),
+        tex=("CH3", "CH3"),
+    )
+    assert [term.canonical_smiles for term in step.products] == ["C", "C"]
+    assert {item.reactant_index for item in step.mapping} == {0}
+
+
+def test_transform_rejects_too_few_reagents_for_the_smarts():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    with pytest.raises(ValueError, match="needs 2 reactant"):
+        transform(
+            ammonia,
+            "[N:1].[O+;H3:2]>>[N+:1].[O+0;H2:2]",
+            key="protonate",
+            tex="NH4+",
+        )
+
+
 def test_transform_rejects_a_non_matching_smarts():
     water = Term("water", "O", tex="H2O", phase="l")
     with pytest.raises(ValueError, match="does not apply"):
@@ -156,6 +203,23 @@ def test_step_around_adds_reagents_and_conditions():
     assert net.atom_changes == step.atom_changes
     assert net.substrate.key == "ammonia"
     assert step.substrate.role == "substrate"
+
+
+def test_around_keeps_mapped_smarts_products():
+    ammonia = Term("ammonia", "N", tex="NH3")
+    hydronium = Term("hydronium", "[OH3+]", tex="H3O+")
+    chloride = Term("chloride", "[Cl-]", tex="Cl-")
+    step = transform(
+        ammonia,
+        "[N:1].[O+;H3:2]>>[N+:1].[O+0;H2:2]",
+        key="protonate",
+        reagents=(hydronium.as_role("reagent"),),
+        product_keys=("ammonium", "water"),
+        tex=("NH4+", "H2O"),
+    )
+    net = step.around(coproducts=(chloride,))
+    assert [term.key for term in net.products] == ["ammonium", "water", "chloride"]
+    assert [term.key for term in net.reactants] == ["ammonia", "hydronium"]
 
 
 def test_step_substrate_falls_back_to_the_first_reactant():
