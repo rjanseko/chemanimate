@@ -51,7 +51,7 @@ from chemanimate.demos.cielo_chemistry import (
 from chemanimate.drawing import (
     ChemicalEquation,
     Molecule,
-    ReactionNetworkMobject,
+    PathwayPlayer,
     chemistry_label,
     step_animations,
 )
@@ -217,20 +217,12 @@ class CieloFromWater(Scene):
         heading = Text("Basing reaction network", font_size=28, color=PALETTE.ink).to_edge(
             UP, buff=0.16
         )
-        network = ReactionNetworkMobject(mescaline_citrate_network())
-        pathway = mescaline_citrate_pathway()
-        self.play(FadeIn(heading), FadeIn(network), run_time=0.7)
+        self.play(FadeIn(heading), run_time=0.4)
         self._say("One pathway through the full graph: acidic salt to freebase oil")
-        for index, state in enumerate(pathway.states):
-            self.play(*network.focus_state(state.key), run_time=0.35)
-            if index < len(pathway.transitions):
-                self.play(
-                    network.animate_transition(
-                        pathway.transitions[index].key,
-                        run_time=0.45,
-                    )
-                )
-        self.play(*network.unfocus(), run_time=0.35)
+        PathwayPlayer(
+            mescaline_citrate_network(),
+            mescaline_citrate_pathway(),
+        ).play(self)
         self.wait(0.3)
 
     def _act_path(self) -> None:

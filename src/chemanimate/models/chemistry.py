@@ -416,6 +416,14 @@ class Step:
         return self.products[0]
 
     @property
+    def substrate(self) -> Term:
+        """Primary reactant: the term marked ``substrate``, else ``reactants[0]``."""
+        for term in self.reactants:
+            if term.role == "substrate":
+                return term
+        return self.reactants[0]
+
+    @property
     def arrow(self) -> str:
         return "<=>" if self.reversible else "->"
 

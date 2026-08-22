@@ -154,6 +154,18 @@ def test_step_around_adds_reagents_and_conditions():
     assert [term.key for term in net.reactants] == ["ammonia", "hydronium"]
     assert [term.key for term in net.products] == ["ammonium", "water"]
     assert net.atom_changes == step.atom_changes
+    assert net.substrate.key == "ammonia"
+    assert step.substrate.role == "substrate"
+
+
+def test_step_substrate_falls_back_to_the_first_reactant():
+    from chemanimate.models import Step
+
+    water = Term("water", "O", tex="H2O", phase="l")
+    steam = Term("steam", "O", tex="H2O", phase="g")
+    hop = Step("boil", (water,), (steam,), kind="phase")
+    assert hop.substrate is water
+    assert hop.product is steam
 
 
 def test_electron_push_is_stored_on_a_step():

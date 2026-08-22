@@ -1,4 +1,4 @@
-"""Manim drawing types: molecules, equations, and reaction-network graphs."""
+"""Manim drawing types: molecules, equations, network graphs, and pathway playback."""
 
 from chemanimate.drawing.equation import (
     ChemicalEquation,
@@ -7,11 +7,14 @@ from chemanimate.drawing.equation import (
 )
 from chemanimate.drawing.molecule import Molecule
 from chemanimate.drawing.network import ReactionNetworkMobject
+from chemanimate.drawing.playback import PathwayBeat, PathwayPlayer
 from chemanimate.drawing.step import electron_arrows, step_animations
 
 __all__ = [
     "ChemicalEquation",
     "Molecule",
+    "PathwayBeat",
+    "PathwayPlayer",
     "ReactionNetworkMobject",
     "chem_tex_template",
     "chemistry_label",

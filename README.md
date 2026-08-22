@@ -45,31 +45,34 @@ src/chemanimate/
 ├── models/       Term, Step, reaction networks (Manim-free)
 │   ├── chemistry.py
 │   └── state.py
-├── drawing/      Molecule, ChemicalEquation, ReactionNetworkMobject
+├── drawing/      Molecule, equations, network graph, PathwayPlayer
 └── demos/        Cielo chemistry (headless) + CieloFromWater Scene
 ```
 
 | Package | Role |
 | --- | --- |
 | **`chemanimate.models`** | RDKit helpers, terms, steps, `ReactionNetwork` |
-| **`chemanimate.drawing`** | Manim mobjects: `Molecule`, equations, network graph |
+| **`chemanimate.drawing`** | Manim mobjects plus `PathwayPlayer` |
 | **`chemanimate.styles`** | One scene palette (Manim-free) |
 | **`chemanimate.demos`** | Headless Cielo network plus one Scene |
 
 Chemistry modeling never imports Manim. Drawing types (`Molecule`,
-`ReactionNetworkMobject`, `CieloFromWater`) load lazily from the package root.
-Graph types and notation live in `models/state.py` and `models/chemistry.py`.
+`ReactionNetworkMobject`, `PathwayPlayer`, `CieloFromWater`) load lazily from
+the package root. Graph types and notation live in `models/state.py` and
+`models/chemistry.py`.
 
 ## Reaction networks
 
 The main process product is a **reaction network** — the full graph of states
 and hops. `compile_chemical_pathway()` selects one route through that network.
-`ReactionNetworkMobject` draws it:
+`PathwayPlayer` walks it:
 
 ```
-Term / transform() → Step → ReactionNetwork → compile_chemical_pathway() → Scene
-                                    ↓
-                           ReactionNetworkMobject
+Term / transform() → Step → ReactionNetwork → compile_chemical_pathway()
+                                                    ↓
+                                              PathwayPlayer → Scene
+                                                    ↑
+                                      ReactionNetworkMobject, equation, molecule
 ```
 
 Transitions may be reversible, reciprocal, self-looping, or cyclic. A pathway
@@ -112,10 +115,31 @@ carries a `Step` and checks atom and charge balance. Labels use `mhchem`
 may not. The resulting `ChemicalPathway` is one ordered walk of
 `ChemicalState`s through the network.
 
+`PathwayPlayer` turns that walk into synchronized beats. Each hop is one
+`StateTransition`. One `scene.play()` flashes the graph edge and pulses the
+reactants while `step_animations()` runs on the substrate molecule; a second
+`scene.play()` pulses the products and morphs to the product structure. The
+Scene owns camera and optional scenery — it does not author chemistry
+Indicates. Substrate is the Term with `role="substrate"`, else
+`step.reactants[0]`. Phase hops have no atom map, so the molecule
+`ReplacementTransform`s by identity.
+
+```python
+from manim import Scene
+from chemanimate import PathwayPlayer
+from chemanimate.demos import mescaline_citrate_network, mescaline_citrate_pathway
+
+class Demo(Scene):
+    def construct(self):
+        PathwayPlayer(
+            mescaline_citrate_network(),
+            mescaline_citrate_pathway(),
+        ).play(self)
+```
+
 `ReactionNetworkMobject` builds cards and routed edges and exposes animation
 factories (`focus_state`, `animate_transition`, `unfocus`). Pass `layout=` to
-place nodes; the default is `circular_layout()`. Scene timing stays in the
-demo — see `CieloFromWater`.
+place nodes; the default is `circular_layout()`.
 
 ## Demo
 
@@ -124,10 +148,10 @@ manim -pql src/chemanimate/demos/cielo.py CieloFromWater
 manim -pqh src/chemanimate/demos/cielo.py CieloFromWater
 ```
 
-**`CieloFromWater`** is the single Scene: the basing reaction network and its
-canonical pathway, then the conceptual path from water-on-crumbs through
-partition to a schematic `(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives
-in `demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
+**`CieloFromWater`** is the single Scene: `PathwayPlayer` walks the basing
+network, then the conceptual path from water-on-crumbs through partition to a
+schematic `(MesH)H2Cit * 1.5 H2O` lattice. Chemistry data lives in
+`demos/cielo_chemistry.py`. The lattice is packing stoichiometry, not a
 solved crystal.
 
 ## Tests
@@ -136,4 +160,4 @@ solved crystal.
 pytest
 ```
 
-Coverage is three files: public exports and mhchem (`test_api`), terms/steps/styles/Molecule (`test_models`), and reaction-network algorithms plus the demo integration check (`test_state`).
+Coverage is four files: public exports and mhchem (`test_api`), terms/steps/styles/Molecule (`test_models`), reaction-network algorithms plus the demo integration check (`test_state`), and `PathwayPlayer` beats (`test_playback`).
