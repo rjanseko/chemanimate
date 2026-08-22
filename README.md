@@ -3,12 +3,13 @@
 Small-molecule visualization for [Manim Community](https://www.manim.community/)
 powered by [RDKit](https://www.rdkit.org/).
 
-Turn a SMILES string into an animatable Manim `VGroup` with a skeletal
-line-angle formula by default, multi-bond lines, and helpers for highlighting
-atom subsets.
+Turn a SMILES string into an animatable Manim `VGroup`, or model a cyclic
+chemical state space as a headless graph and render a deterministic traversal.
 
-For the package's layering, the state-diagram pipeline, and how to build a new
-narrative, see [ARCHITECTURE.md](ARCHITECTURE.md).
+Chemistry modeling never imports Manim. Drawing types (`Molecule`,
+`StateDiagramMobject`, demo Scenes) load lazily. Canonical SMILES, formulas,
+masses, charges, and reaction SMARTS come from RDKit. Chemical labels require
+the TeX `mhchem` package.
 
 ## Setup
 
@@ -19,8 +20,7 @@ pip install -e .
 kpsewhich mhchem.sty  # must print the installed package path
 ```
 
-Rendering requires a TeX installation with `mhchem` (the TeX Live chemistry
-collection).
+Rendering needs a TeX Live install with `mhchem` (chemistry collection).
 
 ## Quick start
 
@@ -52,57 +52,101 @@ balls = mol.with_style("ball-and-stick")
 
 ## Package layout
 
-| Package | Role |
-| --- | --- |
-| **`chemanimate.models`** | `Atom`/`Bond` records, RDKit helpers, `Molecule`, `ChemicalEquation` |
-| **`chemanimate.styles`** | Element palettes, render treatments, `AtomStyle` (Manim-free) |
-| **`chemanimate.canvas`** | Shared dark presentation palette (Manim-free) |
-| **`chemanimate.process`** | RDKit reagents/steps, chemical state diagrams, plan compilation |
-| **`chemanimate.demos`** | Example narratives and Scenes; mescaline chemistry in `demos.mescaline` |
-
-```bash
-manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
-manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
-manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
-manim -pql src/chemanimate/demos/state_diagram.py MescalineStateDiagram
+```
+src/chemanimate/
+├── styles.py     Element palettes, AtomStyle, molecule render styles (headless)
+├── canvas.py     Dark presentation palette (headless)
+├── models/       Atom/Bond records, Molecule, mhchem labels / ChemicalEquation
+├── process/      Reagents, ChemicalStateDiagram, StatePlan, state-diagram Manim
+└── demos/        Narratives and runnable Scenes
 ```
 
-`CieloFromWater` is the preferred conceptual CIELO animation: water on crumbs,
-lime, freebase, partition, citrate salt, then a schematic sesquihydrate
-lattice. `SesquihydrateLattice` is the crystallization beat on its own:
-mescalinium and hydrogen citrate combine with 1.5 water per formula unit
-(`2 × 1.5 = 3` waters in the repeat cell) and tile into a lattice. Both use
-the dark presentation canvas; they are schematic packing, not a solved
-crystal structure.
+| Package | Role |
+| --- | --- |
+| **`chemanimate.models`** | RDKit helpers, `Molecule`, `ChemicalEquation`, `formula_to_tex` |
+| **`chemanimate.styles`** | Palettes and render treatments (Manim-free) |
+| **`chemanimate.canvas`** | Shared dark canvas colors (Manim-free) |
+| **`chemanimate.process`** | Headless reagents / state graph / plan compilation |
+| **`chemanimate.demos`** | Example chemistry and Scenes |
+
+`chemanimate.process` exports only headless types. Manim pieces
+(`StateDiagramMobject`, `Molecule`, demo Scenes) stay lazy on the top-level
+`chemanimate` package.
 
 ## Chemical state diagrams
 
-State diagrams model possible species populations, protonation and phase
-states. Transitions may be reversible, reciprocal, self-looping or cyclic. The
-underlying chemistry types are Manim-free and RDKit-backed:
+The main process product is a **cyclic state diagram** compiled into a linear
+plan, then drawn by `StateDiagramMobject`:
 
-```python
-from chemanimate.process import Step, Term, reagent
-
-oh = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-", phase="aq")
-mes = reagent("mes", "mescaline", "COc1cc(CCN)cc(OC)c1OC", phase="aq")
+```
+reagent() / Term  →  ChemicalStateDiagram  →  compile_state_plan()  →  Scene
+                              ↓
+                     StateDiagramMobject
 ```
 
-`Reagent` exposes canonical SMILES, formula, mass and charge; `Step` checks
-atom and charge balance. Chemical labels are rendered with the required
-`mhchem` TeX package.
+Transitions may be reversible, reciprocal, self-looping, or cyclic. Plans are
+always linear: `state → transition → state → …`.
 
 ```python
-from chemanimate.process import compile_state_plan
+from chemanimate.process import Term, compile_state_plan, reagent
 from chemanimate.demos import mescaline_citrate_state_diagram
+
+oh = reagent("hydroxide", "hydroxide", "[OH-]", tex="OH-", phase="aq")
+mes = reagent(
+    "mes",
+    "mescaline",
+    "COc1cc(CCN)cc(OC)c1OC",
+    tex="Mes",
+    phase="aq",
+)
 
 model = mescaline_citrate_state_diagram()
 model.shortest_path("acidic", "oil")
 model.strongly_connected_components
+model.validate()  # [] when transitions balance
+
+# Editorial path, or omit transition_ids and pass source=/target= for BFS
 plan = compile_state_plan(model, source="acidic", target="oil")
 ```
 
-`ChemicalStateDiagram` provides reachability, shortest paths, SCC detection and
-equilibrium-pair lookup. `compile_state_plan()` selects a deterministic
-traversal while retaining exact state and transition objects for state-diagram
-animation.
+`Reagent` exposes canonical SMILES, formula, mass, and charge. `Step` (and
+`StateTransition` via `as_step()`) checks atom and charge balance. Labels use
+`mhchem` (`\ce{...}`).
+
+`compile_state_plan()` accepts explicit `transition_ids` or a `source` /
+`target` pair. Reversible edges may be traversed backwards; irreversible ones
+may not. The resulting `StatePlan` stores one validated segment sequence;
+`states`, `transitions`, and reversal flags are derived properties.
+
+`StateDiagramMobject` builds cards and routed edges and exposes animation
+factories (`focus_state`, `animate_transition`, `unfocus`). Scene timing stays
+in demos — see `MescalineStateDiagram`.
+
+## Demos
+
+```bash
+manim -pql src/chemanimate/demos/state_diagram.py MescalineStateDiagram
+manim -pql src/chemanimate/demos/cielo_from_water.py CieloFromWater
+manim -pql src/chemanimate/demos/sesquihydrate_lattice.py SesquihydrateLattice
+manim -pql src/chemanimate/demos/molecule_styles.py MoleculeStylesScene
+```
+
+- **`MescalineStateDiagram`** — cyclic basing state space and its canonical plan.
+- **`CieloFromWater`** — conceptual CIELO narrative (water, lime, freebase,
+  partition, citrate, schematic lattice).
+- **`SesquihydrateLattice`** — crystallization beat alone
+  (`(MesH)H2Cit * 1.5 H2O`; schematic packing, not a solved crystal).
+- **`MoleculeStylesScene`** — one mescaline geometry in all four render styles.
+
+Chemistry data for the state stories lives in `demos.mescaline` and
+`demos.cactus`; the library does not hard-code a specific molecule.
+
+## Tests
+
+```bash
+pytest
+```
+
+Coverage includes public exports (and Manim-blocked headless imports), molecule
+models, styles, reagents/balance/SMARTS, state-graph algorithms and plan
+compilation, and a check that `mhchem.sty` is installed.
